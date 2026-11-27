@@ -724,7 +724,9 @@ both in the answer entry and on the flashcard.
   differing token is an inflection of the unit.
 - **A German noun is carded with its nominative definite article.** The
   word on the recognition front and on every back that shows the word is
-  `der Hund`, `die Katze`, `das Haus`; a headword that is plural takes `die`
+  `der Hund`, `die Katze`, `das Haus`; an inflected noun is carded as its
+  nominative singular with that form's article (`Kindern` is `das Kind`),
+  and only a noun used only in the plural takes the plural's `die`
   (`die Ferien`); a sense genuinely used with either gender shows both
   (`der/das Joghurt`); an adjective in a noun phrase takes the ending it has
   after the article (`schwarzes Brett` is carded `das schwarze Brett`). The

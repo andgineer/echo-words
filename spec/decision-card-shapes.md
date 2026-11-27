@@ -160,7 +160,10 @@ is a lake and `die See` the sea, `das Band` a ribbon and `der Band` a volume. So
 word on a German noun's card is the headword with its nominative definite article —
 `der Hund`, `die Ferien`, `der/das Joghurt` where one sense is genuinely used with
 either gender — and an adjective in a noun phrase takes the ending it has after that
-article, `das schwarze Brett` for `schwarzes Brett`. It is printed wherever the card
+article, `das schwarze Brett` for `schwarzes Brett`. An inflected noun is carded as its
+dictionary form, the nominative singular, with that form's article: `Kindern` and
+`Männer` card `das Kind` and `der Mann`, never the `die` of their plural, which only a
+noun used only in the plural carries. It is printed wherever the card
 prints the word: the recognition front and the three backs that show it. The two
 sentences are left exactly as written, with their own articles, case and endings, since
 they are what teaches the noun in use.
@@ -191,40 +194,33 @@ separate notice says so. A verb, an adjective, a pronoun or article looked up
 in its own right, and a fixed expression that opens with `das` are carded as headed; so
 is every other language.
 
-Measured on the free pool, on the smoke tier and fourteen article fixtures read through
-the live parser and the Anki renderer (`experiments/.bench-noun-articles`), one answer
-each, so a hint rather than a rate. The run was valid: the pool was not exhausted, and
-every German unit answer came from `google-gemini-3.5-flash-lite`, so whether the
-pool's other models make the noun claim is unmeasured. Seven of the nine noun fixtures
-carded the expected word: `der Hund`, `die Katze`, `das Haus`, `die Ferien`, `der Hund`
-typed with its article (carded once, called no misspelling), and `See` tapped in a
-sentence about a lake as `der See` and about the sea as `die See`, neither sentence
-naming the article. All five controls — `laufen`, `das`, `das heißt`, English `house`,
-Serbian `kuća` — were carded as typed. The tier passed every contract, the German
-clicks among them.
+Measured on the free pool, on the smoke tier and eighteen article fixtures read through
+the live parser and the Anki renderer (`experiments/.bench-noun-articles-v2`), one
+answer each, so a hint rather than a rate. The run was valid: the pool was not
+exhausted, every one of its 35 calls was answered, and the workhorse
+`google-gemini-3.5-flash-lite` answered 30 of them; `groq-gpt-oss-120b` answered `Katze`, `Haus` and both German
+clicks and `openrouter-nemotron-3-ultra` answered `Hund`, each with the noun claim.
+Eleven of the thirteen noun fixtures carded the expected word: `der Hund`, `die Katze`,
+`das Haus`, `die Ferien`, `der Hund` typed with its article (carded once, called no
+misspelling), `See` tapped in a sentence about a lake as `der See` and about the sea as
+`die See`, neither sentence naming the article, the inflected `Kindern`, `Büchern` and
+`Männer` as `das Kind`, `das Buch` and `der Mann`, and `schwarzes Brett` as
+`das schwarze Brett`. All five controls — `laufen`, `das`, `das heißt`, English
+`house`, Serbian `kuća` — were carded as typed, and no answer was refused. The tier
+passed every contract, the German clicks among them.
 
-A fresh agent read every item of both review packets. Every noun that reached a card
-carried the right article, ten of ten counting the tier's `die Bank`,
-`die Verantwortung` and `die Straße` after its correction; no control gained an
-article; no context sentence was rewritten; and where the answer contradicted itself
-the card was refused rather than guessed.
+The semantic review of this run's packets is pending.
 
 Open defects, awaiting the operator's decision; none is accepted as a limitation:
 
-- **An adjective's ending left unagreed — a wrong card.** `schwarzes Brett` came back
-  with no agreement, and the card reads `das schwarzes Brett`. The backend checks that
-  the form after the article is the headword changed at most in an adjective's ending;
-  it does not decide which ending German grammar asks for there.
-- **`Kindern` refused — a failed card.** It was headed `Kind` and claimed as
-  `die Kinder`; the card was refused, and in production that answer takes the ordinary
-  recovery and, if no better one arrives, ends as a failed card.
-- **`der See` (lake) translated `озеро, море`.** The card's article is right, but its
-  translations add the sea sense, so it teaches against the very gender distinction the
-  article carries. A content fault of the answer, not of the article.
-- **The streamed analysis of `Bank` called it neuter** while its card says `die Bank`:
-  the article on the card is right, the visible analysis contradicts it.
-- **Minor:** the context translation of a German click rendered `jeden Morgen` as
-  `каждый день`.
+- **An adjective's ending left unagreed — a wrong card.** `offenes Geheimnis` and
+  `Kalter Krieg` came back with the adjective as it stands alone, and the cards read
+  `das offenes Geheimnis` and `der Kalter Krieg`. The backend checks that the form after
+  the article is the headword changed at most in an adjective's ending; it does not
+  decide which ending German grammar asks for there.
+- **`schwarzes Brett` headed in its agreed form.** Its card is right, but the answer
+  made `schwarze Brett` the note's headword and called it another form of the typed
+  wording, so the entry reports the typed phrase as analysed as a different one.
 
 A sense used with either gender was never asked on the pool.
 

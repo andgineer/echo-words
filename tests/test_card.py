@@ -1926,11 +1926,13 @@ def test_the_recorded_answers_card_what_a_reader_should_see_where_the_answer_say
     assert carded["article-de-das-heisst"] == "das heißt"
     assert (carded["article-en-house"], carded["article-sr-kuca"]) == ("house", "kuća")
     assert (carded["bare-de-bank"], carded["typo-de-strase"]) == ("die Bank", "die Straße")
-    # Headed `Kind` and claimed as `die Kinder`: a contradiction, so no card is made of it.
-    assert carded["article-de-kindern"] is None
-    # Pins this recorded answer's current outcome, a known defect: the answer left the
+    assert (carded["article-de-kindern"], carded["article-de-buechern"]) == ("das Kind", "das Buch")
+    assert carded["article-de-maenner"] == "der Mann"
+    assert carded["article-de-schwarzes-brett"] == "das schwarze Brett"
+    # Pins these recorded answers' current outcome, a known defect: the answer left the
     # adjective's ending unagreed, and the card prints it so.
-    assert carded["article-de-schwarzes-brett"] == "das schwarzes Brett"
+    assert carded["article-de-offenes-geheimnis"] == "das offenes Geheimnis"
+    assert carded["article-de-kalter-krieg"] == "der Kalter Krieg"
     # A noun typed with its article is no other form of it, and the lemma stays unarticled.
     der_hund = parsed["article-de-der-hund"]
     assert der_hund is not None
@@ -1938,7 +1940,9 @@ def test_the_recorded_answers_card_what_a_reader_should_see_where_the_answer_say
 
 
 def test_a_recorded_answer_headed_with_its_own_article_keeps_a_bare_lemma(languages):
-    (recorded,) = [a for a in NOUN_ARTICLES["answers"] if a["shot_id"] == "article-de-see-lake"]
+    (recorded,) = [
+        a for a in NOUN_ARTICLES["answers"] if a["shot_id"] == "article-de-see-lake-headed"
+    ]
 
     parsed = _carded(recorded, languages)
 

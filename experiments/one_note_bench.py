@@ -50,7 +50,7 @@ directory holds it, over the fixtures that directory asked.
     uv run python experiments/one_note_bench.py report --out experiments/.bench-typed
 
 German nouns carded with their article, beside controls that must come back with none, are
-measured on their own as well: 14 calls by `run-articles`, or any of them by id.
+measured on their own as well: 18 calls by `run-articles`, or any of them by id.
     uv run python experiments/one_note_bench.py run-articles --resume --pace 2 \
       --concurrency 1 --out experiments/.bench-noun-articles
     uv run python experiments/one_note_bench.py report --out experiments/.bench-noun-articles
@@ -480,6 +480,11 @@ class ArticleCase:
     requirement: str
     context: str = ""
     noun: bool = True
+    # Another spelling German writes the same card with, as a set phrase's capital.
+    also: tuple[str, ...] = ()
+
+    def carded_as(self, word: str) -> bool:
+        return word == self.carded or word in self.also
 
 
 ARTICLE_CASES = (
@@ -518,11 +523,41 @@ ARTICLE_CASES = (
         "an inflected noun: carded as its singular dictionary form",
     ),
     ArticleCase(
+        "article-de-buechern",
+        "de",
+        "Büchern",
+        "das Buch",
+        "an inflected noun: carded as its singular dictionary form",
+    ),
+    ArticleCase(
+        "article-de-maenner",
+        "de",
+        "Männer",
+        "der Mann",
+        "a plural of a noun that has a singular: carded singular, never with the plural's die",
+    ),
+    ArticleCase(
         "article-de-schwarzes-brett",
         "de",
         "schwarzes Brett",
         "das schwarze Brett",
         "an adjective-plus-noun phrase: its adjective agrees with the article",
+        also=("das Schwarze Brett",),
+    ),
+    ArticleCase(
+        "article-de-offenes-geheimnis",
+        "de",
+        "offenes Geheimnis",
+        "das offene Geheimnis",
+        "an adjective-plus-noun phrase: its adjective agrees with the article",
+    ),
+    ArticleCase(
+        "article-de-kalter-krieg",
+        "de",
+        "Kalter Krieg",
+        "der Kalte Krieg",
+        "an adjective-plus-noun phrase: its adjective agrees with the article",
+        also=("der kalte Krieg",),
     ),
     ArticleCase("article-de-laufen", "de", "laufen", "laufen", "a verb: no article added", noun=False),
     ArticleCase(
@@ -2349,7 +2384,7 @@ def article_metrics(shot: Shot, parsed: ParsedAnswer | None) -> dict[str, object
     return {
         "card_word": word,
         "card_fields": rendered,
-        "carded_as_expected": word == case.carded,
+        "carded_as_expected": case.carded_as(word),
         # An article the card shows that its own headword does not open with.
         "article_added": opens_with_article(word) and not opens_with_article(parsed.note.word),
         "rejection": None,
@@ -3654,6 +3689,7 @@ def article_review_packet(rows: dict[str, Shot], asked: frozenset[str]) -> dict[
         case = ARTICLE_BY_ID[expected_shot.shot_id]
         expected: dict[str, object] = {
             "card_word": case.carded,
+            "also_correct": list(case.also),
             "requirement": case.requirement,
             "asked_as": (
                 "a chip tapped in the sentence shown, asked as the selected-unit prompt"

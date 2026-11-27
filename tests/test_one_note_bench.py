@@ -2242,6 +2242,36 @@ def test_a_noun_is_scored_by_the_word_the_rendered_card_prints():
     assert metrics["noun_claims"] == [{"noun": True, "articles": ["die"], "noun_form": "See"}]
 
 
+@pytest.mark.parametrize("form", ["Schwarze Brett", "schwarze Brett"])
+def test_a_set_phrase_is_carded_as_expected_in_either_spelling_german_writes_it(form):
+    shot = replace(
+        _article_shot("article-de-schwarzes-brett"),
+        text=_noun_answer(
+            "schwarzes Brett",
+            {"noun": True, "articles": ["das"], "noun_form": form},
+            "Der Zettel hängt am <b>schwarzen Brett</b>.",
+        ),
+    )
+
+    metrics = bench.score(shot).metrics
+
+    assert metrics["card_word"] == f"das {form}"
+    assert metrics["carded_as_expected"] is True
+
+
+def test_a_set_phrase_left_unagreed_is_not_carded_as_expected():
+    shot = replace(
+        _article_shot("article-de-schwarzes-brett"),
+        text=_noun_answer(
+            "schwarzes Brett",
+            {"noun": True, "articles": ["das"], "noun_form": "schwarzes Brett"},
+            "Der Zettel hängt am <b>schwarzen Brett</b>.",
+        ),
+    )
+
+    assert bench.score(shot).metrics["carded_as_expected"] is False
+
+
 def test_a_control_given_an_article_is_flagged_and_a_refusal_says_why():
     flagged = replace(
         _article_shot("article-de-laufen"),

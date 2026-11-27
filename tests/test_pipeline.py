@@ -5632,7 +5632,7 @@ async def test_a_recorded_answer_headed_with_its_article_is_about_its_bare_lemma
             encoding="utf-8",
         ),
     )
-    (see,) = [a for a in recorded["answers"] if a["shot_id"] == "article-de-see-lake"]
+    (see,) = [a for a in recorded["answers"] if a["shot_id"] == "article-de-see-lake-headed"]
     anki = RecordingAnki(Added(1, None))
     cascade = ScriptedCascade([Completion([see["answer"]])])
     pipeline = WordPipeline(cascade, target_lang="Russian", anki=anki)

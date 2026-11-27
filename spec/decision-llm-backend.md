@@ -1103,36 +1103,32 @@ for what they bought: on eight questions the model asked back on an ambiguous re
 in neither of two fixtures built for it, quoted an internal section label to the reader,
 and wrote Markdown once.
 
-## German nouns carry their article: the free pool, on the smoke tier — 2026-11-26
+## German nouns carry their article: the free pool, on the smoke tier — 2026-11-27
 
 A German unit answer says of every meaning whether the unit is a noun and, for a noun,
 its nominative article and the headword as it reads after it; an answer that does not
-say it for the carded meaning is unusable. Every other language's prompt is unchanged,
-so only German answers were bought again.
+say it for the carded meaning is unusable. The prompt asks for the noun's dictionary
+form, the nominative singular, whatever case or number was typed, and for an
+adjective in a noun phrase to take the ending it has after the article. Every other
+language's prompt is unchanged, so only German answers were bought again.
 
-Measured on the free pool in `experiments/.bench-noun-articles`: the smoke tier's
-German fixtures and clicks (19 calls) and fourteen article fixtures (twelve German, an
-English and a Serbian control), every call answered, the workhorse answering 27 of 33
-(`google-gemini-3.5-flash-lite`; `groq-gpt-oss-120b` 5, `openrouter-nemotron-3-ultra`
-1), so the pool was not exhausted. The tier's other answers were carried over from
-`experiments/.bench-typed-v2`, a run of the same prompts. Every deterministic contract and quality threshold of the tier
-passed.
+Measured on the free pool in `experiments/.bench-noun-articles-v2`: the smoke tier's
+German fixtures and clicks (19 calls) and sixteen German article fixtures (35 calls),
+every call answered, the workhorse answering 30 of 35 (`google-gemini-3.5-flash-lite`;
+`groq-gpt-oss-120b` 4, `openrouter-nemotron-3-ultra` 1), so the pool was not
+exhausted. The tier's other answers and the English and Serbian controls were carried
+over from `experiments/.bench-noun-articles`, a run of the same prompts for those
+languages. Every deterministic contract and quality threshold of the tier passed.
 
-**Which models this covers.** All 21 German unit answers came from
-`google-gemini-3.5-flash-lite`; the other two models answered only German text, which
-asks for no noun claim, and the two non-German controls. Every one of the 21 carried
-the claim; 20 were sound and one contradicted itself. Whether the pool's other models
-make the claim is unmeasured: a German unit answer from one of them that leaves it out
-is refused and takes the ordinary recovery, so what it can cost is a card, never a
-bare noun on one.
+**Which models this covers.** Of the 25 German unit answers, 20 came from
+`google-gemini-3.5-flash-lite`, 4 from `groq-gpt-oss-120b` (`Katze`, `Haus` and the
+two German clicks) and 1 from `openrouter-nemotron-3-ultra` (`Hund`). Every one
+carried the claim and none was refused. Eleven of thirteen noun fixtures carded the
+expected word, the three inflected nouns among them; two of the three
+adjective-plus-noun phrases (`offenes Geheimnis`, `Kalter Krieg`) kept the adjective's ending as it stands
+alone. The defects are recorded with the card rule in `decision-card-shapes.md`.
 
-The run was valid. A fresh agent read every item of the two review packets: every
-German noun that reached a card carried the right article, ten of ten; no control
-gained one; no context sentence was rewritten; and a self-contradicting answer was
-refused rather than guessed at. The open defects it found — an unagreed adjective, a
-refused inflected noun, a lake card translated with the sea, an analysis contradicting
-its card's gender — are recorded with the card rule in `decision-card-shapes.md` and
-await the operator's decision.
+The semantic review of this run's packets is pending.
 
 ## What would re-open this
 

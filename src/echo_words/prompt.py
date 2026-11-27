@@ -339,15 +339,21 @@ _NOUN_RULE = """
 Every meaning says whether the unit is a noun in it. noun is true for a noun or a
 noun phrase, and false for every other unit — a verb, adjective, adverb, pronoun,
 article, preposition, formula or fixed expression — even one that begins with der,
-die or das. For a noun, articles holds its nominative definite article in this
-meaning: der, die or das, and die where the headword is plural, as it is for a noun
-used only in the plural. Give a second article only where this same meaning is
+die or das. A noun is headed in its dictionary form, the nominative singular,
+whatever case or number was submitted, as Tischen is headed Tisch; only a noun used
+only in the plural is headed in the plural, as Leute is. For a noun, articles holds
+the nominative definite article of that headword in this meaning: der, die or das
+for a singular headword, as der Tisch, never the die of its plural, and die for a
+plural headword, as die Leute. Give a second article only where this same meaning is
 genuinely used with either gender, as der or das Joghurt is; a spelling whose
 genders mean different things, as der Leiter and die Leiter do, gives each meaning
-its own article alone. noun_form is the headword as it reads right after that
-article, without the article itself: an adjective in it takes the ending it has
-there, as heißer Draht reads heiße Draht after der, and nothing else changes. For
-any other unit articles and noun_form are empty."""
+its own article alone. noun_form is that same headword as it reads right after its
+article, without the article itself, and never another case or number of it. An
+adjective in it drops the ending it has standing alone and takes the one it has
+after the article: -e after der, die or das of a singular headword, as heißer Draht
+reads heiße Draht after der and kleines Einmaleins reads kleine Einmaleins after das,
+and -en after the die of a plural one, as Gelbe Seiten reads Gelben Seiten. Nothing
+else changes. For any other unit articles and noun_form are empty."""
 
 _EXTENDED_PROMPT = """You are a lexicographer. The word below is in {source_lang}.
 Analyse it in depth: {word}

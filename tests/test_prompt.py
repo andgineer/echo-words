@@ -715,3 +715,12 @@ def test_a_german_unit_answer_is_asked_whether_each_meaning_is_a_noun(languages,
     assert "Every meaning says whether the unit is a noun in it." in german
     assert "noun_form" not in english
     assert '"articles"' not in english
+
+
+def test_a_german_noun_is_asked_for_its_singular_and_an_agreed_adjective(languages):
+    german = " ".join(build_prompt(languages["de"], "Kindern", "Russian", unit_intent=True).split())
+
+    assert "the nominative singular, whatever case or number was submitted" in german
+    assert "only a noun used only in the plural is headed in the plural" in german
+    assert "never another case or number of it" in german
+    assert "kleines Einmaleins reads kleine Einmaleins after das" in german

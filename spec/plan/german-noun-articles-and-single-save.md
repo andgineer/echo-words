@@ -9,19 +9,15 @@ parser enforces the claim on the carded meaning only and keeps the lemma as
 the note's identity, dropping an article the headword or the typed wording
 opens with; the card's word field and the entry's correction notice print
 the article form, while a follow-up question is asked about the lemma.
-Measured once on the free pool in `experiments/.bench-noun-articles`
-(smoke tier German re-asks plus the fourteen `run-articles` fixtures, 33
-calls, all answered): 7 of 9 noun fixtures carded as expected, 5 of 5
-controls carded as typed, the tier green. A fresh agent reviewed every item
-of `review-packet-articles.json` and the German items of
-`review-packet-smoke.json`; its decision is recorded in
-`spec/decision-card-shapes.md` and `spec/decision-llm-backend.md`.
-
-Open operator items from step 1, recorded as open defects in
-`spec/decision-card-shapes.md`: `das schwarzes Brett` (unagreed adjective,
-a wrong card) and the refused `Kindern` (a failed card); also the content
-faults the review found (`der See` translated with the sea sense, the
-`Bank` analysis calling it neuter, one loose context translation).
+The German noun prompt asks for the singular dictionary form whatever was typed
+and for an adjective agreed after the article. Measured on the free pool in
+`experiments/.bench-noun-articles-v2` (smoke tier German re-asks plus the eighteen
+`run-articles` fixtures, 35 calls, all answered): 11 of 13 noun fixtures carded as
+expected, `Kindern`, `Büchern`, `Männer` and `schwarzes Brett` among them; 5 of 5
+controls carded as typed; the tier green. `offenes Geheimnis` and `Kalter Krieg` kept
+the adjective unagreed. The semantic review of `review-packet-articles.json` and the
+German items of `review-packet-smoke.json` is pending; the open defects are recorded
+in `spec/decision-card-shapes.md`.
 
 Operator decisions on step 1's review (2026-11-27):
 
