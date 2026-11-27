@@ -410,8 +410,14 @@ opens with is not printed twice and is no part of the lemma, and one that contra
 the claim is a contradiction. Failing any of these, the answer is unusable, exactly as a meaning
 with no usable example is. The other meanings are not held to it: they are not
 carded, and refusing an answer over a sibling the note never shows would cost the
-card for nothing. A declared misspelling that is nothing but an article typed before
-the headword is not a misspelling.
+card for nothing. Where the carded meaning is a noun, its article is set aside once,
+as the answer is read, from the headword, from the typed wording and from the
+suggestion, and everything after — the relation, the suggestion, the misspelling and
+correction notices, the second judgement of a corrected wording — compares the bare
+words. So an article typed before the headword is never a misspelling, a typed wrong
+gender (`die Hund`) is the same word, carded with its right article and no notice of
+its own, and a misspelling typed with its article (`die Strase`) is judged exactly as
+`Strase` is. The suggestion is still offered as the answer wrote it, `die Straße`.
 
 The reader has room for one piece of advice about their spelling, and only the
 correction field carries one. It is a consistency boundary, not an independent

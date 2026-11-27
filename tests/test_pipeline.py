@@ -5732,3 +5732,51 @@ async def test_a_corrected_german_noun_is_named_as_its_card_prints_it(languages)
     assert entry.card_status == ADDED_STATUS
     assert (entry.analysed_as, entry.analysed_as_card) == ("Hund", "der Hund")
     assert [note.card_word for note, _deck, _audio in anki.calls] == ["der Hund"]
+
+
+@pytest.mark.parametrize("headed", ["die Strase", "Strase"])
+async def test_a_misspelled_german_noun_typed_with_its_article_is_kept_off_the_deck(
+    languages,
+    headed,
+):
+    anki = RecordingAnki(Added(1, None, ("Recognition",)))
+    answer = german_noun_card(headed, "die", word_relation="typo", suggestion="die Straße")
+    cascade = ScriptedCascade([Completion([answer])], attestations=[REFUSED])
+    pipeline = WordPipeline(cascade, target_lang="ru", anki=anki)
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["de"], "die Strase", False, intent="unit")
+        await pipeline.join()
+    finally:
+        await pipeline.close()
+
+    assert (entry.card_status, entry.action) == (MISSPELLED_STATUS, "misspelled")
+    assert anki.calls == []
+    assert entry.suggestion == "die Straße"
+    assert (entry.analysed_as, entry.analysed_as_card) == (None, None)
+    assert len(cascade.attested) == 1
+
+
+@pytest.mark.parametrize(
+    ("headed", "relation", "suggestion"),
+    [("der Hund", "typo", "der Hund"), ("Hund", "typo", "der Hund"), ("der Hund", "same", "")],
+)
+async def test_a_german_noun_typed_with_the_wrong_gender_is_carded_with_the_right_one(
+    languages,
+    headed,
+    relation,
+    suggestion,
+):
+    anki = RecordingAnki(Added(1, None, ("Recognition",)))
+    answer = german_noun_card(headed, "der", word_relation=relation, suggestion=suggestion)
+    pipeline = WordPipeline(ScriptedCascade([Completion([answer])]), target_lang="ru", anki=anki)
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["de"], "die Hund", False, intent="unit")
+        await pipeline.join()
+    finally:
+        await pipeline.close()
+
+    assert entry.card_status == ADDED_STATUS
+    assert [(note.word, note.card_word) for note, *_ in anki.calls] == [("Hund", "der Hund")]
+    assert (entry.suggestion, entry.analysed_as, entry.typo_suspected) == (None, None, False)

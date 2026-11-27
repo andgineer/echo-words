@@ -185,7 +185,9 @@ but its own headword makes the answer unusable. That costs the card where the an
 at fault, through the ordinary recovery and failure, rather than teaching a gender
 nobody vouched for. A noun typed with its article, or headed with it by the answer, is
 carded with it once; the lemma is the noun without it, and an article alone never makes
-the wording a misspelling or another form of the headword. A verb, an adjective, a pronoun or article looked up
+the wording a misspelling or another form of the headword. A noun typed with the wrong
+article (`die Hund`) is the same word, and its card's `der Hund` is the correction: no
+separate notice says so. A verb, an adjective, a pronoun or article looked up
 in its own right, and a fixed expression that opens with `das` are carded as headed; so
 is every other language.
 

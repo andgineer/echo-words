@@ -1033,7 +1033,7 @@ class WordPipeline:
                 card_audio_path is not None
                 and _declares_a_typo(parsed)
                 and isinstance(parsed, ParsedUnit)
-                and not _same_text(job.word, parsed.note.word)
+                and not _same_text(parsed.typed, parsed.note.word)
             ):
                 audio_path = card_audio_path
             entry.audio_file = audio_path.name if audio_path else None
@@ -1712,7 +1712,7 @@ def _analysed_as(job: Job, parsed: ParsedAnswer | None) -> str | None:
     # The spellings are still compared, but only to keep the notice from reading
     # "X instead of X": an answer that calls a wording misspelled and then heads
     # itself with that same wording has announced nothing.
-    if same_wording(parsed.note.word, job.word, job.language):
+    if same_wording(parsed.note.word, parsed.typed, job.language):
         return None
     return parsed.note.word
 
@@ -1790,7 +1790,7 @@ def _corrected_headword(parsed: ParsedAnswer | None, job: Job) -> str | None:
     if not isinstance(parsed, ParsedUnit) or parsed.word_relation != "typo":
         return None
     word = parsed.note.word
-    if same_wording(word, job.word, job.language):
+    if same_wording(word, parsed.typed, job.language):
         return None
     return word
 
@@ -1806,7 +1806,7 @@ def _kept_the_misspelling(job: Job, parsed: ParsedUnit) -> bool:
     return (
         _declares_a_typo(parsed)
         and parsed.suggestion is not None
-        and same_wording(parsed.note.word, job.word, job.language)
+        and same_wording(parsed.note.word, parsed.typed, job.language)
     )
 
 

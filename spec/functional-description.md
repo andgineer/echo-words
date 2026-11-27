@@ -515,8 +515,10 @@ for a lookup and a failed card as much as for a stored one, and the card's own
 deletion removes what was stored. Only a misspelling the answer declares is *named* as one — a dictionary lemma
 for an inflected form is the ordinary case, and calling it a typo would accuse the
 learner on a large share of everything they submit. A German noun typed or headed
-with its own article (`der Hund`, `Hund`) is the same word, whatever the answer calls
-it, and the headword it is about is the noun without the article. The parser keeps the analysed
+with its own article (`der Hund`, `Hund`), or typed with the wrong one (`die Hund`), is
+the same word, whatever the answer calls it, and the headword it is about is the noun
+without the article; a misspelled noun typed with its article (`die Strase`) is judged
+exactly as the bare misspelling would be. The parser keeps the analysed
 headword and drops a suggestion that merely repeats it.
 
 **An answer that calls the submission misspelled and still heads itself with that
@@ -730,7 +732,8 @@ both in the answer entry and on the flashcard.
   different things is carded by the sense selected: `See` tapped in a
   sentence about the sea is `die See`, and bare it is `der See`, its
   commonest sense. A noun typed with its article is carded with it once and
-  is not a misspelling of the headword without it. The sentences on the two
+  is not a misspelling of the headword without it; one typed with the wrong
+  article is carded with the right one and no separate notice. The sentences on the two
   context cards keep their own articles, case and endings. Every other unit
   — a verb, an adjective, a pronoun or article in its own right, a fixed
   expression that opens with `das` — and every other language is carded as

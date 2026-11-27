@@ -115,6 +115,9 @@ class ParsedUnit:
     word_relation: WordRelation
     suggestion: str | None
     segments: list[Segment]
+    # The submission as the answer is compared with it: a German noun's typed article is
+    # the reader's guess at its gender, which the card answers, not a spelling to judge.
+    typed: str
 
 
 @dataclass(frozen=True)
@@ -198,14 +201,21 @@ def parse_answer_payload(  # noqa: C901, PLR0912, PLR0913 - the answer discrimin
         # with it, and guessing that from the word's ending would teach a wrong one.
         if remap[raw_index] == sense:
             raise CardParseError(f"the carded meaning: {reason}")
-    lemma, typed = _without_own_article(headword, submitted, retained[sense].nominal)
-    word_relation, lemma, suggestion = _word_relation(
-        _relation_claim(card.get("word_relation"), lemma, typed, language),
-        _suggestion_claim(card.get("suggestion"), lemma, typed, retained[sense].nominal, language),
+    written_suggestion = card.get("suggestion")
+    lemma, typed, suggested = _without_noun_article(
+        headword,
+        submitted,
+        written_suggestion,
+        retained[sense].nominal,
+    )
+    word_relation, lemma, advice = _word_relation(
+        card.get("word_relation"),
+        suggested,
         lemma,
         typed,
         language,
     )
+    suggestion = _as_written(advice, suggested, written_suggestion)
     if context:
         retained[sense] = _with_context_example(
             retained[sense],
@@ -230,6 +240,7 @@ def parse_answer_payload(  # noqa: C901, PLR0912, PLR0913 - the answer discrimin
         word_relation,
         suggestion,
         segments,
+        typed,
     )
 
 
@@ -695,57 +706,31 @@ def _adjective_stem(word: str) -> str:
     return word
 
 
-def _relation_claim(value: Any, headword: str, submitted: str, language: Language) -> Any:
-    """The declared relation, except that a German noun typed with its article is no
-    misspelling of the headword without it."""
-    if value != "typo" or language.code != GERMAN:
-        return value
-    if not (_opens_with_article(submitted) or _opens_with_article(headword)):
-        return value
-    typed = _after_article(submitted, GERMAN_ARTICLES) or ""
-    headed = _after_article(headword, GERMAN_ARTICLES) or ""
-    return None if same_wording(typed, headed, language) else value
-
-
-def _without_own_article(
+def _without_noun_article(
     headword: str,
     submitted: str,
+    suggestion: Any,
     nominal: Nominal | None,
-) -> tuple[str, str]:
-    """The headword and the typed wording without the carded noun's own article, so the
-    lemma stays bare and an article alone never reads as another form of the word."""
+) -> tuple[str, str, Any]:
+    """The headword, the typed wording and the suggestion as every comparison sees them:
+    where the carded meaning is a noun, without the article the card prints anyway."""
     if nominal is None:
-        return headword, submitted
+        return headword, submitted, suggestion
+    if isinstance(suggestion, str):
+        suggestion = _after_article(suggestion, nominal.articles) or suggestion
     return (
         _after_article(headword, nominal.articles) or headword,
-        _after_article(submitted, nominal.articles) or submitted,
+        _after_article(submitted, GERMAN_ARTICLES) or submitted,
+        suggestion,
     )
 
 
-def _suggestion_claim(
-    value: Any,
-    headword: str,
-    submitted: str,
-    nominal: Nominal | None,
-    language: Language,
-) -> Any:
-    """The suggestion, or None where it is only the headword or the typed wording with the
-    carded noun's own article, which offers nothing beyond the card itself."""
-    if nominal is None or not isinstance(value, str):
-        return value
-    bare = _after_article(_submitted_spelling(value), nominal.articles)
-    if bare is None:
-        return value
-    if same_wording(bare, headword, language) or same_wording(
-        bare, _submitted_spelling(submitted), language
-    ):
-        return None
-    return value
-
-
-def _opens_with_article(wording: str) -> bool:
-    words = wording.split()
-    return len(words) > 1 and words[0].casefold() in GERMAN_ARTICLES
+def _as_written(advice: str | None, suggested: Any, written: Any) -> str | None:
+    """The surviving suggestion with the article the answer wrote it with, so the reader
+    is offered `die Straße` and a different noun keeps its own gender."""
+    if advice is None or not isinstance(written, str) or not isinstance(suggested, str):
+        return advice
+    return _submitted_spelling(written) if advice == _submitted_spelling(suggested) else advice
 
 
 def _context_sense(value: Any, meanings: int) -> int | None:

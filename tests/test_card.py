@@ -1674,6 +1674,60 @@ def test_a_misspelled_noun_typed_with_its_article_is_still_a_misspelling():
     assert parsed.word_relation == "typo"
 
 
+@pytest.mark.parametrize(
+    ("word", "relation", "suggestion"),
+    [
+        ("der Hund", "typo", "der Hund"),
+        ("der Hund", "morphology", "der Hund"),
+        ("Hund", "same", ""),
+    ],
+)
+def test_a_noun_typed_with_the_wrong_gender_is_the_same_word_carded_with_the_right_one(
+    word,
+    relation,
+    suggestion,
+):
+    parsed = german(
+        word,
+        noun("der", examples=[_marked("Das ist mein <b>Hund</b>.")]),
+        submitted="die Hund",
+        word_relation=relation,
+        suggestion=suggestion,
+    )
+
+    assert isinstance(parsed, ParsedUnit)
+    assert (parsed.note.word, parsed.note.card_word, parsed.typed) == ("Hund", "der Hund", "Hund")
+    assert (parsed.word_relation, parsed.suggestion) == ("same", None)
+
+
+@pytest.mark.parametrize("word", ["die Strase", "Strase"])
+def test_a_misspelling_typed_with_its_article_is_compared_bare_and_offered_with_it(word):
+    parsed = german(
+        word,
+        noun("die", examples=[_marked("Die <b>Strase</b> ist lang.")]),
+        submitted="die Strase",
+        word_relation="typo",
+        suggestion="die Straße",
+    )
+
+    assert isinstance(parsed, ParsedUnit)
+    assert (parsed.note.word, parsed.typed) == ("Strase", "Strase")
+    assert (parsed.word_relation, parsed.suggestion) == ("typo", "die Straße")
+
+
+def test_a_unit_that_is_no_noun_is_compared_with_its_article_as_typed():
+    parsed = german(
+        "das heißt",
+        meaning(examples=[_marked("Morgen, <b>das heißt</b> am Montag.")]),
+        submitted="das heisst",
+        word_relation="typo",
+        suggestion="das heißt",
+    )
+
+    assert isinstance(parsed, ParsedUnit)
+    assert (parsed.note.word, parsed.typed) == ("das heißt", "das heisst")
+
+
 _LAKE = noun(
     "der",
     label="schwimmen",
