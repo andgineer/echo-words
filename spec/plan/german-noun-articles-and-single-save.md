@@ -39,6 +39,19 @@ Operator decisions on step 1's review (2026-11-27):
   the 824 notes in the production collection has one, and preventing them
   would change the note type of the whole collection.
 
+Operator decision on the second measurement (2026-11-27): no
+language-specific instructions. The German-only noun section and its
+der/die/das checks give way to one rule asked of every language: each
+carded meaning names the form a learners' dictionary cites, with its
+article or gender marker where the language marks nouns that way (der
+Kalte Krieg, das Buch, la maison, el perro) and the plain headword where
+it does not; an inflected word is headed in its dictionary form; the
+translations translate that dictionary form, not the typed inflection. The
+app keeps only a language-neutral check that the cited form is about the
+headword; a cited form that fails it, or is missing, cards the plain
+headword rather than refusing the answer. Measured across every language
+on one day of free-pool quota, approved by the operator.
+
 ## What the reader should see
 
 - A saved German noun or noun phrase carries its nominative definite article
