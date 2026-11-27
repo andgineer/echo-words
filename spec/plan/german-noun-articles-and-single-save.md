@@ -1,7 +1,7 @@
 # German noun articles and duplicate cards from one save
 
 Status: step 1 built, measured and reviewed; its review loop is in progress.
-Steps 2 and 3 have not started. Nothing is pushed or deployed.
+Step 2 has not started. Nothing is pushed or deployed.
 
 Step 1 as built: the German unit prompt asks each meaning whether the unit
 is a noun, its article or articles, and the headword after the article; the
@@ -23,15 +23,33 @@ a wrong card) and the refused `Kindern` (a failed card); also the content
 faults the review found (`der See` translated with the sea sense, the
 `Bank` analysis calling it neuter, one loose context translation).
 
+Operator decisions on step 1's review (2026-11-27):
+
+- A German noun's own article is removed in one place, as the answer is
+  read: from the answer's headword, the typed wording and the suggestion
+  alike, so every later comparison, notice and check sees the bare word. A
+  typed wrong gender ("die Hund") is carded with the right article and no
+  separate notice.
+- The manual recording-backfill sweep (`backfill-recordings`, with its
+  `--replace-synthetic` option) is removed: it was needed once and is not
+  needed again.
+- The two model misses are to be fixed in the prompt, not accepted: an
+  adjective-plus-noun phrase must come back with its adjective agreed after
+  the article (`das Schwarze Brett`), and an inflected noun (`Kindern`)
+  must come back as its singular dictionary form with that form's article
+  (`das Kind`). This is a second free-pool measurement of the German
+  articles fixtures, approved by the operator.
+- Duplicate bare cards ("Wi-Fi" → "Wi-Fi") are left as they are: none of
+  the 824 notes in the production collection has one, and preventing them
+  would change the note type of the whole collection.
+
 ## What the reader should see
 
 - A saved German noun or noun phrase carries its nominative definite article
   with the dictionary headword. The German → Russian bare front and every
   answer that prints the German headword use the same form. Examples keep
   their own articles, agreement, and case.
-- One submission saves at most one note. It normally yields four cards.
-  When both bare directions ask the same question with the same answer,
-  the note yields one bare card and two context cards. A delivery retry
+- One submission saves at most one note, with its four cards. A delivery retry
   cannot create another note. An intentional repeat save has a new
   submission ID and still creates its own note, even for the same word
   and sense.
@@ -155,47 +173,6 @@ any of the 824 EchoWords notes inspected.
   writing another note. This step does not change model instructions or
   interpretation.
 
-## 3. Generate each distinct prompt once within a note
-
-- Compare the two bare cards after the selected sense and display
-  headword have been rendered. When both visible question texts and
-  both visible answer texts match, keep Recognition, including its
-  pronunciation where available. Keep both contextual cards. Compare
-  normalized visible wording with conservative Unicode and whitespace
-  normalization. Audio availability, HTML wrapping, and punctuation
-  used only by the template do not make a second copy useful. Preserve
-  meaningful punctuation, case, extra translations, and actual sense
-  cues. Equal fronts with different answers require separate review.
-- Make the Recall template conditional per note. On a disposable
-  collection the installed Anki library already generated ordinals
-  0, 2, and 3 with a populated suppression field and all four with
-  it empty. Extend that proof to note edits, replacement, close and
-  reopen, and sync or card regeneration. Prefer
-  preventing generation to deleting the new Recall card after save.
-  Verify that stored card kinds, reported counts, and undo and delete
-  reflect the cards actually generated.
-- Check how the installed Anki version handles existing notes and
-  schedules before settling the field and template migration. Preserve
-  legacy cards and their schedules. If the migration requires a
-  one-way full sync, stop for a separate operator decision before
-  applying it to the server. Document the effect and verify on a
-  collection copy, including unchanged non-EchoWords notes.
-- Ship a regression through the real parser and Anki renderer. Cover
-  an identical question and answer with and without audio, an ordinary
-  German noun after article formatting, a same-spelling pair whose
-  answers differ, a visible sense cue, a translation list, and the
-  four-card multilingual controls. Verify the two contextual prompts
-  separately. Include an existing e2e save path if the browser
-  exposes a changed card count or card-kind status.
-- Replay recorded answers and add the collision and ordinary controls
-  to the Anki output checks in `experiments/one_note_bench.py`. Validate
-  the collision fixture against the rules after step 1. Include a
-  source/target pair where the same surface remains valid after that
-  change. Use a separate free-pool measurement and fresh semantic
-  review if the approach changes the prompt, parser, or model-answer
-  contract. Amend the four-card rule in the functional description and
-  decision specs when this step lands.
-
 ## Handoff
 
 Use the repository's fresh-agent implementation and review loop one
@@ -204,5 +181,5 @@ and the relevant card, answer, and spaced-repetition decision specs to
 describe current behavior. The intentional-repeat product decision
 remains in force. Run `uv run inv pre` to convergence, then
 `uv run inv test` with the frontend suite included, for each step.
-Remove this plan once all three steps land. A push and a deployment each
+Remove this plan once both steps land. A push and a deployment each
 require separate operator approval.
