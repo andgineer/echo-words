@@ -563,22 +563,6 @@ def test_status_separates_process_and_cgroup_memory_measurements():
     assert "tail -5 || true" not in script
 
 
-def test_the_backfill_runs_with_the_service_down_under_the_service_settings():
-    dry = tasks._backfill_recordings_script(confirmed=False)
-    confirmed = tasks._backfill_recordings_script(confirmed=True)
-
-    assert f"sudo systemctl stop {tasks.SERVICE_NAME}" in dry
-    assert "echo-words backfill-recordings" in dry
-    assert f"--env-file {tasks.REMOTE_DEPLOY_ENV}" in dry
-    assert dry.endswith(tasks.REMOTE_DEPLOY_ENV)
-    assert confirmed.endswith(" --yes")
-    wider = tasks._backfill_recordings_script(confirmed=True, replace_synthetic=True)
-    assert wider.endswith(" --yes --replace-synthetic")
-    assert "--replace-synthetic" not in confirmed
-    # The collection must not be open elsewhere, and the settings must be the unit's.
-    assert dry.index("systemctl stop") < dry.index("echo-words backfill-recordings")
-
-
 def test_status_reports_what_the_disk_holds():
     script = tasks._status_script()
 
@@ -672,47 +656,6 @@ def test_rebuild_note_type_counts_before_it_deletes(monkeypatch, tmp_path):
     counted, deleted = remote_scripts[0], remote_scripts[1]
     assert "--yes" not in counted
     assert deleted.endswith("--yes")
-    assert remote_scripts[-1] == "sudo systemctl start echo-words"
-
-
-@pytest.mark.parametrize("answer", ["", "no", "y", "YES", " yes please "])
-def test_the_backfill_fetches_nothing_without_a_typed_confirmation(monkeypatch, tmp_path, answer):
-    remote_scripts = _rebuild_context(monkeypatch, tmp_path, answer)
-
-    tasks.backfill_recordings.body(_Context([]))
-
-    assert not any("--yes" in script for script in remote_scripts)
-    assert remote_scripts[-1] == "sudo systemctl start echo-words"
-
-
-def test_the_backfill_restarts_the_service_when_the_fetch_fails(monkeypatch, tmp_path):
-    """The confirmation sits between the stop and the start: no path may leave it down."""
-    remote_scripts = _rebuild_context(monkeypatch, tmp_path, "yes")
-
-    def fail_the_fetch(_context, script):
-        remote_scripts.append(script)
-        if "--yes" in script:
-            raise RuntimeError("remote command exited 1")
-
-    monkeypatch.setattr(tasks, "_ssh", fail_the_fetch)
-
-    with pytest.raises(RuntimeError):
-        tasks.backfill_recordings.body(_Context([]))
-
-    assert remote_scripts[-1] == "sudo systemctl start echo-words"
-
-
-def test_the_backfill_restarts_the_service_when_the_operator_interrupts(monkeypatch, tmp_path):
-    remote_scripts = _rebuild_context(monkeypatch, tmp_path, "yes")
-
-    def interrupt(_prompt=""):
-        raise KeyboardInterrupt
-
-    monkeypatch.setattr("builtins.input", interrupt)
-
-    with pytest.raises(KeyboardInterrupt):
-        tasks.backfill_recordings.body(_Context([]))
-
     assert remote_scripts[-1] == "sudo systemctl start echo-words"
 
 

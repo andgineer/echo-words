@@ -6,7 +6,6 @@ import re
 import threading
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -32,7 +31,6 @@ from echo_words.anki import (
     PylibSyncBackend,
     UploadFailedError,
     _wait_past_millisecond,
-    backfill_recordings,
     card_fields,
     clear_sense_labels,
     collection_path,
@@ -537,288 +535,6 @@ async def test_a_note_in_a_deck_no_language_claims_is_left_alone_and_counted(tmp
     assert stored_labels(settings) == ["учреждение"]
 
 
-async def stored_with_audio(settings: Settings, note: Note, deck: str, audio_path: Path) -> None:
-    backend = FakeSyncBackend([SyncCollectionResponse.NO_CHANGES]) if settings.anki_sync else None
-    store = AnkiStore(settings, sync_backend=backend)
-    await store.open()
-    try:
-        assert isinstance(await store.add_note(note, deck, audio_path), Added)
-    finally:
-        await store.close()
-
-
-def stored_audio(settings: Settings) -> list[str]:
-    collection = Collection(str(collection_path(settings)))
-    try:
-        return sorted(
-            collection.get_note(note_id)["Audio"]
-            for note_id in collection.find_notes(f'note:"{NOTE_TYPE_NAME}"')
-        )
-    finally:
-        collection.close()
-
-
-def spoken(tmp_path: Path) -> Callable[[str, Language], Awaitable[Path | None]]:
-    async def fetch(word: str, _language: Language) -> Path | None:
-        path = tmp_path / f"fetched-{word}.mp3"
-        path.write_bytes(b"fetched mp3")
-        return path
-
-    return fetch
-
-
-async def silent(_word: str, _language: Language) -> Path | None:
-    return None
-
-
-async def test_a_note_written_without_audio_is_named_then_given_one(tmp_path):
-    """The head of the chain answered nothing for a while, and a note keeps what it
-    was made with: the cards of that window stay silent until this fills them."""
-    settings = with_language_table(local_settings(tmp_path))
-    already = tmp_path / "spoken.mp3"
-    already.write_bytes(b"already spoken")
-    await stored_with_audio(settings, make_note("receive"), ENGLISH_DECK, already)
-    await stored(settings, (make_note("money"), ENGLISH_DECK))
-
-    before = collection_path(settings).read_bytes()
-    named = await asyncio.to_thread(backfill_recordings, settings, confirmed=False)
-    assert collection_path(settings).read_bytes() == before
-
-    assert "would fetch a recording for 1 of 2" in named
-    assert "money" in named
-    # Reading must not be writing: closing a collection saves it.
-    assert await asyncio.to_thread(backfill_recordings, settings, confirmed=False) == named
-    assert [value.startswith("[sound:") for value in stored_audio(settings)] == [False, True]
-
-    reported = await asyncio.to_thread(
-        backfill_recordings,
-        settings,
-        confirmed=True,
-        fetch=spoken(tmp_path),
-    )
-
-    assert "attached a recording to 1 of 2 notes" in reported
-    assert all(value.startswith("[sound:") for value in stored_audio(settings))
-
-
-async def test_a_word_the_chain_still_cannot_speak_is_left_as_it_is(tmp_path):
-    settings = with_language_table(local_settings(tmp_path))
-    await stored(settings, (make_note("money"), ENGLISH_DECK))
-
-    reported = await asyncio.to_thread(
-        backfill_recordings,
-        settings,
-        confirmed=True,
-        fetch=silent,
-    )
-
-    assert "attached a recording to 0 of 1 notes, 1 still silent" in reported
-    assert stored_audio(settings) == [""]
-
-
-async def test_filling_the_audio_leaves_every_other_field_of_the_note_alone(tmp_path):
-    settings = with_language_table(local_settings(tmp_path))
-    await stored(settings, (labelled("учреждение"), ENGLISH_DECK))
-
-    await asyncio.to_thread(
-        backfill_recordings,
-        settings,
-        confirmed=True,
-        fetch=spoken(tmp_path),
-    )
-
-    collection = Collection(str(collection_path(settings)))
-    try:
-        note = collection.get_note(collection.find_notes(f'note:"{NOTE_TYPE_NAME}"')[0])
-        assert (note["Word"], note["Translations"], note["Label"]) == ("bank", "банк", "учреждение")
-        assert note["Highlighted"] == "The <b>bank</b> opens at nine."
-        assert note["Audio"].startswith("[sound:echo-words-bank-")
-        assert len(note.cards()) == 4
-    finally:
-        collection.close()
-
-
-async def test_a_silent_note_in_a_deck_no_language_claims_is_left_alone_and_counted(tmp_path):
-    settings = with_language_table(local_settings(tmp_path))
-    await stored(settings, (make_note("money"), "Someone else::Vocabulary"))
-
-    reported = await asyncio.to_thread(
-        backfill_recordings,
-        settings,
-        confirmed=True,
-        fetch=spoken(tmp_path),
-    )
-
-    assert "no note of 1 that a configured language claims is silent" in reported
-    assert "every one of 1 notes carries audio" not in reported
-    assert "1 silent note(s) sit in a deck no configured language claims" in reported
-    assert stored_audio(settings) == [""]
-
-
-def with_recordings(settings: Settings) -> Settings:
-    """A row that names a Commons prefix, which is what makes asking again possible."""
-    settings.languages_config.write_text(
-        '[languages.en]\nname = "English"\ndeck = "EchoWords: English"\n'
-        'script = "latin"\nrecordings = "En-us"\n',
-        encoding="utf-8",
-    )
-    return settings
-
-
-def _voiced(tmp_path: Path, rate: int) -> Path:
-    """An mp3 whose first frame declares the rate the engines or Commons would give it."""
-    version, index = (3, {44100: 0}[rate]) if rate == 44100 else (2, {22050: 0}[rate])
-    path = tmp_path / f"voiced-{rate}.mp3"
-    path.write_bytes(
-        bytes([0xFF, 0xE0 | (version << 3) | 0x02, 0x90 | (index << 2), 0x00]) + b"\x00" * 64
-    )
-    return path
-
-
-async def test_a_word_the_voice_spoke_is_asked_again_only_when_that_is_asked_for(tmp_path):
-    """A throttled word is spoken by the voice and cached as though Commons never had
-    it, so the wider sweep is the only thing that asks again."""
-    settings = with_recordings(local_settings(tmp_path))
-    await stored_with_audio(
-        settings,
-        make_note("money"),
-        ENGLISH_DECK,
-        _voiced(tmp_path, 22050),
-    )
-    await stored_with_audio(
-        settings,
-        make_note("receive"),
-        ENGLISH_DECK,
-        _voiced(tmp_path, 44100),
-    )
-
-    narrow = await asyncio.to_thread(backfill_recordings, settings, confirmed=False)
-    wider = await asyncio.to_thread(
-        backfill_recordings,
-        settings,
-        confirmed=False,
-        replace_synthetic=True,
-    )
-
-    assert "every one of 2 notes carries audio" in narrow
-    assert "would fetch a recording for 1 of 2 notes" in wider
-    assert "money" in wider and "receive" not in wider
-
-
-async def test_replacing_a_synthesized_recording_trashes_the_one_it_replaces(tmp_path):
-    settings = with_recordings(local_settings(tmp_path))
-    await stored_with_audio(
-        settings,
-        make_note("money"),
-        ENGLISH_DECK,
-        _voiced(tmp_path, 22050),
-    )
-    before = stored_audio(settings)
-
-    reported = await asyncio.to_thread(
-        backfill_recordings,
-        settings,
-        confirmed=True,
-        replace_synthetic=True,
-        fetch=spoken(tmp_path),
-    )
-
-    assert "attached a recording to 1 of 1 notes" in reported
-    assert stored_audio(settings) != before
-    collection = Collection(str(collection_path(settings)))
-    try:
-        kept = {Path(name).name for name in Path(collection.media.dir()).iterdir()}
-    finally:
-        collection.close()
-    assert len(kept) == 1
-
-
-async def test_the_wider_sweep_leaves_a_language_that_has_no_recordings_alone(tmp_path):
-    """Nothing to ask: the row names no prefix, so the voice is the whole chain."""
-    settings = with_language_table(local_settings(tmp_path))
-    settings.languages_config.write_text(
-        '[languages.en]\nname = "English"\ndeck = "EchoWords: English"\nscript = "latin"\n',
-        encoding="utf-8",
-    )
-    await stored_with_audio(
-        settings,
-        make_note("money"),
-        ENGLISH_DECK,
-        _voiced(tmp_path, 22050),
-    )
-
-    reported = await asyncio.to_thread(
-        backfill_recordings,
-        settings,
-        confirmed=False,
-        replace_synthetic=True,
-    )
-
-    assert "every one of 1 notes carries audio" in reported
-
-
-async def test_the_fill_waits_for_the_media_upload_it_started(tmp_path):
-    """A collection sync returns with its media still going up in a background thread,
-    and a one-shot command would exit from under it."""
-    settings = with_language_table(synced_settings(tmp_path))
-    backend = FakeSyncBackend([SyncCollectionResponse.NORMAL_SYNC], media_active=2)
-    await stored(settings, (make_note("money"), ENGLISH_DECK))
-
-    reported = await asyncio.to_thread(
-        backfill_recordings,
-        settings,
-        confirmed=True,
-        sync_backend=backend,
-        fetch=spoken(tmp_path),
-    )
-
-    assert "synced to AnkiWeb" in reported
-    assert "still uploading" not in reported
-    assert backend.media_active == 0
-
-
-async def test_a_word_whose_media_cannot_be_stored_leaves_the_rest_attached(tmp_path):
-    """One word's failure must not strand the notes already written, unsynced, behind a
-    traceback."""
-    settings = with_language_table(local_settings(tmp_path))
-    await stored(settings, (make_note("money"), ENGLISH_DECK), (make_note("bread"), ENGLISH_DECK))
-
-    async def one_path_is_gone(word: str, _language: Language) -> Path | None:
-        path = tmp_path / f"fetched-{word}.mp3"
-        if word == "money":
-            return path
-        path.write_bytes(b"fetched mp3")
-        return path
-
-    reported = await asyncio.to_thread(
-        backfill_recordings,
-        settings,
-        confirmed=True,
-        fetch=one_path_is_gone,
-    )
-
-    assert "attached a recording to 1 of 2 notes, 1 still silent" in reported
-    assert [value.startswith("[sound:") for value in stored_audio(settings)] == [False, True]
-
-
-async def test_the_fill_delivers_what_it_attached_to_ankiweb(tmp_path):
-    settings = with_language_table(synced_settings(tmp_path))
-    backend = FakeSyncBackend([SyncCollectionResponse.NORMAL_SYNC])
-    await stored(settings, (make_note("money"), ENGLISH_DECK))
-
-    reported = await asyncio.to_thread(
-        backfill_recordings,
-        settings,
-        confirmed=True,
-        sync_backend=backend,
-        fetch=spoken(tmp_path),
-    )
-
-    assert "attached a recording to 1 of 1 notes" in reported
-    assert "synced to AnkiWeb" in reported
-    assert backend.calls == ["sync"]
-
-
 async def test_the_sweep_delivers_what_it_emptied_to_ankiweb(tmp_path):
     """Nothing else would: the service syncs off its own adds, so an edit made with it
     stopped would sit on the server until the reader happened to add a word."""
@@ -1307,13 +1023,11 @@ class FakeSyncBackend:
         full_download_error: Exception | None = None,
         full_upload_error: Exception | None = None,
         status_required: int = SyncCollectionResponse.NO_CHANGES,
-        media_active: int = 0,
     ) -> None:
         self.required = deque(required)
         self.full_download_error = full_download_error
         self.full_upload_error = full_upload_error
         self.status_required = status_required
-        self.media_active = media_active
         self.login_calls: list[tuple[str, str, str | None]] = []
         self.auths: list[SyncAuth] = []
         self.full_downloads: list[tuple[str, int]] = []
@@ -1336,12 +1050,6 @@ class FakeSyncBackend:
             new_endpoint="https://shard/",
             server_media_usn=42,
         )
-
-    def media_sync_active(self, _collection):
-        if self.media_active:
-            self.media_active -= 1
-            return True
-        return False
 
     def sync_status(self, _collection, _auth):
         return SyncCollectionResponse(required=self.status_required)

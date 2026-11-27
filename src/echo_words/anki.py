@@ -9,11 +9,10 @@ import re
 import shutil
 import tempfile
 import time
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from functools import partial
 from pathlib import Path
 from typing import Protocol
 
@@ -25,7 +24,6 @@ from anki.notes import NoteId
 from anki.sync import SyncAuth
 from anki.sync_pb2 import SyncCollectionResponse, SyncStatusResponse
 
-from echo_words.audio import RECORDING_PACE_SECONDS, fetch_pronunciation, is_human_recording
 from echo_words.card import Note, joined_translations, usable_sense_label
 from echo_words.config import Settings
 from echo_words.languages import Language, load_languages
@@ -203,8 +201,6 @@ class SyncBackend(Protocol):
         auth: SyncAuth,
     ) -> SyncStatusResponse: ...
 
-    def media_sync_active(self, collection: Collection) -> bool: ...
-
     def full_download(
         self,
         collection: Collection,
@@ -245,9 +241,6 @@ class PylibSyncBackend:
         auth: SyncAuth,
     ) -> SyncStatusResponse:
         return collection.sync_status(auth)
-
-    def media_sync_active(self, collection: Collection) -> bool:
-        return collection.media_sync_status().active
 
     def full_download(
         self,
@@ -334,26 +327,6 @@ class _Sweep:
     unclaimed: int
 
 
-@dataclass(frozen=True)
-class SilentNote:
-    """A note the chain owes a recording, and the language whose chain would speak it."""
-
-    note_id: NoteId
-    word: str
-    language: Language
-    spoken_by_an_engine: str = ""
-
-
-@dataclass(frozen=True)
-class _SilentSweep:
-    silent: list[SilentNote]
-    read: int
-    unclaimed: int
-
-
-RecordingFetch = Callable[[str, Language], Awaitable[Path | None]]
-
-
 def clear_sense_labels(
     settings: Settings,
     *,
@@ -389,193 +362,6 @@ def clear_sense_labels(
     finally:
         collection.close()
     return f"{_cleared(sweep)}; {delivered}"
-
-
-_MEDIA_REFERENCE = re.compile(r"\[sound:([^\]]+)\]")
-MEDIA_SYNC_POLL_SECONDS = 0.5
-MEDIA_SYNC_WAIT_SECONDS = 300
-
-
-def _await_media(collection: Collection, settings: Settings, backend: SyncBackend | None) -> str:
-    """A collection sync returns with its media still uploading in a background thread,
-    and a one-shot command would exit from under it."""
-    if not settings.anki_sync:
-        return ""
-    syncer = backend or PylibSyncBackend()
-    deadline = time.monotonic() + MEDIA_SYNC_WAIT_SECONDS
-    while time.monotonic() < deadline:
-        try:
-            if not syncer.media_sync_active(collection):
-                return ""
-        except Exception as exc:  # noqa: BLE001 - the notes are written; only the
-            # upload is in doubt, and the report is where that belongs.
-            return f", but its media did not reach AnkiWeb: {exc}"
-        time.sleep(MEDIA_SYNC_POLL_SECONDS)
-    return ", but its media was still uploading when this stopped waiting"
-
-
-def backfill_recordings(
-    settings: Settings,
-    *,
-    confirmed: bool,
-    sync_backend: SyncBackend | None = None,
-    fetch: RecordingFetch | None = None,
-    replace_synthetic: bool = False,
-) -> str:
-    """Give a note written without audio the recording the chain would produce today.
-
-    A note keeps what it was made with, so one written while the head of the chain was
-    answering nothing stays silent on its own cards until something fills it. Nothing
-    else about a note changes, and no startup path reaches this.
-    """
-    path = collection_path(settings)
-    if not path.exists():
-        raise CollectionAbsentError(path)
-    if settings.anki_sync:
-        _check_sync_credentials(settings)
-    by_deck = {
-        language.deck: language for language in load_languages(settings.languages_config).values()
-    }
-    # The dry run reads a copy, and a copy has no media beside it: what an engine
-    # spoke is only tellable from the collection's own media directory.
-    media_dir = path.parent / f"{path.stem}.media"
-    if not confirmed:
-        with _read_only_copy(path) as collection:
-            return _would_attach(_silent_notes(collection, by_deck, replace_synthetic, media_dir))
-    collection = Collection(str(path))
-    try:
-        sweep = _silent_notes(collection, by_deck, replace_synthetic, media_dir)
-        recordings = asyncio.run(_fetch_recordings(sweep.silent, settings, fetch))
-        attached = 0
-        for item in sweep.silent:
-            audio_path = recordings.get(item.note_id)
-            try:
-                media_filename = _add_media(collection, item.word, audio_path)
-            except Exception as exc:  # noqa: BLE001 - one word must not strand the rest.
-                logger.warning("could not attach a recording for %r: %s", item.word, exc)
-                continue
-            if media_filename is None:
-                continue
-            note = collection.get_note(item.note_id)
-            note["Audio"] = f"[sound:{media_filename}]"
-            collection.update_note(note)
-            attached += 1
-            if item.spoken_by_an_engine and item.spoken_by_an_engine != media_filename:
-                _trash_replaced_media(collection, item.spoken_by_an_engine)
-        delivered = _deliver(collection, settings, sync_backend)
-        if attached:
-            delivered += _await_media(collection, settings, sync_backend)
-    finally:
-        collection.close()
-    return f"{_attached(sweep, attached)}; {delivered}"
-
-
-async def _fetch_recordings(
-    silent: list[SilentNote],
-    settings: Settings,
-    fetch: RecordingFetch | None,
-) -> dict[NoteId, Path | None]:
-    """One word at a time, and spaced: a burst of these is what draws a throttle, and a
-    throttled word is left to the voice as though Commons had never had it."""
-    # A caller that supplies its own fetch supplies its own pacing; the pace here is
-    # the Commons step's politeness, and it only applies when that step is the one asked.
-    pace = 0.0 if fetch else RECORDING_PACE_SECONDS
-    ask = fetch or partial(fetch_pronunciation, settings=settings, refresh=True)
-    fetched: dict[NoteId, Path | None] = {}
-    for index, item in enumerate(silent):
-        if index and pace:
-            await asyncio.sleep(pace)
-        fetched[item.note_id] = await ask(item.word, item.language)
-    return fetched
-
-
-def _silent_notes(
-    collection: Collection,
-    by_deck: dict[str, Language],
-    replace_synthetic: bool,
-    media_dir: Path,
-) -> _SilentSweep:
-    if collection.models.by_name(NOTE_TYPE_NAME) is None:
-        return _SilentSweep([], 0, 0)
-    silent: list[SilentNote] = []
-    read = 0
-    unclaimed = 0
-    for note_id in collection.find_notes(f'note:"{NOTE_TYPE_NAME}"'):
-        note = collection.get_note(note_id)
-        read += 1
-        engine_media = _engine_spoken_media(note, media_dir) if replace_synthetic else ""
-        if note["Audio"].strip() and not engine_media:
-            continue
-        language = by_deck.get(_note_deck(collection, note))
-        if language is None:
-            # Which chain would speak it is the language's, and the deck is the only
-            # record of that a note carries.
-            unclaimed += 1
-            continue
-        if engine_media and not language.recordings:
-            # Nothing to ask: the language names no prefix, so the voice is the chain.
-            continue
-        silent.append(
-            SilentNote(note_id, html.unescape(note["Word"]), language, engine_media),
-        )
-    return _SilentSweep(silent, read, unclaimed)
-
-
-def _engine_spoken_media(note: AnkiNote, media_dir: Path) -> str:
-    """The note's own recording, when an engine rather than a human made it.
-
-    A word Commons had but was throttled on is spoken by the voice and cached as
-    though Commons never had it, and nothing in ordinary use asks again.
-    """
-    match = _MEDIA_REFERENCE.search(note["Audio"])
-    if match is None:
-        return ""
-    stored = media_dir / match.group(1)
-    if not stored.is_file() or is_human_recording(stored):
-        return ""
-    return match.group(1)
-
-
-def _unclaimed_silent(sweep: _SilentSweep) -> str:
-    if not sweep.unclaimed:
-        return ""
-    return (
-        f"; {sweep.unclaimed} silent note(s) sit in a deck no configured language "
-        "claims and were left alone"
-    )
-
-
-def _named_silent(silent: list[SilentNote], limit: int = 10) -> str:
-    shown = ", ".join(item.word for item in silent[:limit])
-    rest = len(silent) - limit
-    return shown if rest <= 0 else f"{shown} and {rest} more"
-
-
-def _would_attach(sweep: _SilentSweep) -> str:
-    if not sweep.silent:
-        return f"{_no_note_to_fill(sweep)}{_unclaimed_silent(sweep)}"
-    return (
-        f"would fetch a recording for {len(sweep.silent)} of {sweep.read} notes: "
-        f"{_named_silent(sweep.silent)}{_unclaimed_silent(sweep)}; nothing was changed — "
-        "pass --yes to attach them"
-    )
-
-
-def _no_note_to_fill(sweep: _SilentSweep) -> str:
-    if sweep.unclaimed:
-        return f"no note of {sweep.read} that a configured language claims is silent"
-    return f"every one of {sweep.read} notes carries audio"
-
-
-def _attached(sweep: _SilentSweep, attached: int) -> str:
-    if not sweep.silent:
-        return f"{_no_note_to_fill(sweep)}{_unclaimed_silent(sweep)}"
-    left = len(sweep.silent) - attached
-    still = "" if not left else f", {left} still silent"
-    return (
-        f"attached a recording to {attached} of {sweep.read} notes{still}: "
-        f"{_named_silent(sweep.silent)}{_unclaimed_silent(sweep)}"
-    )
 
 
 def _deliver(collection: Collection, settings: Settings, backend: SyncBackend | None) -> str:
