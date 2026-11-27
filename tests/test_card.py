@@ -1608,6 +1608,48 @@ def test_a_headword_that_already_carries_its_article_is_carded_with_it_once(subm
     assert parsed.note.card_word == "der Hund"
 
 
+@pytest.mark.parametrize(
+    ("submitted", "word_relation", "suggestion", "relation"),
+    [
+        ("See", "same", "der See", "same"),
+        ("Hunt", "typo", "der Hund", "typo"),
+        ("Hunt", "typo", "Hund", "typo"),
+    ],
+)
+def test_a_suggestion_repeating_the_article_headed_headword_is_dropped(
+    submitted,
+    word_relation,
+    suggestion,
+    relation,
+):
+    word = "der See" if submitted == "See" else "der Hund"
+    bare = word.split()[1]
+    parsed = german(
+        word,
+        noun("der", examples=[_marked(f"Der <b>{bare}</b> ist hier.")]),
+        submitted=submitted,
+        word_relation=word_relation,
+        suggestion=suggestion,
+    )
+
+    assert isinstance(parsed, ParsedUnit)
+    assert (parsed.note.word, parsed.note.card_word) == (bare, word)
+    assert (parsed.word_relation, parsed.suggestion) == (relation, None)
+
+
+def test_a_different_noun_suggested_for_an_article_headed_headword_is_kept():
+    parsed = german(
+        "der See",
+        noun("der", examples=[_marked("Der <b>See</b> ist tief.")]),
+        submitted="See",
+        word_relation="same",
+        suggestion="der Teich",
+    )
+
+    assert isinstance(parsed, ParsedUnit)
+    assert (parsed.word_relation, parsed.suggestion) == ("same", "der Teich")
+
+
 def test_a_headword_opening_with_an_article_that_is_no_noun_keeps_it():
     parsed = german(
         "die Wahrheit sagen",

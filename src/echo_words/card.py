@@ -201,7 +201,7 @@ def parse_answer_payload(  # noqa: C901, PLR0912, PLR0913 - the answer discrimin
     lemma, typed = _without_own_article(headword, submitted, retained[sense].nominal)
     word_relation, lemma, suggestion = _word_relation(
         _relation_claim(card.get("word_relation"), lemma, typed, language),
-        card.get("suggestion"),
+        _suggestion_claim(card.get("suggestion"), lemma, typed, retained[sense].nominal, language),
         lemma,
         typed,
         language,
@@ -720,6 +720,27 @@ def _without_own_article(
         _after_article(headword, nominal.articles) or headword,
         _after_article(submitted, nominal.articles) or submitted,
     )
+
+
+def _suggestion_claim(
+    value: Any,
+    headword: str,
+    submitted: str,
+    nominal: Nominal | None,
+    language: Language,
+) -> Any:
+    """The suggestion, or None where it is only the headword or the typed wording with the
+    carded noun's own article, which offers nothing beyond the card itself."""
+    if nominal is None or not isinstance(value, str):
+        return value
+    bare = _after_article(_submitted_spelling(value), nominal.articles)
+    if bare is None:
+        return value
+    if same_wording(bare, headword, language) or same_wording(
+        bare, _submitted_spelling(submitted), language
+    ):
+        return None
+    return value
 
 
 def _opens_with_article(wording: str) -> bool:
