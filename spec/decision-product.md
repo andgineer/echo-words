@@ -48,8 +48,10 @@ the work again. **Do not re-open any of it.**
   A declared misspelling is settled by the paid model, which is measurably better
   at spelling than the pool; a refusal is not sent to it, because the paid models
   withhold fewer coinages than the pool does. Ordinary wording reaches neither.
-- **Every accepted note generates exactly four cards.** The bare word and its
-  translations are asked both ways; the selected sense's sentence is asked
+- **Every accepted note generates exactly four cards.** The bare word — in the
+  form a learners' dictionary cites for the selected sense, a noun with its
+  article where its language cites nouns so — and its translations are asked
+  both ways; the selected sense's sentence is asked
   once with all unit parts highlighted and once with them gapped. A short
   source-language sense cue appears on the recognition front only when the
   answer retains several senses. The model returns both finished sentence forms. For an exact submitted
@@ -57,7 +59,8 @@ the work again. **Do not re-open any of it.**
   are sanitized and accepted only as matching transformations which retain
   context outside the unit. The backend does not infer generated morphology.
 - Card 2 is intentionally bare translations, with no cue: every sense of a note
-  shares one headword, so its answer does not depend on which sense was carded.
+  shares one headword, and the translations on its front are the carded sense's
+  own, so its answer — the headword as that sense cites it — follows from the front.
   The cue is on card 1, where the answer is the translation, so it is written in
   the source language and is emptied when it is not. The gapped example is card
   4, which asks the separate production-in-context question. The catalogue and

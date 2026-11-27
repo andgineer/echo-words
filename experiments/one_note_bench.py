@@ -49,11 +49,13 @@ directory holds it, over the fixtures that directory asked.
       --concurrency 1 --out experiments/.bench-typed
     uv run python experiments/one_note_bench.py report --out experiments/.bench-typed
 
-German nouns carded with their article, beside controls that must come back with none, are
-measured on their own as well: 18 calls by `run-articles`, or any of them by id.
+Nouns carded in the form a learners' dictionary cites, article and all, beside controls that
+must come back as typed, are measured on their own as well: 23 calls by `run-articles`, or any
+of them by id. French and Spanish are asked as the editor would add them, outside the
+configured three, to see the one rule reach an article language nobody tuned it on.
     uv run python experiments/one_note_bench.py run-articles --resume --pace 2 \
-      --concurrency 1 --out experiments/.bench-noun-articles
-    uv run python experiments/one_note_bench.py report --out experiments/.bench-noun-articles
+      --concurrency 1 --out experiments/.bench-citation-form
+    uv run python experiments/one_note_bench.py report --out experiments/.bench-citation-form
 
 Follow-up questions about a recorded entry are measured on their own too, in their own
 `--out`: 6 calls, the second turn asked after the reply its first turn actually got.
@@ -94,7 +96,6 @@ from backend_bench import (  # noqa: E402
 from bench_items import SENTENCES  # noqa: E402
 from echo_words.anki import card_fields  # noqa: E402
 from echo_words.card import (  # noqa: E402
-    GERMAN_ARTICLES,
     CardParseError,
     ParsedAnswer,
     ParsedText,
@@ -162,7 +163,7 @@ def _as_the_editor_writes_it(code: str) -> Language:
 
 LANGUAGES = {
     **load_languages(REPO / "languages.example.toml"),
-    **{code: _as_the_editor_writes_it(code) for code in ("bg", "uk")},
+    **{code: _as_the_editor_writes_it(code) for code in ("bg", "uk", "fr", "es")},
 }
 _WORD = re.compile(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*", re.UNICODE)
 _ORIGIN = re.compile(r"происход|этимолог|заимств|восход|исконн|образован", re.IGNORECASE)
@@ -465,8 +466,8 @@ TYPED_VERDICT_CASES = (
 TYPED_BY_ID = {case.shot_id: case for case in TYPED_VERDICT_CASES}
 TYPED_IDS = frozenset(TYPED_BY_ID)
 
-# A German noun carded with its article. Asked on demand and screened on its own: no tier
-# counts these, and the controls beside them must come back with no article added.
+# A noun carded in the form a learners' dictionary cites, article and all. Asked on demand and
+# screened on its own: no tier counts these, and the controls beside them must come back as typed.
 ARTICLE_KIND = "noun-article"
 
 
@@ -559,6 +560,43 @@ ARTICLE_CASES = (
         "an adjective-plus-noun phrase: its adjective agrees with the article",
         also=("der kalte Krieg",),
     ),
+    ArticleCase(
+        "article-de-rotes-kreuz",
+        "de",
+        "Rotes Kreuz",
+        "das Rote Kreuz",
+        "an adjective-plus-noun phrase: its adjective agrees with the article",
+    ),
+    ArticleCase(
+        "article-de-gelbe-seiten",
+        "de",
+        "Gelbe Seiten",
+        "die Gelben Seiten",
+        "a plural-only adjective-plus-noun phrase: plural die, its adjective agreed after it",
+        also=("die gelben Seiten",),
+    ),
+    ArticleCase(
+        "article-fr-maisons",
+        "fr",
+        "maisons",
+        "la maison",
+        "an inflected noun of an unconfigured article language: its singular with its article",
+    ),
+    ArticleCase(
+        "article-fr-ecoles",
+        "fr",
+        "écoles",
+        "l'école",
+        "an inflected noun whose article is elided onto it: its singular with that article",
+        also=("l’école",),
+    ),
+    ArticleCase(
+        "article-es-perros",
+        "es",
+        "perros",
+        "el perro",
+        "an inflected noun of an unconfigured article language: its singular with its article",
+    ),
     ArticleCase("article-de-laufen", "de", "laufen", "laufen", "a verb: no article added", noun=False),
     ArticleCase(
         "article-de-das",
@@ -581,7 +619,7 @@ ARTICLE_CASES = (
         "en",
         "house",
         "house",
-        "a non-German noun: no article added",
+        "a noun of a language that cites nouns bare: no article added",
         noun=False,
     ),
     ArticleCase(
@@ -589,18 +627,13 @@ ARTICLE_CASES = (
         "sr",
         "kuća",
         "kuća",
-        "a non-German noun: no article added",
+        "a noun of a language without articles: no article or gender mark added",
         noun=False,
     ),
 )
 ARTICLE_BY_ID = {case.shot_id: case for case in ARTICLE_CASES}
 ARTICLE_IDS = frozenset(ARTICLE_BY_ID)
 _ARTICLE_BEFORE = re.compile(r"(?<!\w)(?:der|die|das|dem|den|des)\s+(\w+)", re.IGNORECASE)
-
-
-def opens_with_article(word: str) -> bool:
-    words = word.split()
-    return len(words) > 1 and words[0].casefold() in GERMAN_ARTICLES
 
 TYPO_CASES = (
     TypoCase("typo-en-recieve", "en", "recieve", "receive"),
@@ -1244,8 +1277,9 @@ def article_shots() -> list[Shot]:
         language = LANGUAGES[case.lang]
         if validate_word(case.submitted, language) is not None:
             raise RuntimeError(f"{case.shot_id} is not a wording the box accepts")
+        # A noun's card adds an article to what was typed, or keeps the one typed with it.
         expected = (
-            case.lang == "de" and opens_with_article(case.carded)
+            case.carded.casefold() != case.submitted.casefold() or len(case.carded.split()) > 1
             if case.noun
             else case.carded == case.submitted
         )
@@ -2375,35 +2409,33 @@ def article_metrics(shot: Shot, parsed: ParsedAnswer | None) -> dict[str, object
         return {
             "card_word": None,
             "carded_as_expected": False,
-            "article_added": False,
+            "citation_added": False,
+            "card_translations": [],
             "rejection": _rejection(shot),
-            "noun_claims": _noun_claims(shot),
+            "citations": _citations(shot),
         }
     rendered = card_fields(parsed.note)
     word = unescape(rendered["Word"])
     return {
         "card_word": word,
         "card_fields": rendered,
+        "card_translations": parsed.note.meaning.translations,
         "carded_as_expected": case.carded_as(word),
-        # An article the card shows that its own headword does not open with.
-        "article_added": opens_with_article(word) and not opens_with_article(parsed.note.word),
+        # Anything the card prints around the headword the note is about.
+        "citation_added": word != parsed.note.word,
         "rejection": None,
-        "noun_claims": _noun_claims(shot),
+        "citations": _citations(shot),
     }
 
 
-def _noun_claims(shot: Shot) -> list[dict[str, object]]:
+def _citations(shot: Shot) -> list[object]:
     meanings = shot.payload.get("meanings") if shot.payload.get("kind") == "unit" else None
-    return [
-        {key: item.get(key) for key in ("noun", "articles", "noun_form")}
-        for item in meanings or []
-        if isinstance(item, dict)
-    ]
+    return [item.get("citation") for item in meanings or [] if isinstance(item, dict)]
 
 
 def _rejection(shot: Shot) -> str | None:
     """Why the parser refused the card, in its own words: the screen counts a refusal, the
-    reviewer needs to know whether it was the noun claim that caused it."""
+    reviewer needs to know what caused it."""
     at = shot.text.find(CARD_DELIMITER)
     if at < 0:
         return "no answer block" if shot.text else None
@@ -3697,9 +3729,10 @@ def article_review_packet(rows: dict[str, Shot], asked: frozenset[str]) -> dict[
                 else "typed into the submit box exactly as shown"
             ),
             "read_the_card": (
-                "judge the article and the headword on the word sides, the translations of "
-                "the carded sense, and each example sentence as a card front: its own "
-                "articles, case and endings stay as written"
+                "judge the article and the headword on the word sides, whether the translations "
+                "of the carded sense translate that dictionary form rather than the typed "
+                "inflection, and each example sentence as a card front: its own articles, case "
+                "and endings stay as written"
             ),
         }
         shot = rows.get(expected_shot.shot_id)
@@ -3721,7 +3754,9 @@ def article_review_packet(rows: dict[str, Shot], asked: frozenset[str]) -> dict[
             "word_relation": shot.metrics.get("word_relation"),
             "card_word": shot.metrics.get("card_word"),
             "card_fields": shot.metrics.get("card_fields"),
-            "noun_claims": shot.metrics.get("noun_claims"),
+            "headword": shot.payload.get("word"),
+            "card_translations": shot.metrics.get("card_translations"),
+            "citations": shot.metrics.get("citations"),
             "rejection": shot.metrics.get("rejection"),
             "context_sense": shot.payload.get("context_sense"),
         }
@@ -3735,18 +3770,18 @@ def report_articles(out: Path, attempts: list[Shot]) -> None:
     asked = asked_here(ARTICLE_IDS, attempts)
     rows = {shot_id: row for shot_id, row in current.items() if shot_id in asked}
     held = [case for case in ARTICLE_CASES if case.shot_id in asked]
-    print("NOUN ARTICLES — AUTOMATED SCREEN, outside every tier")
+    print("CITATION FORMS — AUTOMATED SCREEN, outside every tier")
     print("Fresh-agent semantic review of the concrete review packet is mandatory before acceptance.\n")
     _print_availability(rows, attempts, ARTICLE_IDS, asked)
     nouns = [rows[case.shot_id] for case in held if case.noun and case.shot_id in rows]
     controls = [rows[case.shot_id] for case in held if not case.noun and case.shot_id in rows]
     contexts = [rows[case.shot_id] for case in held if case.context and case.shot_id in rows]
     print("CARDS — the word sides as the live app renders them (diagnostic, gates nothing)")
-    print(f"  nouns carded with the expected article       {ratio(nouns, 'carded_as_expected')}")
+    print(f"  nouns carded in the expected citation        {ratio(nouns, 'carded_as_expected')}")
     print(f"  controls carded as typed                     {ratio(controls, 'carded_as_expected')}")
     print(
-        "  any article added to a control               "
-        f"{sum(bool(row.metrics.get('article_added')) for row in controls)}",
+        "  anything added to a control's headword       "
+        f"{sum(bool(row.metrics.get('citation_added')) for row in controls)}",
     )
     refused = sum(not row.metrics.get("payload_valid") for row in rows.values())
     print(f"  refused by the parser                        {refused}")
@@ -3774,7 +3809,10 @@ def report_articles(out: Path, attempts: list[Shot]) -> None:
             f"  {mark} {case.shot_id:<28} expected {case.carded!r}, "
             f"{row.answered_by or '?'}: {detail}, relation {row.metrics.get('word_relation')!r}",
         )
-        print(f"        claims {row.metrics.get('noun_claims')}")
+        print(
+            f"        headword {row.payload.get('word')!r}, citations {row.metrics.get('citations')}, "
+            f"translations {row.metrics.get('card_translations')}",
+        )
     _write_extra_packet(out, "articles", article_review_packet(rows, asked))
 
 

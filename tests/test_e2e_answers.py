@@ -286,16 +286,18 @@ def test_a_card_made_for_another_headword_says_so_above_the_analysis(
         expect(page.locator(".entry-notice")).to_contain_text(corrected)
 
 
-def test_a_corrected_german_noun_is_named_as_its_card_prints_it_with_its_article(
+def test_a_corrected_noun_is_named_as_its_card_prints_it_with_its_article(
     page: Page,
     settings: Settings,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The notice names the word the card is for, and the card carries a German noun
-    with its article: the two must name it alike, while the sentences stay as written.
-    A question about the entry is still asked about the lemma."""
+    """The notice names the word the card is for, and the card carries a noun in its
+    citation, article and all: the two must name it alike, while the sentences stay as
+    written. A question about the entry is still asked about the bare headword."""
     corrected = "Schlüssel"
-    handle = FakeHandle([answer(FIRST, word=corrected, relation="typo", articles=("der",))])
+    handle = FakeHandle(
+        [answer(FIRST, word=corrected, relation="typo", citation=f"der {corrected}")]
+    )
     with live_app(settings, monkeypatch, handles=[handle, FakeHandle(["Ja."])]) as app:
         page.goto(app.url)
         page.get_by_test_id("lang-de").click()

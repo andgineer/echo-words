@@ -2,7 +2,6 @@ import json
 from pathlib import Path
 
 import pytest
-from fakes import as_not_a_noun
 
 from echo_words.card import (
     CardParseError,
@@ -34,9 +33,7 @@ def example(word="bank"):
 
 
 def meaning(label="", **changes):
-    # A German answer says of each meaning whether its unit is a noun; these fixtures
-    # are about other units unless they say otherwise.
-    value = {"noun": False, "label": label, "translations": ["банк"], "examples": [example()]}
+    value = {"label": label, "translations": ["банк"], "examples": [example()]}
     value.update(changes)
     return value
 
@@ -430,7 +427,7 @@ def test_every_recorded_answer_to_a_chip_that_is_its_whole_text_cards_as_a_bare_
     submitted = WHOLE_TEXT_CHIP["submitted"]
 
     parsed = parse_answer_payload(
-        as_not_a_noun(answer["payload"]),
+        answer["payload"],
         submitted,
         languages[WHOLE_TEXT_CHIP["lang"]],
         unit_intent=True,
@@ -582,8 +579,7 @@ _CARDED_WITH_THEIR_COMMA = {
 
 
 def _recorded_payload(recorded: dict) -> str:
-    payload = recorded["answer"].split("===CARD===", 1)[1]
-    return as_not_a_noun(payload) if recorded["lang"] == "de" else payload
+    return recorded["answer"].split("===CARD===", 1)[1]
 
 
 def _recorded_card(recorded: dict, languages: dict[str, Language], **request):
@@ -1519,13 +1515,13 @@ def test_a_sentence_is_not_marked_inside_a_longer_word_or_in_the_target_language
     assert context_sentence_forms("Stühle", "Stühle", german) is None
 
 
-def noun(*articles, form="", **changes):
-    return meaning(noun=True, articles=list(articles), noun_form=form, **changes)
+def cited(citation, **changes):
+    return meaning(citation=citation, **changes)
 
 
 def german(word, *meanings, submitted=None, context="", **fields):
     return parse_answer_payload(
-        payload(word=word, meanings=list(meanings) or [noun("der")], **fields),
+        payload(word=word, meanings=list(meanings) or [cited(f"der {word}")], **fields),
         word if submitted is None else submitted,
         _GERMAN,
         unit_intent=True,
@@ -1534,16 +1530,18 @@ def german(word, *meanings, submitted=None, context="", **fields):
 
 
 _GERMAN = Language(code="de", name="Deutsch", deck="EchoWords: German", script="latin")
+_FRENCH = Language(code="fr", name="Français", deck="EchoWords: French", script="latin")
+_SPANISH = Language(code="es", name="Español", deck="EchoWords: Spanish", script="latin")
 
 
 @pytest.mark.parametrize(
     ("word", "article"),
     [("Hund", "der"), ("Katze", "die"), ("Haus", "das")],
 )
-def test_a_german_noun_is_carded_with_its_article_and_stays_its_lemma(word, article):
+def test_a_noun_is_carded_in_its_citation_and_stays_its_headword(word, article):
     parsed = german(
         word,
-        noun(article, examples=[_marked(f"Das ist mein <b>{word}</b>.")]),
+        cited(f"{article} {word}", examples=[_marked(f"Das ist mein <b>{word}</b>.")]),
     )
 
     assert isinstance(parsed, ParsedUnit)
@@ -1552,144 +1550,56 @@ def test_a_german_noun_is_carded_with_its_article_and_stays_its_lemma(word, arti
     assert parsed.word_relation == "same"
 
 
-def test_a_plural_headword_is_carded_with_plural_die():
-    parsed = german("Ferien", noun("die", examples=[_marked("Die <b>Ferien</b> beginnen.")]))
+def test_a_plural_only_noun_is_carded_with_its_plural_article():
+    parsed = german(
+        "Ferien", cited("die Ferien", examples=[_marked("Die <b>Ferien</b> beginnen.")])
+    )
 
     assert isinstance(parsed, ParsedUnit)
     assert parsed.note.card_word == "die Ferien"
 
 
 @pytest.mark.parametrize(
-    ("word", "article", "form", "carded"),
+    ("word", "citation"),
     [
-        ("schwarzes Brett", "das", "schwarze Brett", "das schwarze Brett"),
-        ("Gelbe Seiten", "die", "Gelben Seiten", "die Gelben Seiten"),
-        ("Bekannter", "der", "Bekannte", "der Bekannte"),
-        ("erste Hilfe", "die", "", "die erste Hilfe"),
+        ("schwarzes Brett", "das schwarze Brett"),
+        ("Kalter Krieg", "der Kalte Krieg"),
+        ("Gelbe Seiten", "die Gelben Seiten"),
     ],
 )
-def test_an_adjective_agrees_with_the_article_and_the_lemma_keeps_its_own_ending(
-    word,
-    article,
-    form,
-    carded,
-):
-    parsed = german(word, noun(article, form=form, examples=[_marked(f"Hier ist <b>{word}</b>.")]))
+def test_an_agreed_noun_phrase_is_carded_as_cited_and_keeps_its_headword(word, citation):
+    parsed = german(word, cited(citation, examples=[_marked(f"Hier ist <b>{word}</b>.")]))
 
     assert isinstance(parsed, ParsedUnit)
-    assert parsed.note.word == word
-    assert parsed.note.card_word == carded
+    assert (parsed.note.word, parsed.word_relation) == (word, "same")
+    assert parsed.note.card_word == citation
 
 
 def test_a_noun_typed_with_its_article_is_no_misspelling_and_never_doubles_it():
     parsed = german(
         "Hund",
-        noun("der", form="der Hund", examples=[_marked("Der <b>Hund</b> bellt.")]),
+        cited("der Hund", examples=[_marked("Der <b>Hund</b> bellt.")]),
         submitted="der Hund",
         word_relation="typo",
         suggestion="Hund",
     )
 
     assert isinstance(parsed, ParsedUnit)
-    assert (parsed.word_relation, parsed.suggestion) == ("same", None)
-    assert parsed.note.card_word == "der Hund"
-
-
-@pytest.mark.parametrize("submitted", ["der Hund", "Hund"])
-def test_a_headword_that_already_carries_its_article_is_carded_with_it_once(submitted):
-    parsed = german(
-        "der Hund",
-        noun("der", examples=[_marked("Der <b>Hund</b> bellt.")]),
-        submitted=submitted,
-    )
-
-    assert isinstance(parsed, ParsedUnit)
-    assert (parsed.note.word, parsed.word_relation) == ("Hund", "same")
+    assert (parsed.word_relation, parsed.suggestion, parsed.typed) == ("same", None, "Hund")
     assert parsed.note.card_word == "der Hund"
 
 
 @pytest.mark.parametrize(
-    ("submitted", "word_relation", "suggestion", "relation"),
-    [
-        ("See", "same", "der See", "same"),
-        ("Hunt", "typo", "der Hund", "typo"),
-        ("Hunt", "typo", "Hund", "typo"),
-    ],
-)
-def test_a_suggestion_repeating_the_article_headed_headword_is_dropped(
-    submitted,
-    word_relation,
-    suggestion,
-    relation,
-):
-    word = "der See" if submitted == "See" else "der Hund"
-    bare = word.split()[1]
-    parsed = german(
-        word,
-        noun("der", examples=[_marked(f"Der <b>{bare}</b> ist hier.")]),
-        submitted=submitted,
-        word_relation=word_relation,
-        suggestion=suggestion,
-    )
-
-    assert isinstance(parsed, ParsedUnit)
-    assert (parsed.note.word, parsed.note.card_word) == (bare, word)
-    assert (parsed.word_relation, parsed.suggestion) == (relation, None)
-
-
-def test_a_different_noun_suggested_for_an_article_headed_headword_is_kept():
-    parsed = german(
-        "der See",
-        noun("der", examples=[_marked("Der <b>See</b> ist tief.")]),
-        submitted="See",
-        word_relation="same",
-        suggestion="der Teich",
-    )
-
-    assert isinstance(parsed, ParsedUnit)
-    assert (parsed.word_relation, parsed.suggestion) == ("same", "der Teich")
-
-
-def test_a_headword_opening_with_an_article_that_is_no_noun_keeps_it():
-    parsed = german(
-        "die Wahrheit sagen",
-        meaning(examples=[_marked("Du musst <b>die Wahrheit sagen</b>.")]),
-    )
-
-    assert isinstance(parsed, ParsedUnit)
-    assert (parsed.note.word, parsed.note.card_word) == ("die Wahrheit sagen",) * 2
-    assert parsed.word_relation == "same"
-
-
-def test_a_misspelled_noun_typed_with_its_article_is_still_a_misspelling():
-    parsed = german(
-        "Hund",
-        noun("der", examples=[_marked("Der <b>Hund</b> bellt.")]),
-        submitted="der Hnud",
-        word_relation="typo",
-        suggestion="Hund",
-    )
-
-    assert isinstance(parsed, ParsedUnit)
-    assert parsed.word_relation == "typo"
-
-
-@pytest.mark.parametrize(
-    ("word", "relation", "suggestion"),
-    [
-        ("der Hund", "typo", "der Hund"),
-        ("der Hund", "morphology", "der Hund"),
-        ("Hund", "same", ""),
-    ],
+    ("relation", "suggestion"),
+    [("typo", "der Hund"), ("morphology", "der Hund"), ("same", "")],
 )
 def test_a_noun_typed_with_the_wrong_gender_is_the_same_word_carded_with_the_right_one(
-    word,
     relation,
     suggestion,
 ):
     parsed = german(
-        word,
-        noun("der", examples=[_marked("Das ist mein <b>Hund</b>.")]),
+        "Hund",
+        cited("der Hund", examples=[_marked("Das ist mein <b>Hund</b>.")]),
         submitted="die Hund",
         word_relation=relation,
         suggestion=suggestion,
@@ -1700,11 +1610,23 @@ def test_a_noun_typed_with_the_wrong_gender_is_the_same_word_carded_with_the_rig
     assert (parsed.word_relation, parsed.suggestion) == ("same", None)
 
 
-@pytest.mark.parametrize("word", ["die Strase", "Strase"])
-def test_a_misspelling_typed_with_its_article_is_compared_bare_and_offered_with_it(word):
+def test_a_misspelled_noun_typed_with_its_article_is_still_a_misspelling():
     parsed = german(
-        word,
-        noun("die", examples=[_marked("Die <b>Strase</b> ist lang.")]),
+        "Hund",
+        cited("der Hund", examples=[_marked("Der <b>Hund</b> bellt.")]),
+        submitted="der Hnud",
+        word_relation="typo",
+        suggestion="Hund",
+    )
+
+    assert isinstance(parsed, ParsedUnit)
+    assert (parsed.word_relation, parsed.typed) == ("typo", "Hnud")
+
+
+def test_a_misspelling_typed_with_its_article_is_compared_bare_and_offered_with_it():
+    parsed = german(
+        "Strase",
+        cited("die Strase", examples=[_marked("Die <b>Strase</b> ist lang.")]),
         submitted="die Strase",
         word_relation="typo",
         suggestion="die Straße",
@@ -1715,27 +1637,46 @@ def test_a_misspelling_typed_with_its_article_is_compared_bare_and_offered_with_
     assert (parsed.word_relation, parsed.suggestion) == ("typo", "die Straße")
 
 
-def test_a_unit_that_is_no_noun_is_compared_with_its_article_as_typed():
+@pytest.mark.parametrize(
+    ("word", "marked", "submitted", "relation", "suggestion"),
+    [
+        (
+            "die Wahrheit sagen",
+            "Du musst <b>die Wahrheit sagen</b>.",
+            "die Wahrheit sagen",
+            "same",
+            "",
+        ),
+        ("das heißt", "Morgen, <b>das heißt</b> am Montag.", "das heisst", "typo", "das heißt"),
+    ],
+)
+def test_a_unit_cited_as_its_headword_is_compared_with_its_article_like_word_as_typed(
+    word,
+    marked,
+    submitted,
+    relation,
+    suggestion,
+):
     parsed = german(
-        "das heißt",
-        meaning(examples=[_marked("Morgen, <b>das heißt</b> am Montag.")]),
-        submitted="das heisst",
-        word_relation="typo",
-        suggestion="das heißt",
+        word,
+        cited(word, examples=[_marked(marked)]),
+        submitted=submitted,
+        word_relation=relation,
+        suggestion=suggestion,
     )
 
     assert isinstance(parsed, ParsedUnit)
-    assert (parsed.note.word, parsed.typed) == ("das heißt", "das heisst")
+    assert (parsed.note.word, parsed.note.card_word, parsed.typed) == (word, word, submitted)
 
 
-_LAKE = noun(
-    "der",
+_LAKE = cited(
+    "der See",
     label="schwimmen",
     translations=["озеро"],
     examples=[_marked("Wir schwimmen im <b>See</b>.")],
 )
-_SEA = noun(
-    "die",
+_SEA = cited(
+    "die See",
     label="Schiff",
     translations=["море"],
     examples=[_marked("Das Schiff fährt auf die <b>See</b> hinaus.")],
@@ -1763,11 +1704,9 @@ def test_a_spelling_whose_genders_mean_different_things_is_carded_by_the_selecte
     )
 
 
-@pytest.mark.parametrize("articles", [["der", "das"], "der/das", ["der", "das", "der"]])
-def test_a_meaning_used_with_either_gender_is_carded_with_both(articles):
+def test_a_sense_used_with_either_gender_is_carded_with_both():
     parsed = german(
-        "Joghurt",
-        meaning(noun=True, articles=articles, examples=[_marked("Ich esse <b>Joghurt</b>.")]),
+        "Joghurt", cited("der/das Joghurt", examples=[_marked("Ich esse <b>Joghurt</b>.")])
     )
 
     assert isinstance(parsed, ParsedUnit)
@@ -1783,87 +1722,93 @@ def test_a_meaning_used_with_either_gender_is_carded_with_both(articles):
         ("der", "Ist es <b>der</b> da?"),
     ],
 )
-def test_a_unit_that_is_no_noun_is_carded_as_it_is_headed(word, marked):
-    parsed = german(word, meaning(examples=[_marked(marked)]))
+def test_a_unit_cited_as_it_is_headed_is_carded_as_headed(word, marked):
+    parsed = german(word, cited(word, examples=[_marked(marked)]))
 
     assert isinstance(parsed, ParsedUnit)
-    assert parsed.note.card_word == word
+    assert (parsed.note.card_word, parsed.note.meaning.citation) == (word, None)
 
 
 @pytest.mark.parametrize(
-    "grammar",
-    [
-        {},
-        {"noun": "yes", "articles": ["der"]},
-        {"noun": True, "articles": []},
-        {"noun": True},
-        {"noun": True, "articles": ["ein"]},
-        {"noun": True, "articles": "der Hund"},
-        {"noun": True, "articles": [1]},
-        {"noun": False, "articles": ["der"]},
-        {"noun": True, "articles": ["der"], "noun_form": "Hunde"},
-        {"noun": True, "articles": ["der"], "noun_form": "die Hund"},
-        {"noun": True, "articles": ["der"], "noun_form": "Katze"},
-        {"noun": True, "articles": ["der"], "noun_form": "der"},
-    ],
+    "citation", [None, "", "  ", 1, ["der Hund"], "der Hund; -e", "der Hund (m)"]
 )
-def test_a_carded_german_meaning_without_sound_noun_grammar_makes_no_card(grammar):
+def test_a_missing_or_unusable_citation_cards_the_plain_headword(citation):
     raw = {"label": "", "translations": ["собака"], "examples": [_marked("Der <b>Hund</b> bellt.")]}
+    if citation is not None:
+        raw["citation"] = citation
 
-    with pytest.raises(CardParseError, match="carded meaning"):
-        parse_answer_payload(
-            json.dumps(
-                {
-                    "kind": "unit",
-                    "word": "Hund",
-                    "word_relation": "same",
-                    "suggestion": "",
-                    "meanings": [{**raw, **grammar}],
-                    "segments": [],
-                },
-            ),
-            "Hund",
-            _GERMAN,
-        )
+    parsed = german("Hund", raw)
+
+    assert isinstance(parsed, ParsedUnit)
+    assert parsed.note.card_word == "Hund"
 
 
-def test_a_headword_that_is_nothing_but_an_article_is_no_noun():
-    with pytest.raises(CardParseError, match="carded meaning"):
-        german("das", noun("das", examples=[_marked("Ich nehme <b>das</b>.")]))
+@pytest.mark.parametrize(
+    ("word", "citation"),
+    [("Hund", "die Katze"), ("Buch", "die Bücher"), ("Kindern", "das Kind"), ("Haus", "das")],
+)
+def test_a_citation_naming_another_word_cards_the_plain_headword(word, citation):
+    parsed = german(word, cited(citation, examples=[_marked(f"Hier ist <b>{word}</b>.")]))
+
+    assert isinstance(parsed, ParsedUnit)
+    assert (parsed.note.word, parsed.note.card_word) == (word, word)
 
 
-def test_unsound_grammar_on_a_sense_the_note_does_not_card_costs_nothing():
-    parsed = german("See", _LAKE, {**_SEA, "noun": "maybe"})
+def test_a_sense_the_note_does_not_card_may_cite_anything():
+    parsed = german("See", _LAKE, {**_SEA, "citation": "das Meer"})
 
     assert isinstance(parsed, ParsedUnit)
     assert len(parsed.note.meanings) == 2
     assert parsed.note.card_word == "der See"
 
 
-def test_the_noun_claim_is_asked_of_german_alone(languages):
+@pytest.mark.parametrize(
+    ("language", "word", "citation", "submitted", "marked"),
+    [
+        (_FRENCH, "maison", "la maison", "la maison", "Nous habitons une <b>maison</b>."),
+        (_FRENCH, "maison", "la maison", "le maison", "Nous habitons une <b>maison</b>."),
+        (_FRENCH, "école", "l'école", "l'école", "Il va à <b>l'école</b>."),
+        (_SPANISH, "perro", "el perro", "el perro", "Tengo un <b>perro</b>."),
+    ],
+)
+def test_any_language_s_article_is_set_aside_from_the_typed_wording(
+    language,
+    word,
+    citation,
+    submitted,
+    marked,
+):
     parsed = parse_answer_payload(
         payload(
-            word="dog",
-            meanings=[{"noun": True, "articles": ["der"], **meaning(examples=[example("dog")])}],
+            word=word,
+            word_relation="morphology",
+            meanings=[cited(citation, examples=[_marked(marked)])],
         ),
-        "dog",
-        languages["en"],
+        submitted,
+        language,
+        unit_intent=True,
     )
-    unclaimed = parse_answer_payload(
-        payload(word="dog", meanings=[{"translations": ["собака"], "examples": [example("dog")]}]),
-        "dog",
+
+    assert isinstance(parsed, ParsedUnit)
+    assert (parsed.note.word, parsed.note.card_word, parsed.typed) == (word, citation, word)
+    assert parsed.word_relation == "same"
+
+
+def test_a_language_citing_nouns_bare_cards_the_headword(languages):
+    parsed = parse_answer_payload(
+        payload(word="house", meanings=[cited("house", examples=[example("house")])]),
+        "house",
         languages["en"],
     )
 
     assert isinstance(parsed, ParsedUnit)
-    assert isinstance(unclaimed, ParsedUnit)
-    assert parsed.note.card_word == unclaimed.note.card_word == "dog"
+    assert parsed.note.card_word == "house"
 
 
 def test_the_card_sentences_keep_their_own_articles_and_endings():
     parsed = german(
         "Hund",
-        noun("der", examples=[_marked("Ich gehe mit dem <b>Hund</b> spazieren.")]),
+        cited("der Hund", examples=[_marked("Ich gehe mit dem <b>Hund</b> spazieren.")]),
     )
 
     assert isinstance(parsed, ParsedUnit)
@@ -1872,17 +1817,23 @@ def test_the_card_sentences_keep_their_own_articles_and_endings():
     assert example_.gapped == "Ich gehe mit dem ___ spazieren."
 
 
-# Free-pool answers to the German noun prompt, each with the word its card printed.
-NOUN_ARTICLES = json.loads(
-    (Path(__file__).parent / "data" / "noun_articles_recorded.json").read_text(encoding="utf-8"),
+# Free-pool answers to the citation prompt, each with the word its card printed.
+CITATION_FORMS = json.loads(
+    (Path(__file__).parent / "data" / "citation_forms_recorded.json").read_text(encoding="utf-8"),
 )
 
 
 def _carded(recorded: dict, languages: dict[str, Language]) -> ParsedUnit | None:
+    language = languages.get(recorded["lang"]) or Language(
+        code=recorded["lang"],
+        name={"fr": "Français", "es": "Español"}[recorded["lang"]],
+        deck="d",
+        script="latin",
+    )
     parsed = extract_answer(
         recorded["answer"],
         recorded["submitted"],
-        languages[recorded["lang"]],
+        language,
         unit_intent=recorded["unit_intent"],
         context=recorded["context"],
         target="Russian",
@@ -1893,10 +1844,10 @@ def _carded(recorded: dict, languages: dict[str, Language]) -> ParsedUnit | None
 
 @pytest.mark.parametrize(
     "recorded",
-    NOUN_ARTICLES["answers"],
-    ids=[answer["shot_id"] for answer in NOUN_ARTICLES["answers"]],
+    CITATION_FORMS["answers"],
+    ids=[answer["shot_id"] for answer in CITATION_FORMS["answers"]],
 )
-def test_a_recorded_answer_is_carded_with_the_word_and_article_it_claims(languages, recorded):
+def test_a_recorded_answer_is_carded_with_the_citation_it_gives(languages, recorded):
     parsed = _carded(recorded, languages)
 
     if recorded["carded"] is None:
@@ -1909,43 +1860,50 @@ def test_a_recorded_answer_is_carded_with_the_word_and_article_it_claims(languag
 
 
 def test_the_recorded_answers_card_what_a_reader_should_see_where_the_answer_says_it(languages):
-    parsed = {answer["shot_id"]: _carded(answer, languages) for answer in NOUN_ARTICLES["answers"]}
+    parsed = {answer["shot_id"]: _carded(answer, languages) for answer in CITATION_FORMS["answers"]}
     carded = {
-        shot_id: unit.note.card_word if unit is not None else None
+        shot_id: (unit.note.word, unit.note.card_word) if unit is not None else None
         for shot_id, unit in parsed.items()
     }
 
-    assert carded["article-de-hund"] == "der Hund"
-    assert carded["article-de-katze"] == "die Katze"
-    assert carded["article-de-haus"] == "das Haus"
-    assert carded["article-de-ferien"] == "die Ferien"
-    assert carded["article-de-der-hund"] == "der Hund"
-    assert (carded["article-de-see-lake"], carded["article-de-see-sea"]) == ("der See", "die See")
-    assert carded["article-de-laufen"] == "laufen"
-    assert carded["article-de-das"] == "das"
-    assert carded["article-de-das-heisst"] == "das heißt"
-    assert (carded["article-en-house"], carded["article-sr-kuca"]) == ("house", "kuća")
-    assert (carded["bare-de-bank"], carded["typo-de-strase"]) == ("die Bank", "die Straße")
-    assert (carded["article-de-kindern"], carded["article-de-buechern"]) == ("das Kind", "das Buch")
-    assert carded["article-de-maenner"] == "der Mann"
-    assert carded["article-de-schwarzes-brett"] == "das schwarze Brett"
-    # Pins these recorded answers' current outcome, a known defect: the answer left the
-    # adjective's ending unagreed, and the card prints it so.
-    assert carded["article-de-offenes-geheimnis"] == "das offenes Geheimnis"
-    assert carded["article-de-kalter-krieg"] == "der Kalter Krieg"
-    # A noun typed with its article is no other form of it, and the lemma stays unarticled.
+    assert carded["article-de-katze"] == ("Katze", "die Katze")
+    assert carded["article-de-haus"] == ("Haus", "das Haus")
+    assert carded["article-de-kindern"] == ("Kind", "das Kind")
+    assert carded["article-de-buechern"] == ("Buch", "das Buch")
+    assert carded["typo-de-strase"] == ("Straße", "die Straße")
+    # A noun typed with its article is no other form of it, and its headword stays bare.
+    assert carded["article-de-der-hund"] == ("Hund", "der Hund")
     der_hund = parsed["article-de-der-hund"]
     assert der_hund is not None
-    assert (der_hund.note.word, der_hund.word_relation) == ("Hund", "same")
-
-
-def test_a_recorded_answer_headed_with_its_own_article_keeps_a_bare_lemma(languages):
-    (recorded,) = [
-        a for a in NOUN_ARTICLES["answers"] if a["shot_id"] == "article-de-see-lake-headed"
+    assert (der_hund.word_relation, der_hund.typed) == ("same", "Hund")
+    assert (carded["article-de-see-lake"][1], carded["article-de-see-sea"][1]) == (
+        "der See",
+        "die See",
+    )
+    assert [carded[key] for key in ("article-de-laufen", "article-de-das")] == [
+        ("laufen", "laufen"),
+        ("das", "das"),
     ]
-
-    parsed = _carded(recorded, languages)
-
-    assert parsed is not None
-    assert (parsed.note.word, parsed.word_relation, parsed.suggestion) == ("See", "same", None)
-    assert parsed.note.card_word == "der See"
+    assert carded["article-de-das-heisst"] == ("das heißt", "das heißt")
+    assert carded["article-en-house"] == ("house", "house")
+    assert (carded["bare-en-bank"], carded["bare-sr-grad"]) == (("bank", "bank"), ("град", "град"))
+    # Pins these recorded answers' current outcome, known defects: the answer headed the
+    # noun with its article, so the note's identity carries it too.
+    assert carded["article-de-hund"] == ("der Hund", "der Hund")
+    assert carded["article-de-ferien"] == ("die Ferien", "die Ferien")
+    assert carded["article-de-maenner"] == ("der Mann", "der Mann")
+    assert carded["bare-de-bank"] == ("die Bank", "die Bank")
+    # Known defects: no article, or one before an unagreed adjective.
+    assert carded["article-de-schwarzes-brett"] == ("schwarzes Brett", "schwarzes Brett")
+    assert carded["article-de-offenes-geheimnis"][1] == "offenes Geheimnis"
+    assert carded["article-de-gelbe-seiten"][1] == "Gelbe Seiten"
+    assert carded["article-de-kalter-krieg"][1] == "der Kalter Krieg"
+    assert carded["article-de-rotes-kreuz"][1] == "das Rote Kreuz"
+    # Known defect: an unconfigured article language came back with no article at all.
+    assert [carded[key] for key in ("article-fr-maisons", "article-fr-ecoles")] == [
+        ("maison", "maison"),
+        ("école", "école"),
+    ]
+    assert carded["article-es-perros"] == ("perro", "perro")
+    # A garbled escape in a translation, not the citation, made this answer unreadable.
+    assert carded["article-sr-kuca"] is None

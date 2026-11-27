@@ -136,13 +136,9 @@ def answer(
     article: str,
     word: str = WORD,
     relation: str = "same",
-    articles: tuple[str, ...] = (),
+    citation: str = "",
 ) -> str:
-    """One pool answer in the shape the prompt asks for: an article, then its card.
-
-    A German answer says whether its unit is a noun; it is one here only where the
-    test gives it its articles.
-    """
+    """One pool answer in the shape the prompt asks for: an article, then its card."""
     card = {
         "kind": "unit",
         "word": word,
@@ -150,8 +146,7 @@ def answer(
         "suggestion": word if relation == "typo" else "",
         "meanings": [
             {
-                "noun": bool(articles),
-                "articles": list(articles),
+                **({"citation": citation} if citation else {}),
                 "label": "",
                 "translations": ["ключ"],
                 "examples": [

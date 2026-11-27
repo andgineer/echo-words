@@ -93,7 +93,7 @@ def test_the_selected_unit_prompt_is_the_shorter_one(languages):
     open_prompt = build_prompt(languages["en"], "give up", "Russian")
     unit_prompt = build_prompt(languages["en"], "give up", "Russian", unit_intent=True)
 
-    assert len(unit_prompt) < len(open_prompt) * 0.7
+    assert len(unit_prompt) < len(open_prompt) * 0.75
 
 
 def test_open_verdict_defaults_contextual_finite_clauses_to_text(languages):
@@ -707,20 +707,24 @@ def test_an_answer_without_a_card_block_leaves_the_input_in_its_tab(languages):
 
 
 @pytest.mark.parametrize("unit_intent", [True, False])
-def test_a_german_unit_answer_is_asked_whether_each_meaning_is_a_noun(languages, unit_intent):
-    german = build_prompt(languages["de"], "See", "Russian", unit_intent=unit_intent)
-    english = build_prompt(languages["en"], "lake", "Russian", unit_intent=unit_intent)
+def test_every_language_is_asked_the_same_citation_of_each_meaning(languages, unit_intent):
+    prompts = {
+        code: build_prompt(languages[code], word, "Russian", unit_intent=unit_intent)
+        for code, word in (("de", "See"), ("en", "lake"), ("sr", "jezero"))
+    }
 
-    assert '"noun": <true or false>, "articles": ["<der, die or das>"]' in german
-    assert "Every meaning says whether the unit is a noun in it." in german
-    assert "noun_form" not in english
-    assert '"articles"' not in english
-
-
-def test_a_german_noun_is_asked_for_its_singular_and_an_agreed_adjective(languages):
-    german = " ".join(build_prompt(languages["de"], "Kindern", "Russian", unit_intent=True).split())
-
-    assert "the nominative singular, whatever case or number was submitted" in german
-    assert "only a noun used only in the plural is headed in the plural" in german
-    assert "never another case or number of it" in german
-    assert "kleines Einmaleins reads kleine Einmaleins after das" in german
+    for code, prompt in prompts.items():
+        flat = " ".join(prompt.split())
+        name = languages[code].name
+        assert (
+            '"citation": "<the unit as a learners\' dictionary cites it in this sense>"' in prompt
+        )
+        assert f"Where {name} cites a noun with its article" in flat
+        assert "The translations translate that dictionary form" in flat
+        assert "noun_form" not in prompt
+        assert '"articles"' not in prompt
+    rule = {
+        code: prompts[code].replace(languages[code].name, "LANG").split("without the article")[1]
+        for code in ("de", "sr")
+    }
+    assert rule["de"] == rule["sr"]

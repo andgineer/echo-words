@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock
 from uuid import UUID
 
 import pytest
-from fakes import FakeBroker, FakeDirectClient, FakeHandle, as_not_a_noun
+from fakes import FakeBroker, FakeDirectClient, FakeHandle
 from fastapi.testclient import TestClient
 
 from echo_words import __version__
@@ -1196,7 +1196,6 @@ def _chip_tapped(
     payload: str = RECORDED_WHOLE_TEXT_CHIP["answers"][0]["payload"],
 ) -> tuple[FakeBroker, dict, list[str]]:
     """Tap `chip` under `context`, answered by a recorded pool answer."""
-    payload = as_not_a_noun(payload) if lang == "de" else payload
     broker = FakeBroker(handles=[FakeHandle([f"<b>{chip}</b>\n{CARD_DELIMITER}\n{payload}"])])
     voiced = _answered_by(monkeypatch, broker)
     with TestClient(create_app(settings)) as live_client:
@@ -1328,7 +1327,7 @@ def _recorded(group: str, submitted: str) -> dict:
 
 
 def _completed(recorded: dict) -> str:
-    return as_not_a_noun(recorded["answer"]) if recorded["lang"] == "de" else recorded["answer"]
+    return recorded["answer"]
 
 
 @pytest.mark.parametrize(

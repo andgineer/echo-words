@@ -1103,30 +1103,30 @@ for what they bought: on eight questions the model asked back on an ambiguous re
 in neither of two fixtures built for it, quoted an internal section label to the reader,
 and wrote Markdown once.
 
-## German nouns carry their article: the free pool, on the smoke tier — 2026-11-27
+## One citation rule for every language: the free pool, on the smoke tier — 2026-11-27
 
-A German unit answer says of every meaning whether the unit is a noun and, for a noun,
-its nominative article and the headword as it reads after it; an answer that does not
-say it for the carded meaning is unusable. The prompt asks for the noun's dictionary
-form, the nominative singular, whatever case or number was typed, and for an
-adjective in a noun phrase to take the ending it has after the article. Every other
-language's prompt is unchanged, so only German answers were bought again.
+Every meaning of a unit answer carries its citation, the form a learners' dictionary
+cites, asked by one rule shared by every language; the app keeps a citation only where
+it is about the headword, and cards the plain headword otherwise, never refusing the
+answer over it. The rule changed the unit prompt of every language, so every language
+was bought again.
 
-Measured on the free pool in `experiments/.bench-noun-articles-v2`: the smoke tier's
-German fixtures and clicks (19 calls) and sixteen German article fixtures (35 calls),
-every call answered, the workhorse answering 30 of 35 (`google-gemini-3.5-flash-lite`;
-`groq-gpt-oss-120b` 4, `openrouter-nemotron-3-ultra` 1), so the pool was not
-exhausted. The tier's other answers and the English and Serbian controls were carried
-over from `experiments/.bench-noun-articles`, a run of the same prompts for those
-languages. Every deterministic contract and quality threshold of the tier passed.
+Measured on the free pool in `experiments/.bench-citation-form`: the smoke tier in all
+five languages it holds (48 calls, the judgements whose prompt is unchanged carried over
+from `experiments/.bench-noun-articles-v2`), its six clicks, and twenty-three citation
+fixtures, French and Spanish among them (77 calls). Every call was answered, 74 by
+`google-gemini-3.5-flash-lite` and 3 by `groq-gpt-oss-120b` (`Katze`, a Serbian text
+fixture and the judgement of `Löffelangst`), so the pool was not exhausted. Every
+deterministic contract and quality threshold of the tier passed, and no English,
+Serbian, Bulgarian or Ukrainian card printed anything but its headword.
 
-**Which models this covers.** Of the 25 German unit answers, 20 came from
-`google-gemini-3.5-flash-lite`, 4 from `groq-gpt-oss-120b` (`Katze`, `Haus` and the
-two German clicks) and 1 from `openrouter-nemotron-3-ultra` (`Hund`). Every one
-carried the claim and none was refused. Eleven of thirteen noun fixtures carded the
-expected word, the three inflected nouns among them; two of the three
-adjective-plus-noun phrases (`offenes Geheimnis`, `Kalter Krieg`) kept the adjective's ending as it stands
-alone. The defects are recorded with the card rule in `decision-card-shapes.md`.
+**Which models this covers.** Of the 18 noun fixtures, 17 were answered by
+`google-gemini-3.5-flash-lite` and 1 by `groq-gpt-oss-120b`. Eleven carded the expected
+word, the three inflected German nouns among them; the workhorse wrote the article into
+the headword itself in nine of the fifteen German answers whose card carried one, gave
+no article to French or Spanish nouns, and cited three of the four adjective-plus-noun
+phrases without an agreed article. The defects are recorded with the card rule in
+`decision-card-shapes.md`.
 
 The semantic review of this run's packets is pending.
 
@@ -1134,8 +1134,8 @@ The semantic review of this run's packets is pending.
 
 - The pool's primary model degrading or disappearing from the curated
   list: the measured fallbacks are not equivalent, and Serbian would
-  then need re-testing against the paid tier. German cards would also
-  need the noun claim measured on whichever model takes its place.
+  then need re-testing against the paid tier. Cards would also need
+  their citation measured on whichever model takes its place.
 - A prompt revision aimed at morphology: it changes the numbers this
   decision rests on, for the pool and the paid tier alike. This is the
   first thing to try before any language moves to a metered backend.

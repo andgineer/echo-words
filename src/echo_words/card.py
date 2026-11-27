@@ -17,6 +17,7 @@ from echo_words.languages import (
     fold_for_match,
     plain_unit,
     sentence_is_source_language,
+    split_words,
     unit_wording,
     validate_word,
     without_word_commas,
@@ -25,12 +26,6 @@ from echo_words.sanitizer import normalize_emphasis, sanitize_html
 from echo_words.segments import Segment, fill_text_segments, parse_component_segments
 
 MAX_EXAMPLES_PER_MEANING = 2
-# The source language whose unit answers say, per meaning, whether the unit is a noun and
-# which article it takes, so that its card can carry `der Hund` rather than `Hund`.
-GERMAN = "de"
-GERMAN_ARTICLES = ("der", "die", "das")
-_ARTICLE_SEPARATOR = re.compile(r"\s*(?:/|,|\boder\b)\s*")
-_ADJECTIVE_ENDINGS = ("en", "em", "er", "es", "e")
 type AnswerKind = Literal["unit", "text"]
 type WordRelation = Literal["same", "morphology", "typo"]
 
@@ -60,24 +55,13 @@ class Example:
 
 
 @dataclass(frozen=True)
-class Nominal:
-    """A German noun's nominative definite article or articles, and the headword as it
-    reads after them."""
-
-    articles: tuple[str, ...]
-    form: str
-
-    @property
-    def display(self) -> str:
-        return f"{'/'.join(self.articles)} {self.form}"
-
-
-@dataclass(frozen=True)
 class Meaning:
     label: str
     translations: list[str]
     examples: list[Example]
-    nominal: Nominal | None = None
+    # The sense as a learners' dictionary cites it, `der Hund`, where that is not the
+    # headword alone; only the card prints it.
+    citation: str | None = None
 
 
 def joined_translations(translations: list[str]) -> str:
@@ -99,13 +83,9 @@ class Note:
 
     @property
     def card_word(self) -> str:
-        """The headword as the card prints it: a German noun's with its article.
-
-        Only the card shows that form; the lemma stays what spelling, attestation, chips
-        and audio are about.
-        """
-        nominal = self.meaning.nominal
-        return self.word if nominal is None else nominal.display
+        """The headword as the card prints it; spelling, attestation, chips and audio stay
+        about the bare headword."""
+        return self.meaning.citation or self.word
 
 
 @dataclass(frozen=True)
@@ -115,7 +95,7 @@ class ParsedUnit:
     word_relation: WordRelation
     suggestion: str | None
     segments: list[Segment]
-    # The submission as the answer is compared with it: a German noun's typed article is
+    # The submission as the answer is compared with it: an article typed before a noun is
     # the reader's guess at its gender, which the card answers, not a spelling to judge.
     typed: str
 
@@ -186,7 +166,7 @@ def parse_answer_payload(  # noqa: C901, PLR0912, PLR0913 - the answer discrimin
     if not isinstance(raw_meanings, list) or not raw_meanings:
         raise CardParseError("answer.meanings must be a non-empty list")
     request = _Request(language, target, context, submitted, headword)
-    retained, remap, ungrammatical = _parsed_meanings(raw_meanings, request)
+    retained, remap = _parsed_meanings(raw_meanings, request)
     if not retained:
         raise CardParseError("answer.meanings contains no usable meaning")
     raw_sense = _context_sense(card.get("context_sense"), len(raw_meanings))
@@ -196,22 +176,18 @@ def parse_answer_payload(  # noqa: C901, PLR0912, PLR0913 - the answer discrimin
         # that went missing. Two different faults must not share one message.
         raise CardParseError("the sense the answer chose for the context was dropped")
     sense = remap.get(raw_sense, 0)
-    for raw_index, reason in ungrammatical.items():
-        # A bare German noun would be carded without the gender a learner must memorise
-        # with it, and guessing that from the word's ending would teach a wrong one.
-        if remap[raw_index] == sense:
-            raise CardParseError(f"the carded meaning: {reason}")
     written_suggestion = card.get("suggestion")
-    lemma, typed, suggested = _without_noun_article(
-        headword,
-        submitted,
-        written_suggestion,
-        retained[sense].nominal,
+    frame = _citation_frame(headword, retained[sense].citation, language)
+    typed = _set_aside(submitted, headword, frame)
+    suggested = (
+        _set_aside(written_suggestion, headword, frame)
+        if isinstance(written_suggestion, str)
+        else written_suggestion
     )
     word_relation, lemma, advice = _word_relation(
         card.get("word_relation"),
         suggested,
-        lemma,
+        headword,
         typed,
         language,
     )
@@ -247,28 +223,21 @@ def parse_answer_payload(  # noqa: C901, PLR0912, PLR0913 - the answer discrimin
 def _parsed_meanings(
     raw_meanings: list[Any],
     request: "_Request",
-) -> tuple[list[Meaning], dict[int, int], dict[int, str]]:
-    """The retained meanings, where each raw index landed, and why a German meaning's
-    noun claim is unsound, kept until it is known whether that meaning is the carded one."""
+) -> tuple[list[Meaning], dict[int, int]]:
+    """The retained meanings and where each raw index landed."""
     # A missing label never drops a sense. Labels tell retained senses apart on a bare
     # front, and an unlabelled front is merely less informative; dropping the sense
     # instead cards whichever sibling happened to carry a label, and the answer orders
     # the commonest sense first, so that is the one a label rule would delete.
     retained: list[Meaning] = []
     remap: dict[int, int] = {}
-    ungrammatical: dict[int, str] = {}
     for raw_index, item in enumerate(raw_meanings):
         meaning = _parse_meaning(item, request)
         if meaning is None:
             continue
-        if request.language.code == GERMAN:
-            try:
-                meaning = replace(meaning, nominal=_nominal(item, request.target_lexeme))
-            except CardParseError as exc:
-                ungrammatical[raw_index] = str(exc)
         remap[raw_index] = len(retained)
         retained.append(meaning)
-    return retained, remap, ungrammatical
+    return retained, remap
 
 
 def _decoded(payload: str) -> Any:
@@ -391,7 +360,12 @@ def _parse_meaning(value: Any, request: "_Request") -> Meaning | None:
     examples = _usable_examples(value.get("examples"), request)
     if not examples:
         return None
-    return Meaning(_sense_label(value.get("label"), translations, request), translations, examples)
+    return Meaning(
+        _sense_label(value.get("label"), translations, request),
+        translations,
+        examples,
+        _citation(value.get("citation"), request),
+    )
 
 
 def _sense_label(value: Any, translations: list[str], request: "_Request") -> str:
@@ -630,104 +604,77 @@ def _generated_target_covers_submitted_tokens(
     )
 
 
-def _nominal(value: dict[str, Any], headword: str) -> Nominal | None:
-    """The noun's article and the headword as it reads after it, or None for a unit that
-    is no noun; a meaning that does not say which, or contradicts itself, raises."""
-    noun = value.get("noun")
-    if not isinstance(noun, bool):
-        raise CardParseError("a German meaning does not say whether it is a noun")
-    articles = _articles(value.get("articles"))
-    if not noun:
-        if articles:
-            raise CardParseError("a German meaning that is no noun names an article")
+def _citation(value: Any, request: "_Request") -> str | None:
+    """The sense's citation where it is about the headword and adds something to it, or
+    None, and the card prints the headword: a citation never costs the answer its card."""
+    if not isinstance(value, str):
         return None
-    if not articles:
-        raise CardParseError("a German noun names no article")
-    base = _after_article(headword, articles)
-    form = _after_article(_plain(value.get("noun_form")) or headword, articles)
-    if base is None or form is None or not _same_lexical_unit(form, base):
-        raise CardParseError("a German noun's form after its article is not its headword")
-    return Nominal(articles, form)
+    citation = " ".join(unicodedata.normalize("NFC", value).split())
+    # A slash is how a dictionary cites a sense used with either gender, `der/das Joghurt`.
+    if not citation or not _usable_wording(citation.replace("/", " "), request.language):
+        return None
+    if _citation_frame(request.target_lexeme, citation, request.language) is None:
+        return None
+    return None if citation == request.target_lexeme else citation
 
 
-def _articles(value: Any) -> tuple[str, ...]:
-    items = _ARTICLE_SEPARATOR.split(value) if isinstance(value, str) else value
-    if items is None:
-        return ()
-    if not isinstance(items, list) or not all(isinstance(item, str) for item in items):
-        raise CardParseError("a German meaning's articles are not a list of articles")
-    articles: list[str] = []
-    for item in items:
-        article = item.strip().casefold()
-        if not article:
-            continue
-        if article not in GERMAN_ARTICLES:
-            raise CardParseError(f"{item!r} is not a German definite article")
-        if article not in articles:
-            articles.append(article)
-    return tuple(articles)
+@dataclass(frozen=True)
+class _Frame:
+    """What a citation adds around its headword: whole words before or after it, as an
+    article or a gender marker, or letters joined to its first word, as French `l'`."""
+
+    before: int = 0
+    after: int = 0
+    joined: str = ""
 
 
-def _after_article(wording: str, articles: tuple[str, ...]) -> str | None:
-    """The wording without an article it already opens with, so the card never doubles
-    one; None where it opens with another article or is nothing but one."""
-    words = unicodedata.normalize("NFC", wording).split()
-    if words and words[0].casefold() in GERMAN_ARTICLES:
-        if words[0].casefold() not in articles:
-            return None
-        words = words[1:]
-    return " ".join(words) or None
+def _citation_frame(headword: str, citation: str | None, language: Language) -> _Frame | None:
+    """What the citation adds around the headword, or None where it names something else.
+
+    Only the headword's outer word is matched, since a phrase's adjective may agree with
+    the article in front of it (`Kalter Krieg`, `der Kalte Krieg`)."""
+    if citation is None:
+        return _Frame()
+    head = [fold_for_match(word, language) for word in split_words(headword)]
+    cited = [fold_for_match(word, language) for word in split_words(citation)]
+    extra = len(cited) - len(head)
+    if not head or extra < 0:
+        return None
+    if extra == 0:
+        return _joined_frame(head, cited)
+    if cited[-1] == head[-1]:
+        return _Frame(before=extra)
+    return _Frame(after=extra) if cited[0] == head[0] else None
 
 
-def _same_lexical_unit(form: str, headword: str) -> bool:
-    """Whether the form is the headword with nothing changed but an adjective's ending:
-    `heißer Draht` reads `heiße Draht` after `der`, `Bekannter` reads `Bekannte`."""
-    shown, headed = form.casefold().split(), headword.casefold().split()
-    if len(shown) != len(headed):
-        return False
-    last = len(headed) - 1
-    for index, (word, lemma) in enumerate(zip(shown, headed, strict=True)):
-        if word == lemma:
-            continue
-        if index < last and _adjective_stem(word) == _adjective_stem(lemma):
-            continue
-        # A noun's own ending never changes after its article; only a noun made of an
-        # adjective loses the strong ending it is headed with.
-        if index == last and lemma.endswith(("er", "es")) and word == lemma[:-1]:
-            continue
-        return False
-    return True
+def _joined_frame(head: list[str], cited: list[str]) -> _Frame | None:
+    if cited[-1] == head[-1]:
+        return _Frame()
+    if cited[1:] == head[1:] and cited[0].endswith(head[0]):
+        return _Frame(joined=cited[0][: len(cited[0]) - len(head[0])])
+    return None
 
 
-def _adjective_stem(word: str) -> str:
-    for ending in _ADJECTIVE_ENDINGS:
-        if word.endswith(ending) and len(word) > len(ending) + 1:
-            return word[: -len(ending)]
-    return word
-
-
-def _without_noun_article(
-    headword: str,
-    submitted: str,
-    suggestion: Any,
-    nominal: Nominal | None,
-) -> tuple[str, str, Any]:
-    """The headword, the typed wording and the suggestion as every comparison sees them:
-    where the carded meaning is a noun, without the article the card prints anyway."""
-    if nominal is None:
-        return headword, submitted, suggestion
-    if isinstance(suggestion, str):
-        suggestion = _after_article(suggestion, nominal.articles) or suggestion
-    return (
-        _after_article(headword, nominal.articles) or headword,
-        _after_article(submitted, GERMAN_ARTICLES) or submitted,
-        suggestion,
-    )
+def _set_aside(wording: str, headword: str, frame: _Frame | None) -> str:
+    """The wording without what the citation adds around the headword, so `die Hund`,
+    `der Hund` and `la maison` are judged as the bare noun is; anything else is untouched."""
+    if frame is None:
+        return wording
+    words = wording.split()
+    if frame.joined and len(words) == len(split_words(headword)):
+        first = words[0]
+        if first.casefold().startswith(frame.joined) and len(first) > len(frame.joined):
+            return " ".join([first[len(frame.joined) :], *words[1:]])
+        return wording
+    added = frame.before + frame.after
+    if not added or len(words) != len(split_words(headword)) + added:
+        return wording
+    return " ".join(words[frame.before : len(words) - frame.after])
 
 
 def _as_written(advice: str | None, suggested: Any, written: Any) -> str | None:
-    """The surviving suggestion with the article the answer wrote it with, so the reader
-    is offered `die Straße` and a different noun keeps its own gender."""
+    """The surviving suggestion as the answer wrote it, so the reader is offered
+    `die Straße` and a different noun keeps its own article."""
     if advice is None or not isinstance(written, str) or not isinstance(suggested, str):
         return advice
     return _submitted_spelling(written) if advice == _submitted_spelling(suggested) else advice

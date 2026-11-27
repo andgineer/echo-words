@@ -259,7 +259,7 @@ def test_the_selected_sense_alone_populates_every_card_field():
 _GERMAN = Language(code="de", name="Deutsch", deck="EchoWords: German", script="latin")
 
 
-def german_noun(word: str, articles: list[str], form: str, highlighted: str) -> Note:
+def german_noun(word: str, citation: str, highlighted: str) -> Note:
     parsed = parse_answer_payload(
         json.dumps(
             {
@@ -269,9 +269,7 @@ def german_noun(word: str, articles: list[str], form: str, highlighted: str) -> 
                 "suggestion": "",
                 "meanings": [
                     {
-                        "noun": True,
-                        "articles": articles,
-                        "noun_form": form,
+                        "citation": citation,
                         "label": "",
                         "translations": ["перевод"],
                         "examples": [{"highlighted": highlighted, "translation": "Перевод."}],
@@ -292,25 +290,25 @@ def german_noun(word: str, articles: list[str], form: str, highlighted: str) -> 
     ("note", "word", "sentence", "gapped"),
     [
         (
-            german_noun("Hund", ["der"], "", "Ich gehe mit dem <b>Hund</b> spazieren."),
+            german_noun("Hund", "der Hund", "Ich gehe mit dem <b>Hund</b> spazieren."),
             "der Hund",
             "Ich gehe mit dem <b>Hund</b> spazieren.",
             "Ich gehe mit dem ___ spazieren.",
         ),
         (
-            german_noun("Katze", ["die"], "", "Wir füttern die <b>Katze</b>."),
+            german_noun("Katze", "die Katze", "Wir füttern die <b>Katze</b>."),
             "die Katze",
             "Wir füttern die <b>Katze</b>.",
             "Wir füttern die ___.",
         ),
         (
-            german_noun("Haus", ["das"], "", "Sie wohnen im <b>Haus</b> am See."),
+            german_noun("Haus", "das Haus", "Sie wohnen im <b>Haus</b> am See."),
             "das Haus",
             "Sie wohnen im <b>Haus</b> am See.",
             "Sie wohnen im ___ am See.",
         ),
         (
-            german_noun("Ferien", ["die"], "", "In den <b>Ferien</b> fahren wir weg."),
+            german_noun("Ferien", "die Ferien", "In den <b>Ferien</b> fahren wir weg."),
             "die Ferien",
             "In den <b>Ferien</b> fahren wir weg.",
             "In den ___ fahren wir weg.",
@@ -318,8 +316,7 @@ def german_noun(word: str, articles: list[str], form: str, highlighted: str) -> 
         (
             german_noun(
                 "schwarzes Brett",
-                ["das"],
-                "schwarze Brett",
+                "das schwarze Brett",
                 "Der Zettel hängt am <b>schwarzen Brett</b>.",
             ),
             "das schwarze Brett",
@@ -327,14 +324,14 @@ def german_noun(word: str, articles: list[str], form: str, highlighted: str) -> 
             "Der Zettel hängt am ___.",
         ),
         (
-            german_noun("Joghurt", ["der", "das"], "", "Ich esse gern <b>Joghurt</b>."),
+            german_noun("Joghurt", "der/das Joghurt", "Ich esse gern <b>Joghurt</b>."),
             "der/das Joghurt",
             "Ich esse gern <b>Joghurt</b>.",
             "Ich esse gern ___.",
         ),
     ],
 )
-async def test_a_german_noun_s_article_is_on_every_side_that_shows_the_word(
+async def test_a_noun_s_citation_is_on_every_side_that_shows_the_word(
     tmp_path,
     note,
     word,

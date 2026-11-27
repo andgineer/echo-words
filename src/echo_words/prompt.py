@@ -14,7 +14,6 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from echo_words.card import (
-    GERMAN,
     CardParseError,
     ParsedAnswer,
     context_sentence_forms,
@@ -127,7 +126,8 @@ Angle-bracketed values are placeholders, not strings to copy:"""
 _UNIT_JSON = """{{{language_field}"kind": "unit", "word": "<dictionary lemma of the unit>",
  "word_relation": "<same, morphology or typo>",
  "suggestion": "<corrected spelling, or empty>",
- "meanings": [{{{noun_field}"label": "<short {source_lang} word this sense occurs with, or empty>",
+ "meanings": [{{"citation": "<the unit as a learners' dictionary cites it in this sense>",
+ "label": "<short {source_lang} word this sense occurs with, or empty>",
  "translations": ["<target-language translation>"],
  "examples": [{{"highlighted": "<short source-language sentence, unit in b tags>",
  "translation": "<target-language translation>"}}]}}],
@@ -167,7 +167,24 @@ the {source_lang} unit dropped into it is not an example and teaches nothing.
 Mark a contiguous unit with one span and separated or reflexive pieces with
 one span each, in their original positions. Never mark a subject, object,
 auxiliary or argument merely because it occurs with the unit, and always leave
-at least one unmarked source-language word in the sentence. {context_rule}{noun_rule}"""
+at least one unmarked source-language word in the sentence. {context_rule}
+
+word is the unit's dictionary form as it stands on its own, without the article a
+noun is cited with. Each meaning's citation is that form as a learners' dictionary
+prints it at the head of this sense. Where {source_lang} cites a noun with its
+article, the citation carries the article of this sense — die Tür, le cheval, la
+mesa, en bil — and an adjective in a noun phrase takes the form it has after that
+article, so roter Faden is cited der rote Faden. Where {source_lang} cites nouns
+without one, as English and Polish do, the citation is the bare form: book, stół. It
+names no plural, no genitive and no gender abbreviation. A sense used with either
+gender cites both, as der/das Joghurt, and a spelling whose gender changes its sense
+cites each sense with its own, as le livre and la livre do. An inflected submission
+is headed and cited in its dictionary form, as chevaux is cheval and le cheval, and
+Tischen is Tisch and der Tisch; only a noun used only in the plural keeps the plural,
+as las gafas does. The translations translate that dictionary form, not the
+submitted inflection, so a singular citation has singular translations. Every other
+unit — a verb, adjective, adverb, pronoun, formula or fixed expression, even one
+opening with an article-like word, as le cas échéant does — is cited exactly as word reads."""
 
 _SEGMENT_RULES = """For a multi-word set expression, segments contains every word-shaped component,
 including particles and prepositions, with no count cap. Preserve the forms seen
@@ -329,32 +346,6 @@ _CONTEXT_RULE = (
 )
 _NO_CONTEXT_RULE = "Do not add a field selecting a contextual sense."
 
-# German only: a noun's card carries its article, which only the answer can say.
-_NOUN_FIELD = (
-    '"noun": <true or false>, "articles": ["<der, die or das>"], '
-    '"noun_form": "<the headword as it reads after its article>",\n '
-)
-_NOUN_RULE = """
-
-Every meaning says whether the unit is a noun in it. noun is true for a noun or a
-noun phrase, and false for every other unit — a verb, adjective, adverb, pronoun,
-article, preposition, formula or fixed expression — even one that begins with der,
-die or das. A noun is headed in its dictionary form, the nominative singular,
-whatever case or number was submitted, as Tischen is headed Tisch; only a noun used
-only in the plural is headed in the plural, as Leute is. For a noun, articles holds
-the nominative definite article of that headword in this meaning: der, die or das
-for a singular headword, as der Tisch, never the die of its plural, and die for a
-plural headword, as die Leute. Give a second article only where this same meaning is
-genuinely used with either gender, as der or das Joghurt is; a spelling whose
-genders mean different things, as der Leiter and die Leiter do, gives each meaning
-its own article alone. noun_form is that same headword as it reads right after its
-article, without the article itself, and never another case or number of it. An
-adjective in it drops the ending it has standing alone and takes the one it has
-after the article: -e after der, die or das of a singular headword, as heißer Draht
-reads heiße Draht after der and kleines Einmaleins reads kleine Einmaleins after das,
-and -en after the die of a plural one, as Gelbe Seiten reads Gelben Seiten. Nothing
-else changes. For any other unit articles and noun_form are empty."""
-
 _EXTENDED_PROMPT = """You are a lexicographer. The word below is in {source_lang}.
 Analyse it in depth: {word}
 
@@ -407,8 +398,6 @@ def build_prompt(  # noqa: PLR0913 - the whole request a prompt is built for.
             else ""
         ),
         context_rule=_CONTEXT_RULE if context else _NO_CONTEXT_RULE,
-        noun_field=_NOUN_FIELD if language.code == GERMAN else "",
-        noun_rule=_NOUN_RULE if language.code == GERMAN else "",
         language_field=_LANGUAGE_FIELD if typed else "",
         language_rule=(
             _LANGUAGE_RULE.format(

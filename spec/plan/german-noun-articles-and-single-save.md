@@ -1,23 +1,31 @@
 # German noun articles and duplicate cards from one save
 
-Status: step 1 built, measured and reviewed; its review loop is in progress.
+Status: step 1 rebuilt to the operator's "no language-specific instructions"
+decision and measured once; its semantic review and review loop are pending.
 Step 2 has not started. Nothing is pushed or deployed.
 
-Step 1 as built: the German unit prompt asks each meaning whether the unit
-is a noun, its article or articles, and the headword after the article; the
-parser enforces the claim on the carded meaning only and keeps the lemma as
-the note's identity, dropping an article the headword or the typed wording
-opens with; the card's word field and the entry's correction notice print
-the article form, while a follow-up question is asked about the lemma.
-The German noun prompt asks for the singular dictionary form whatever was typed
-and for an adjective agreed after the article. Measured on the free pool in
-`experiments/.bench-noun-articles-v2` (smoke tier German re-asks plus the eighteen
-`run-articles` fixtures, 35 calls, all answered): 11 of 13 noun fixtures carded as
-expected, `Kindern`, `Büchern`, `Männer` and `schwarzes Brett` among them; 5 of 5
-controls carded as typed; the tier green. `offenes Geheimnis` and `Kalter Krieg` kept
-the adjective unagreed. The semantic review of `review-packet-articles.json` and the
-German items of `review-packet-smoke.json` is pending; the open defects are recorded
-in `spec/decision-card-shapes.md`.
+Step 1 as built: every language's unit prompt asks each meaning for its citation,
+the form a learners' dictionary cites (an article where the language cites nouns
+with one), with the headword asked as the dictionary form standing alone. The
+parser keeps a citation only where the headword's outer word stands in it
+unchanged, and otherwise cards the plain headword; nothing is refused over a
+citation. What the carded citation adds around the headword is set aside from
+the typed wording and the suggestion in one place. The card prints the citation;
+the note's identity stays the headword. The German code switch, the der/die/das
+lists, the adjective-ending check and the refusal are gone.
+
+Measured on the free pool in `experiments/.bench-citation-form` (smoke tier in all
+five languages, its clicks, and 23 `run-articles` fixtures including French and
+Spanish; 77 calls, all answered, 74 by the workhorse): the tier green with no
+non-German card changed; 11 of 18 noun fixtures carded as expected; 4 of 5
+controls carded as typed, Serbian `kuća` lost to a broken escape in a translation.
+Open defects, recorded in `spec/decision-card-shapes.md`: the workhorse wrote the
+article into the headword in 9 of 15 German article answers (so the note's
+identity carries it), gave French and Spanish nouns no article, cited three of
+four adjective phrases without an agreed article and `Kalter Krieg` unagreed, and
+translated `Kindern` as the plural. A fix is a prompt change, which needs another
+measurement. The semantic review of `review-packet-articles.json` and
+`review-packet-smoke.json` is pending.
 
 Operator decisions on step 1's review (2026-11-27):
 
@@ -92,57 +100,34 @@ cards differed. This was a constructed local fixture. The earlier
 read-only production snapshot had no repeated visible front within
 any of the 824 EchoWords notes inspected.
 
-## 1. Carry German noun articles on new cards
+## 1. Carry the dictionary citation on new cards
 
-- In `prompt.py` and `card.py`, ask German unit answers for explicit
-  grammatical information per meaning. Distinguish nouns or nominal
-  phrases from other units. For nouns require the nominative article
-  (`der`, `die`, or `das`) and support validated alternate genders where
-  the same meaning genuinely takes more than one. Use plural `die` when
-  the stored headword is plural. Where an adjectival noun phrase changes
-  its endings after the article, carry its agreed dictionary display
-  form and validate that it is the same lexical unit. Use the configured
-  German language code to select this contract.
-- Keep card display wording separate from the lemma used for spelling
-  relations, attestation, context matching, chip navigation, and audio
-  reuse. Handle an already article-bearing lookup without doubling the
-  article or treating its removal from the lemma as a spelling
-  correction. Preserve article-bearing fixed expressions and pronouns
-  in their own right. Use selected-sense metadata for homographs such as
-  `der See` and `die See`. Keep the existing audio policy for the lexical
-  unit.
-- Render the selected form into the existing Anki `Word` field using
-  `card_fields`. The existing templates already place that word on the appropriate
-  sides. Keep the Anki note type and sentence fields intact in this step. Display and storage must
-  agree on which headword was carded where the PWA names it.
-- Require valid grammatical data before a German unit is saved. A
-  missing, malformed, or contradictory nominal result should take the
-  existing bounded answer recovery path. If no usable answer is
-  available, use the existing card failure outcome. Do not silently
-  store a bare noun or guess an article from capitalization or a suffix.
-  Check direct lookups, selected chips, reverse-selected German words,
-  and correction or rebuild paths through the shared unit parser.
-- Ship tests with the change. Pin parsing with recorded model answers
-  and exercise rendered Anki fronts and backs. Cover all three
-  articles, plural, an agreed noun phrase, an article already in the
-  input, a same-spelling different-gender pair, a legitimate alternate
-  gender, a verb, an article-like nonnoun, and an invalid payload.
-  Assert that the highlighted and gapped sentences keep their original
-  grammar. Cover any changed browser-visible notice or fallback in an
-  e2e test.
-- Before spending quota, select a tier and independently check the
-  fixture inputs and expectations in `experiments/one_note_bench.py`.
-  Include `Hund`, `Katze`, `Haus`, plural `Ferien`, `der Hund`, the lake
-  and sea senses of `See` in explicit context, an inflected noun, an
-  adjective-plus-noun phrase, and nonnoun and non-German controls.
-  Exercise the same parse and rendering path used by the live app.
-  Check availability before scoring, resume any interrupted run, and
-  have a fresh agent read every item in the review packet in the same
-  turn. Require correct articles on the rendered sides for the tested
-  noun paths, no added articles for controls, and no spelling or
-  context regressions. Record the model coverage, decision and
-  limitations in the decision specs. Do not spend paid budget without
-  operator approval.
+- In `prompt.py`, one rule in the shared unit prompt asks every language for a
+  per-meaning `citation`: the form a learners' dictionary cites, with the article
+  where the language cites nouns with one, an adjective in a cited noun phrase
+  in the form it has there, an inflected word in its dictionary form, and
+  translations of that dictionary form. Examples come from several languages
+  and none is a bench fixture. No language-code switch.
+- In `card.py`, `Meaning.citation` holds a citation that passes the one neutral
+  check (`_citation_frame`: the headword's outer word unchanged in it, whole
+  words added before or after, or letters joined to its first word); anything
+  else, or a missing one, cards the plain headword and never refuses the answer.
+  `_set_aside` removes what the carded citation adds from the typed wording and
+  the suggestion before `_word_relation`; the suggestion is still offered as
+  written.
+- Keep card display wording (`Note.card_word`) separate from the headword used
+  for spelling relations, attestation, context matching, chip navigation, audio
+  reuse and follow-up questions. Keep the Anki note type and sentence fields
+  intact; the sentences keep their own grammar.
+- Tests pin parsing with recorded answers (`tests/data/citation_forms_recorded.json`)
+  and synthetic ones for all three German articles, plural-only, agreed phrases,
+  an article typed in the input, `der See`/`die See`, a verb, article-like
+  non-nouns, a missing citation, a citation naming another word, the
+  typo-with-article and wrong-gender pipeline cases, French and Spanish typed
+  articles, and the e2e correction notice.
+- Measure on the free pool with `run-articles` (23 fixtures, French and Spanish
+  asked as the editor would add them) and the smoke tier in every language; a
+  fresh agent reads every item of the review packets.
 
 ## 2. Prevent the confirmed single-submission replay
 

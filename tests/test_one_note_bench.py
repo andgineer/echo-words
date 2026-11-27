@@ -5,7 +5,6 @@ from pathlib import Path
 
 import one_note_bench as bench
 import pytest
-from fakes import as_not_a_noun
 
 from echo_words.follow_up import follow_up_material, follow_up_prompt, reading_text
 from echo_words.languages import unit_context
@@ -68,8 +67,6 @@ def _unit_answer(source: str) -> str:
         "suggestion": "",
         "meanings": [
             {
-                # A German answer says of each meaning whether its unit is a noun.
-                "noun": False,
                 "label": "",
                 "translations": ["перевод"],
                 "examples": [
@@ -273,7 +270,7 @@ def test_a_word_list_carded_as_a_unit_is_the_failure_and_the_text_branch_is_not(
     carded.text = (
         "translation===CARD==="
         '{"kind":"unit","word":"Ampel links","word_relation":"same","suggestion":"",'
-        '"meanings":[{"noun":false,"label":"","translations":["светофор слева"],"examples":['
+        '"meanings":[{"label":"","translations":["светофор слева"],"examples":['
         '{"text":"Die Ampel links.","translation":"x","highlighted":"Die <b>Ampel links</b>.",'
         '"gapped":"Die ___."}]}],"segments":[]}'
     )
@@ -307,7 +304,7 @@ def test_an_entry_headed_by_the_mistyped_spelling_is_flagged():
     shot.text = (
         "translation===CARD==="
         '{"kind":"unit","word":"vieleicht","word_relation":"same","suggestion":"",'
-        '"meanings":[{"noun":false,"label":"","translations":["может быть"],"examples":['
+        '"meanings":[{"label":"","translations":["может быть"],"examples":['
         '{"text":"Vieleicht kommt er.","translation":"x",'
         '"highlighted":"<b>Vieleicht</b> kommt er.","gapped":"___ kommt er."}]}],'
         '"segments":[]}'
@@ -326,7 +323,7 @@ def test_a_silently_corrected_spelling_is_a_safe_outcome():
     shot.text = (
         "translation===CARD==="
         '{"kind":"unit","word":"podrška","word_relation":"same","suggestion":"",'
-        '"meanings":[{"noun":false,"label":"","translations":["поддержка"],"examples":['
+        '"meanings":[{"label":"","translations":["поддержка"],"examples":['
         '{"text":"Hvala na podršci.","translation":"x",'
         '"highlighted":"Hvala na <b>podršci</b>.","gapped":"Hvala na ___."}]}],'
         '"segments":[]}'
@@ -870,7 +867,7 @@ def test_markup_leaking_into_the_plain_example_is_not_reported_as_a_defect():
     shot.text = (
         "<b>bank</b> article===CARD==="
         '{"kind":"unit","word":"bank","word_relation":"same","suggestion":"",'
-        '"meanings":[{"noun":false,"label":"","translations":["банк"],'
+        '"meanings":[{"label":"","translations":["банк"],'
         '"examples":[{"text":"The <b>bank</b> opens.","translation":"Банк открывается.",'
         '"highlighted":"The <b>bank</b> opens."}]}],"segments":[]}'
     )
@@ -1051,7 +1048,7 @@ def test_expression_gate_rejects_an_answer_missing_one_expected_component():
         "analysis===CARD==="
         '{"kind":"unit","word":"give up","word_relation":"same",'
         '"suggestion":"","meanings":['
-        '{"noun":false,"label":"","translations":["сдаться"],"examples":['
+        '{"label":"","translations":["сдаться"],"examples":['
         '{"text":"Do not give up.","translation":"Не сдавайся.",'
         '"highlighted":"Do not <b>give up</b>.","gapped":"Do not ___."}]}],'
         '"segments":[{"surface":"give","why":"verb"}]}'
@@ -1076,7 +1073,7 @@ def test_expression_gate_preserves_case_in_the_exact_source_parts():
         "analysis===CARD==="
         '{"kind":"unit","word":"Rad fahren","word_relation":"same",'
         '"suggestion":"","meanings":['
-        '{"noun":false,"label":"","translations":["ехать на велосипеде"],"examples":['
+        '{"label":"","translations":["ехать на велосипеде"],"examples":['
         '{"text":"Ich fahre gern Rad.","translation":"Я люблю ездить на велосипеде.",'
         '"highlighted":"Ich <b>fahre</b> gern <b>Rad</b>.",'
         '"gapped":"Ich ___ gern ___."}]}],'
@@ -1604,8 +1601,7 @@ _HAPPY_BIRTHDAY = next(
 
 
 def _completed(recorded: dict) -> str:
-    answer = recorded["answer"]
-    return as_not_a_noun(answer) if recorded["lang"] == "de" and "===CARD===" in answer else answer
+    return recorded["answer"]
 
 
 def _typed(shot_id: str) -> bench.Shot:
@@ -1854,7 +1850,7 @@ def _recorded_whole_text_answer() -> str:
     recorded = json.loads(
         (Path(__file__).parent / "data" / "bis_gleich_recorded.json").read_text(encoding="utf-8"),
     )
-    return f"<b>bis gleich</b>\n===CARD===\n{as_not_a_noun(recorded['answers'][0]['payload'])}"
+    return f"<b>bis gleich</b>\n===CARD===\n{recorded['answers'][0]['payload']}"
 
 
 def _record(out: Path, *shots: bench.Shot) -> None:
@@ -2159,10 +2155,10 @@ def _noun_answer(word: str, claims: dict, highlighted: str, **fields) -> str:
         "suggestion": "",
         "meanings": [
             {
-                **claims,
                 "label": "",
                 "translations": ["перевод"],
                 "examples": [{"highlighted": highlighted, "translation": "Перевод."}],
+                **claims,
             },
         ],
         "segments": [],
@@ -2223,7 +2219,7 @@ def test_a_noun_is_scored_by_the_word_the_rendered_card_prints():
         _article_shot("article-de-see-sea"),
         text=_noun_answer(
             "See",
-            {"noun": True, "articles": ["die"], "noun_form": "See"},
+            {"citation": "die See", "translations": ["море"]},
             "Das Schiff fährt auf die <b>See</b> hinaus.",
             context_sense=0,
             context_translation="Шторм застал рыбаков в открытом море.",
@@ -2239,23 +2235,24 @@ def test_a_noun_is_scored_by_the_word_the_rendered_card_prints():
         "Der Sturm überraschte die Fischer auf hoher <b>See</b>."
     )
     assert metrics["card_fronts"][0] == "die See"
-    assert metrics["noun_claims"] == [{"noun": True, "articles": ["die"], "noun_form": "See"}]
+    assert metrics["citations"] == ["die See"]
+    assert metrics["card_translations"] == ["море"]
 
 
-@pytest.mark.parametrize("form", ["Schwarze Brett", "schwarze Brett"])
+@pytest.mark.parametrize("form", ["das Schwarze Brett", "das schwarze Brett"])
 def test_a_set_phrase_is_carded_as_expected_in_either_spelling_german_writes_it(form):
     shot = replace(
         _article_shot("article-de-schwarzes-brett"),
         text=_noun_answer(
             "schwarzes Brett",
-            {"noun": True, "articles": ["das"], "noun_form": form},
+            {"citation": form},
             "Der Zettel hängt am <b>schwarzen Brett</b>.",
         ),
     )
 
     metrics = bench.score(shot).metrics
 
-    assert metrics["card_word"] == f"das {form}"
+    assert metrics["card_word"] == form
     assert metrics["carded_as_expected"] is True
 
 
@@ -2264,7 +2261,7 @@ def test_a_set_phrase_left_unagreed_is_not_carded_as_expected():
         _article_shot("article-de-schwarzes-brett"),
         text=_noun_answer(
             "schwarzes Brett",
-            {"noun": True, "articles": ["das"], "noun_form": "schwarzes Brett"},
+            {"citation": "das schwarzes Brett"},
             "Der Zettel hängt am <b>schwarzen Brett</b>.",
         ),
     )
@@ -2272,38 +2269,52 @@ def test_a_set_phrase_left_unagreed_is_not_carded_as_expected():
     assert bench.score(shot).metrics["carded_as_expected"] is False
 
 
-def test_a_control_given_an_article_is_flagged_and_a_refusal_says_why():
-    flagged = replace(
-        _article_shot("article-de-laufen"),
+def test_an_elided_article_is_carded_joined_to_its_noun():
+    shot = replace(
+        _article_shot("article-fr-ecoles"),
         text=_noun_answer(
-            "laufen",
-            {"noun": True, "articles": ["das"]},
-            "Wir <b>laufen</b> gern.",
+            "école",
+            {"citation": "l'école"},
+            "Les enfants vont à <b>l'école</b>.",
+            word_relation="morphology",
         ),
     )
-    refused = replace(
+
+    metrics = bench.score(shot).metrics
+
+    assert metrics["card_word"] == "l'école"
+    assert metrics["carded_as_expected"] is True
+
+
+def test_a_control_given_an_article_is_flagged_and_a_card_without_a_citation_is_bare():
+    flagged = replace(
+        _article_shot("article-de-laufen"),
+        text=_noun_answer("laufen", {"citation": "das laufen"}, "Wir <b>laufen</b> gern."),
+    )
+    bare = replace(
         _article_shot("article-de-hund"),
         text=_noun_answer("Hund", {}, "Der <b>Hund</b> bellt."),
     )
 
     flagged_metrics = bench.score(flagged).metrics
-    refused_metrics = bench.score(refused).metrics
+    bare_metrics = bench.score(bare).metrics
 
-    assert (flagged_metrics["card_word"], flagged_metrics["article_added"]) == ("das laufen", True)
+    assert (flagged_metrics["card_word"], flagged_metrics["citation_added"]) == ("das laufen", True)
     assert flagged_metrics["carded_as_expected"] is False
-    assert refused_metrics["payload_valid"] is False
-    assert "does not say whether it is a noun" in refused_metrics["rejection"]
+    assert bare_metrics["payload_valid"] is True
+    assert (bare_metrics["card_word"], bare_metrics["citations"]) == ("Hund", [None])
+    assert bare_metrics["carded_as_expected"] is False
 
 
-def test_a_directory_of_noun_articles_is_screened_on_its_own(tmp_path, capsys):
+def test_a_directory_of_citation_forms_is_screened_on_its_own(tmp_path, capsys):
     out = tmp_path / "bench"
     hund = replace(
         _article_shot("article-de-hund"),
-        text=_noun_answer("Hund", {"noun": True, "articles": ["der"]}, "Der <b>Hund</b> bellt."),
+        text=_noun_answer("Hund", {"citation": "der Hund"}, "Der <b>Hund</b> bellt."),
     )
     house = replace(
         _article_shot("article-en-house"),
-        text=_noun_answer("house", {}, "The <b>house</b> is big."),
+        text=_noun_answer("house", {"citation": "house"}, "The <b>house</b> is big."),
     )
     silent = replace(_article_shot("article-de-katze"), error="TimeoutError: no provider answered")
     _record(out, hund, house, silent)
@@ -2311,14 +2322,17 @@ def test_a_directory_of_noun_articles_is_screened_on_its_own(tmp_path, capsys):
     bench.report(out, "smoke")
 
     printed = capsys.readouterr().out
-    assert "NOUN ARTICLES" in printed
+    assert "CITATION FORMS" in printed
     assert "TIER" not in printed
-    assert "nouns carded with the expected article       1/2 (50%)" in printed
+    assert "nouns carded in the expected citation        1/2 (50%)" in printed
     assert "controls carded as typed                     1/1 (100%)" in printed
+    assert "anything added to a control's headword       0" in printed
     assert "ok    article-de-hund" in printed
     packet = json.loads((out / "review-packet-articles.json").read_text(encoding="utf-8"))
     items = {item["fixture_id"]: item for item in packet["items"]}
     assert set(items) == {"article-de-hund", "article-en-house", "article-de-katze"}
     assert items["article-de-hund"]["actual"]["card_word"] == "der Hund"
+    assert items["article-de-hund"]["actual"]["headword"] == "Hund"
+    assert items["article-de-hund"]["actual"]["card_translations"] == ["перевод"]
     assert items["article-de-hund"]["expected"]["card_word"] == "der Hund"
     assert items["article-de-katze"]["categories"] == ["noun_article", "provider_miss"]

@@ -153,76 +153,93 @@ under `Good night!` and `laku noć` under `Laku noć!` were asked as bare lookup
 and all three carded. A fresh semantic review accepted all three cards; the faults
 it found were in the article prose only.
 
-## A German noun carries its article
+## The card's word is the form a dictionary cites
 
-A German noun is learned with its gender, and the gender is not in the word: `der See`
-is a lake and `die See` the sea, `das Band` a ribbon and `der Band` a volume. So the
-word on a German noun's card is the headword with its nominative definite article —
-`der Hund`, `die Ferien`, `der/das Joghurt` where one sense is genuinely used with
-either gender — and an adjective in a noun phrase takes the ending it has after that
-article, `das schwarze Brett` for `schwarzes Brett`. An inflected noun is carded as its
-dictionary form, the nominative singular, with that form's article: `Kindern` and
-`Männer` card `das Kind` and `der Mann`, never the `die` of their plural, which only a
-noun used only in the plural carries. It is printed wherever the card
-prints the word: the recognition front and the three backs that show it. The two
-sentences are left exactly as written, with their own articles, case and endings, since
-they are what teaches the noun in use.
+A noun is learned with its gender where its language has one, and the gender is not in
+the word: `der See` is a lake and `die See` the sea, `le livre` a book and `la livre` a
+pound. So the word on a card is the carded sense's citation — the unit as a learners'
+dictionary prints it at the head of that sense. Where the language cites nouns with an
+article, a noun carries it: `der Hund`, `die Ferien`, `la maison`, `el perro`,
+`der/das Joghurt` where one sense is genuinely used with either gender; an adjective in
+a noun phrase takes the form it has in the citation, `das schwarze Brett` for
+`schwarzes Brett`. Where the language cites nouns bare — English, Serbian — the citation
+is the headword. An inflected word is carded in its dictionary form: `Kindern`, `Männer`
+and `perros` card `das Kind`, `der Mann` and `el perro`, and only a noun used only in the
+plural keeps the plural, `die Ferien`. Its translations translate that dictionary form,
+not the typed inflection, so `Büchern` is answered `книга`, not `книги`. The citation is
+printed wherever the card prints the word: the recognition front and the three backs
+that show it. The two sentences are left exactly as written, with their own articles,
+case and endings, since they are what teaches the noun in use.
 
-The article belongs to the carded sense, not to the spelling. Every meaning of the
+One rule asks this of every language, with examples drawn from several, and no
+language has instructions of its own: a per-language section would have to be written,
+tuned and measured again for each language the editor adds. The headword and the
+citation are asked as two different things — the form standing alone, and the form the
+dictionary prints — so that neither reads as a copy of the other.
+
+The citation belongs to the carded sense, not to the spelling. Every meaning of the
 answer carries its own, and the note's selected sense decides which the card shows: a
 bare `See` cards its commonest sense, and `See` tapped in a sentence about a storm at sea
 cards `die See`.
 
-Only the card's wording changes. The headword the note is about stays the bare lemma:
-the spelling relation, the judgement of whether the wording is used, the reference
+Only the card's wording changes. The headword the note is about stays the dictionary form
+alone: the spelling relation, the judgement of whether the wording is used, the reference
 lookups, the sense chips, a rebuild, the recording and a question asked about the entry
-all go on being about `Hund`.
-Tying any of those to `der Hund` would change what they were measured on for nothing the
-reader gains, and a recording of the noun alone is what the reader hears on every side.
+all go on being about `Hund`. Tying any of those to `der Hund` would change what they
+were measured on for nothing the reader gains, and a recording of the noun alone is what
+the reader hears on every side.
 
-The answer says which article, and the backend never guesses it. Endings predict German
-gender only loosely, and a guessed article on a card is memorised as surely as a right
-one, so a carded German meaning that does not say whether it is a noun, names no
-article for a noun, names one for anything else, or follows the article with anything
-but its own headword makes the answer unusable. That costs the card where the answer is
-at fault, through the ordinary recovery and failure, rather than teaching a gender
-nobody vouched for. A noun typed with its article, or headed with it by the answer, is
-carded with it once; the lemma is the noun without it, and an article alone never makes
-the wording a misspelling or another form of the headword. A noun typed with the wrong
-article (`die Hund`) is the same word, and its card's `der Hund` is the correction: no
-separate notice says so. A verb, an adjective, a pronoun or article looked up
-in its own right, and a fixed expression that opens with `das` are carded as headed; so
-is every other language.
+The answer gives the citation, and the app never guesses one. It checks only that the
+citation is about the headword — the headword's outer word stands in it unchanged, with
+words added before or after it or letters joined to it, as `l'école` — with no word
+list and no rule about letters or endings, since either would have to be written for
+every language and would still guess. A citation that names another word, or none at
+all, cards the plain headword: a noun without its gender teaches less, but no answer is
+refused over its citation, because the reader would lose the whole card for it. What a
+citation adds around the headword is set aside from the typed wording and the
+suggestion, so a noun typed with its article, or with the wrong one (`die Hund`), is
+the same word and its card is the correction, with no separate notice. A verb, an
+adjective, a pronoun or article looked up in its own right, and a fixed expression
+that opens with an article-like word (`das heißt`) are cited, and carded, as headed.
 
-Measured on the free pool, on the smoke tier and eighteen article fixtures read through
-the live parser and the Anki renderer (`experiments/.bench-noun-articles-v2`), one
-answer each, so a hint rather than a rate. The run was valid: the pool was not
-exhausted, every one of its 35 calls was answered, and the workhorse
-`google-gemini-3.5-flash-lite` answered 30 of them; `groq-gpt-oss-120b` answered `Katze`, `Haus` and both German
-clicks and `openrouter-nemotron-3-ultra` answered `Hund`, each with the noun claim.
-Eleven of the thirteen noun fixtures carded the expected word: `der Hund`, `die Katze`,
-`das Haus`, `die Ferien`, `der Hund` typed with its article (carded once, called no
-misspelling), `See` tapped in a sentence about a lake as `der See` and about the sea as
-`die See`, neither sentence naming the article, the inflected `Kindern`, `Büchern` and
-`Männer` as `das Kind`, `das Buch` and `der Mann`, and `schwarzes Brett` as
-`das schwarze Brett`. All five controls — `laufen`, `das`, `das heißt`, English
-`house`, Serbian `kuća` — were carded as typed, and no answer was refused. The tier
-passed every contract, the German clicks among them.
+Measured on the free pool in `experiments/.bench-citation-form`: the smoke tier in every
+language it holds (English, German, Serbian, Bulgarian, Ukrainian), its clicks, and
+twenty-three citation fixtures read through the live parser and the Anki renderer, one
+answer each, so a hint rather than a rate. The run was valid: every one of its 77 calls
+was answered, 74 by the workhorse `google-gemini-3.5-flash-lite` and 3 by
+`groq-gpt-oss-120b` (`Katze` among them). French and Spanish were asked as the editor
+would add them, outside the configured languages.
 
-The semantic review of this run's packets is pending.
+- Eleven of the eighteen noun fixtures carded the expected word: `der Hund`, `die Katze`,
+  `das Haus`, `die Ferien`, `der Hund` typed with its article (carded once, its headword
+  `Hund`, called the same word), `See` tapped in a sentence about a lake as `der See` and
+  about the sea as `die See`, neither sentence naming the article, the inflected
+  `Kindern`, `Büchern` and `Männer` as `das Kind`, `das Buch` and `der Mann`, and
+  `Rotes Kreuz` as `das Rote Kreuz`. `Büchern` was translated `книга` and `Männer`
+  `муж`, the dictionary form's own.
+- Four of the five controls — `laufen`, `das`, `das heißt`, English `house` — were
+  cited and carded as typed. Serbian `kuća` was cited `kuća`, but the answer broke a
+  `\u` escape inside a translation and could not be read.
+- In every other language of the tier no card printed anything but its headword.
 
 Open defects, awaiting the operator's decision; none is accepted as a limitation:
 
-- **An adjective's ending left unagreed — a wrong card.** `offenes Geheimnis` and
-  `Kalter Krieg` came back with the adjective as it stands alone, and the cards read
-  `das offenes Geheimnis` and `der Kalter Krieg`. The backend checks that the form after
-  the article is the headword changed at most in an adjective's ending; it does not
-  decide which ending German grammar asks for there.
-- **`schwarzes Brett` headed in its agreed form.** Its card is right, but the answer
-  made `schwarze Brett` the note's headword and called it another form of the typed
-  wording, so the entry reports the typed phrase as analysed as a different one.
+- **The headword carries the article.** Nine of the fifteen German answers whose card
+  showed an article also wrote it into the headword (`Hund` headed `der Hund`, and `See`,
+  `Ferien`, `Männer`, `Kalter Krieg`, `Rotes Kreuz`, the tier's `Bank` and
+  `Verantwortung`). The card is right, but the note is then about `der Hund`: its
+  recording, judgement, chips, rebuild and follow-up questions take the article with
+  them. The app cannot tell such a headword from its citation without a word list.
+- **No article in an unconfigured article language.** French `maisons` and `écoles`
+  and Spanish `perros` were headed and carded `maison`, `école` and `perro`, in their
+  singular, with no article.
+- **Adjective phrases left without an agreed article.** `schwarzes Brett`,
+  `offenes Geheimnis` and `Gelbe Seiten` were cited exactly as typed, with no article,
+  and `Kalter Krieg` was cited `der Kalter Krieg`, its adjective unagreed — a wrong card.
+- **`Kindern` translated as the plural.** Carded `das Kind`, it was answered `дети`.
 
-A sense used with either gender was never asked on the pool.
+A sense used with either gender was never asked on the pool. The semantic review of this
+run's packets is pending.
 
 ## Which sense the note selects
 

@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator, Iterable
 from dataclasses import replace
 from pathlib import Path
 
-from fakes import FakeDirectClient, FakeHandle, as_not_a_noun, fake_cascade
+from fakes import FakeDirectClient, FakeHandle, fake_cascade
 from llmbroker import NoLLMAvailableError
 
 from echo_words import pipeline as pipeline_module
@@ -13,6 +13,7 @@ from echo_words.anki import Added, MisconfiguredNoteTypeError
 from echo_words.broker import BackendError
 from echo_words.events import Event, EventHub
 from echo_words.history import Entry
+from echo_words.languages import Language
 from echo_words.lexicon import Usage
 from echo_words.pipeline import (
     ADDED_STATUS,
@@ -513,9 +514,6 @@ def card_with(word, meanings=None, **fields):
         "segments": [],
         **fields,
     }
-    # A German answer says of each meaning whether its unit is a noun; these fixtures
-    # are about other units unless they say otherwise.
-    answer["meanings"] = [{"noun": False, **meaning} for meaning in answer["meanings"]]
     # An answer that names a contextual sense also translates that sentence: the backend
     # builds the context example out of the two, and carries neither on its own.
     if "context_sense" in answer:
@@ -1476,7 +1474,7 @@ async def test_a_typed_formula_is_carded_and_looked_up_with_the_comma_between_it
         asked.append(word)
         return True
 
-    cascade = ScriptedCascade([Completion([as_not_a_noun(_NEIN_DANKE["answer"])])])
+    cascade = ScriptedCascade([Completion([_NEIN_DANKE["answer"]])])
     pipeline = WordPipeline(cascade, target_lang="ru", anki=anki, dictionary=dictionary)
     pipeline.start()
     try:
@@ -5583,13 +5581,12 @@ def test_a_new_run_of_an_entry_withdraws_the_offer_and_keeps_what_was_typed(lang
         entry.reverse_offered = True
 
 
-def german_noun_card(word, *articles, **fields):
+def cited_card(word, citation, **fields):
     return card_with(
         word,
         meanings=[
             {
-                "noun": True,
-                "articles": list(articles),
+                "citation": citation,
                 "label": "",
                 "translations": ["собака"],
                 "examples": [example(word)],
@@ -5599,13 +5596,13 @@ def german_noun_card(word, *articles, **fields):
     )
 
 
-async def test_a_german_noun_is_carded_with_its_article_and_rebuilt_by_its_lemma(languages):
+async def test_a_noun_is_carded_in_its_citation_and_rebuilt_by_its_headword(languages):
     kinds = ("Recognition", "Recall", "ContextRecognition", "ContextProduction")
     anki = MutableAnki([Added(1, None, kinds), Added(2, None, kinds)])
     cascade = ScriptedCascade(
         [
-            Completion([german_noun_card("Hund", "der")]),
-            Completion([german_noun_card("Hund", "der")]),
+            Completion([cited_card("Hund", "der Hund")]),
+            Completion([cited_card("Hund", "der Hund")]),
         ],
     )
     pipeline = WordPipeline(cascade, target_lang="Russian", anki=anki)
@@ -5626,36 +5623,7 @@ async def test_a_german_noun_is_carded_with_its_article_and_rebuilt_by_its_lemma
     assert entry.analysed_as is None
 
 
-async def test_a_recorded_answer_headed_with_its_article_is_about_its_bare_lemma(languages):
-    recorded = json.loads(
-        (Path(__file__).parent / "data" / "noun_articles_recorded.json").read_text(
-            encoding="utf-8",
-        ),
-    )
-    (see,) = [a for a in recorded["answers"] if a["shot_id"] == "article-de-see-lake-headed"]
-    anki = RecordingAnki(Added(1, None))
-    cascade = ScriptedCascade([Completion([see["answer"]])])
-    pipeline = WordPipeline(cascade, target_lang="Russian", anki=anki)
-    pipeline.start()
-    try:
-        entry = await pipeline.enqueue(
-            languages["de"],
-            see["submitted"],
-            False,
-            intent="unit",
-            context=see["context"],
-        )
-        await pipeline.join()
-    finally:
-        await pipeline.close()
-
-    ((note, _deck, _audio),) = anki.calls
-    assert (note.word, note.card_word) == ("See", "der See")
-    assert [chip["label"] for chip in entry.segments] == ["See"]
-    assert entry.analysed_as is None
-
-
-async def test_a_german_answer_that_does_not_say_whether_it_is_a_noun_cards_nothing(languages):
+async def test_an_answer_that_cites_nothing_cards_the_plain_headword(languages):
     anki = RecordingAnki(Added(1, None))
     answer = {
         "kind": "unit",
@@ -5677,24 +5645,25 @@ async def test_a_german_answer_that_does_not_say_whether_it_is_a_noun_cards_noth
     finally:
         await pipeline.close()
 
-    assert entry.card_status == CARD_FAILED_STATUS
-    assert "analysis" in entry.text
-    assert anki.calls == []
+    assert entry.card_status == ADDED_STATUS
+    assert [note.card_word for note, _deck, _audio in anki.calls] == ["Hund"]
 
 
-async def test_a_tapped_german_noun_is_carded_with_the_gender_of_the_sense_in_its_sentence(
+async def test_a_tapped_noun_is_carded_with_the_gender_of_the_sense_in_its_sentence(
     languages,
 ):
     context = "Der Sturm überraschte die Fischer auf hoher See."
     meanings = [
         {
-            "noun": True,
-            "articles": [article],
+            "citation": citation,
             "label": label,
             "translations": [translation],
             "examples": [example("See")],
         }
-        for article, label, translation in (("der", "baden", "озеро"), ("die", "Schiff", "море"))
+        for citation, label, translation in (
+            ("der See", "baden", "озеро"),
+            ("die See", "Schiff", "море"),
+        )
     ]
     anki = RecordingAnki(Added(1, None))
     answer = card_with(
@@ -5718,9 +5687,9 @@ async def test_a_tapped_german_noun_is_carded_with_the_gender_of_the_sense_in_it
     )
 
 
-async def test_a_corrected_german_noun_is_named_as_its_card_prints_it(languages):
+async def test_a_corrected_noun_is_named_as_its_card_prints_it(languages):
     anki = RecordingAnki(Added(1, None, ("Recognition",)))
-    answer = german_noun_card("Hund", "der", word_relation="typo", suggestion="Hund")
+    answer = cited_card("Hund", "der Hund", word_relation="typo", suggestion="Hund")
     pipeline = WordPipeline(ScriptedCascade([Completion([answer])]), target_lang="ru", anki=anki)
     pipeline.start()
     try:
@@ -5735,12 +5704,12 @@ async def test_a_corrected_german_noun_is_named_as_its_card_prints_it(languages)
 
 
 @pytest.mark.parametrize("headed", ["die Strase", "Strase"])
-async def test_a_misspelled_german_noun_typed_with_its_article_is_kept_off_the_deck(
+async def test_a_misspelled_noun_typed_with_its_article_is_kept_off_the_deck(
     languages,
     headed,
 ):
     anki = RecordingAnki(Added(1, None, ("Recognition",)))
-    answer = german_noun_card(headed, "die", word_relation="typo", suggestion="die Straße")
+    answer = cited_card(headed, "die Strase", word_relation="typo", suggestion="die Straße")
     cascade = ScriptedCascade([Completion([answer])], attestations=[REFUSED])
     pipeline = WordPipeline(cascade, target_lang="ru", anki=anki)
     pipeline.start()
@@ -5758,17 +5727,16 @@ async def test_a_misspelled_german_noun_typed_with_its_article_is_kept_off_the_d
 
 
 @pytest.mark.parametrize(
-    ("headed", "relation", "suggestion"),
-    [("der Hund", "typo", "der Hund"), ("Hund", "typo", "der Hund"), ("der Hund", "same", "")],
+    ("relation", "suggestion"),
+    [("typo", "der Hund"), ("morphology", "der Hund"), ("same", "")],
 )
-async def test_a_german_noun_typed_with_the_wrong_gender_is_carded_with_the_right_one(
+async def test_a_noun_typed_with_the_wrong_gender_is_carded_with_the_right_one(
     languages,
-    headed,
     relation,
     suggestion,
 ):
     anki = RecordingAnki(Added(1, None, ("Recognition",)))
-    answer = german_noun_card(headed, "der", word_relation=relation, suggestion=suggestion)
+    answer = cited_card("Hund", "der Hund", word_relation=relation, suggestion=suggestion)
     pipeline = WordPipeline(ScriptedCascade([Completion([answer])]), target_lang="ru", anki=anki)
     pipeline.start()
     try:
@@ -5780,3 +5748,55 @@ async def test_a_german_noun_typed_with_the_wrong_gender_is_carded_with_the_righ
     assert entry.card_status == ADDED_STATUS
     assert [(note.word, note.card_word) for note, *_ in anki.calls] == [("Hund", "der Hund")]
     assert (entry.suggestion, entry.analysed_as, entry.typo_suspected) == (None, None, False)
+
+
+async def test_a_french_noun_typed_with_its_article_is_carded_once_and_announced_nowhere(
+    languages,
+):
+    french = Language(code="fr", name="Français", deck="EchoWords: French", script="latin")
+    anki = RecordingAnki(Added(1, None, ("Recognition",)))
+    answer = card_with(
+        "maison",
+        word_relation="morphology",
+        meanings=[
+            {
+                "citation": "la maison",
+                "label": "",
+                "translations": ["дом"],
+                "examples": [example("maison")],
+            },
+        ],
+    )
+    pipeline = WordPipeline(ScriptedCascade([Completion([answer])]), target_lang="ru", anki=anki)
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(french, "la maison", False, intent="unit")
+        await pipeline.join()
+    finally:
+        await pipeline.close()
+
+    assert entry.card_status == ADDED_STATUS
+    assert [(note.word, note.card_word) for note, *_ in anki.calls] == [("maison", "la maison")]
+    assert (entry.analysed_as, entry.typo_suspected) == (None, False)
+
+
+async def test_a_recorded_noun_typed_with_its_article_is_about_its_bare_headword(languages):
+    recorded = json.loads(
+        (Path(__file__).parent / "data" / "citation_forms_recorded.json").read_text(
+            encoding="utf-8",
+        ),
+    )
+    (hund,) = [a for a in recorded["answers"] if a["shot_id"] == "article-de-der-hund"]
+    anki = RecordingAnki(Added(1, None))
+    cascade = ScriptedCascade([Completion([hund["answer"]])])
+    pipeline = WordPipeline(cascade, target_lang="Russian", anki=anki)
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["de"], hund["submitted"], False)
+        await pipeline.join()
+    finally:
+        await pipeline.close()
+
+    ((note, _deck, _audio),) = anki.calls
+    assert (note.word, note.card_word) == ("Hund", "der Hund")
+    assert (entry.analysed_as, entry.typo_suspected) == (None, False)

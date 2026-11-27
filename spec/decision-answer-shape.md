@@ -71,12 +71,15 @@ or `text`. The contract is one; which of its branches the prompt states is not.
   suggestion, all retained meanings, finished highlighted examples, optional
   contextual-sense index and expression components. Text JSON carries
   none of those card fields. Mixed branches are unusable.
-- A German unit answer also says, for every meaning, whether the unit is a noun
-  in it, and for a noun its nominative definite article in that meaning and the
-  headword as it reads after the article. Only the German prompt asks for it, so
-  every other language's prompt is unchanged. The visible article is untouched:
-  it still opens on meaning and names no part of speech; the claim lives in the
-  hidden payload and reaches the reader only as the article on the card.
+- Every meaning of a unit answer also carries its citation: the unit as a
+  learners' dictionary cites it in that sense, a noun with its article where
+  the language cites nouns so. One rule asks it of every language, with
+  examples from several, and no language has a section of its own. The headword
+  stays the dictionary form standing alone, without that article, so the two are
+  asked as different things rather than one copied into the other. The visible
+  article is untouched: it still opens on meaning and names no part of speech;
+  the citation lives in the hidden payload and reaches the reader only as the
+  word on the card.
 
 The visible article may use `<b>`, `<i>`, `<table>`, `<tr>` and `<td>`. No tag
 has attributes. JSON sentence strings use only the allowed emphasis and blank
@@ -399,25 +402,26 @@ the same either way; only what the entry says about it differs. A suggestion tha
 merely repeats the headword is dropped, because it would offer the reader the word
 already carded.
 
-The noun claim of the carded German meaning is enforced rather than reconciled,
-because nothing else knows a noun's gender and a card without it teaches the noun
-incompletely. It must say whether the unit is a noun; a noun names one, two or three
-of `der`, `die` and `das` and nothing else; a unit that is not a noun names none; and
-the headword after the article is the headword itself, changed at most in an
-adjective's ending — `schwarzes Brett` may read `schwarze Brett`, `Bekannter` may
-read `Bekannte`, while `Hund` may not read `Hunde`. An article the headword already
-opens with is not printed twice and is no part of the lemma, and one that contradicts
-the claim is a contradiction. Failing any of these, the answer is unusable, exactly as a meaning
-with no usable example is. The other meanings are not held to it: they are not
-carded, and refusing an answer over a sibling the note never shows would cost the
-card for nothing. Where the carded meaning is a noun, its article is set aside once,
-as the answer is read, from the headword, from the typed wording and from the
-suggestion, and everything after — the relation, the suggestion, the misspelling and
-correction notices, the second judgement of a corrected wording — compares the bare
-words. So an article typed before the headword is never a misspelling, a typed wrong
-gender (`die Hund`) is the same word, carded with its right article and no notice of
-its own, and a misspelling typed with its article (`die Strase`) is judged exactly as
-`Strase` is. The suggestion is still offered as the answer wrote it, `die Straße`.
+The carded meaning's citation is trusted only as far as it is about the headword: the
+headword's outer word — the noun of a phrase whose adjective may change after its
+article — must stand in it unchanged, with whole words added before or after it, or
+letters joined to its first word, as French `l'école`. A citation that names another
+word (`die Bücher` for `Buch`), adds nothing, is missing, or is not a wording at all is
+dropped, and the card prints the plain headword. No answer is refused over its
+citation: a bare noun teaches less than a noun with its gender, but a lost card
+teaches nothing, and no word list or ending rule in the app could say which article
+is right. The other meanings are not checked, since the note does not card them.
+Whatever the carded citation adds around the headword is set aside once, as the
+answer is read, from the typed wording and from the suggestion, and everything after
+— the relation, the suggestion, the misspelling and correction notices, the second
+judgement of a corrected wording — compares the bare words. So an article typed before
+the headword is never a misspelling, a typed wrong gender (`die Hund`) is the same
+word, carded with its right article and no notice of its own, and a misspelling typed
+with its article (`die Strase`) is judged exactly as `Strase` is. A unit cited exactly
+as it is headed, as `das heißt` is, adds nothing, so its typed wording is compared as
+typed. The suggestion is still offered as the answer wrote it, `die Straße`. A
+headword the answer writes with its own article cannot be told apart from its
+citation, so it is carded once and stays the note's identity as written.
 
 The reader has room for one piece of advice about their spelling, and only the
 correction field carries one. It is a consistency boundary, not an independent
