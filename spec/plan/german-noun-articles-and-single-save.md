@@ -60,6 +60,14 @@ headword; a cited form that fails it, or is missing, cards the plain
 headword rather than refusing the answer. Measured across every language
 on one day of free-pool quota, approved by the operator.
 
+Operator decision on the third measurement (2026-11-28): keep the one
+rule for every language and reword it where the review traced the faults —
+the stored headword never carries the article; a language that puts an
+article word in front of its nouns cites every noun with it, whatever
+printed dictionaries do; a noun phrase is a noun and is cited with its
+article; translations translate the citation. Measured once more on the
+free pool, approved by the operator.
+
 ## What the reader should see
 
 - A saved German noun or noun phrase carries its nominative definite article
