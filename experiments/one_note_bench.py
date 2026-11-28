@@ -49,13 +49,13 @@ directory holds it, over the fixtures that directory asked.
       --concurrency 1 --out experiments/.bench-typed
     uv run python experiments/one_note_bench.py report --out experiments/.bench-typed
 
-Nouns carded in the form a learners' dictionary cites, article and all, beside controls that
+Nouns carded in the form a learner memorises, article and all, beside controls that
 must come back as typed, are measured on their own as well: 23 calls by `run-articles`, or any
 of them by id. French and Spanish are asked as the editor would add them, outside the
 configured three, to see the one rule reach an article language nobody tuned it on.
     uv run python experiments/one_note_bench.py run-articles --resume --pace 2 \
-      --concurrency 1 --out experiments/.bench-citation-form
-    uv run python experiments/one_note_bench.py report --out experiments/.bench-citation-form
+      --concurrency 1 --out experiments/.bench-citation-form-v2
+    uv run python experiments/one_note_bench.py report --out experiments/.bench-citation-form-v2
 
 Follow-up questions about a recorded entry are measured on their own too, in their own
 `--out`: 6 calls, the second turn asked after the reply its first turn actually got.

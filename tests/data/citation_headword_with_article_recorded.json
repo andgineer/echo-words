@@ -1,0 +1,61 @@
+{
+ "about": "Free-pool answers to the earlier wording of the citation prompt in which the answer wrote the noun's article into the headword itself, with the word each card prints. They pin what the parser does with such a headword.",
+ "recorded_in": "experiments/.bench-citation-form",
+ "answers": [
+  {
+   "shot_id": "article-de-hund",
+   "lang": "de",
+   "submitted": "Hund",
+   "context": "",
+   "unit_intent": true,
+   "answered_by": "google-gemini-3.5-flash-lite",
+   "answer": "<b>der Hund</b>\n\nсобака, пес\n\n<table>\n<tr><td>ein treuer Hund</td><td>верный пес</td></tr>\n<tr><td>den Hund füttern</td><td>кормить собаку</td></tr>\n<tr><td>mit dem Hund spazieren gehen</td><td>гулять с собакой</td></tr>\n<tr><td>auf den Hund kommen</td><td>дойти до ручки</td></tr>\n</table>\n\nСуществительное мужского рода, изменяется по падежам с окончаниями <i>-(e)s</i> в родительном падеже и <i>-e</i> (или <i>-en</i>) во множественном числе. Часто используется в устойчивых выражениях и идиомах, связанных с животными. Слово исчисляемое.\n\nДревневерхненемецкое происхождение, восходит к общегерманскому названию этого животного.\n\n<b>Hunde</b>, die bellen, beißen nicht.\nMein Nachbar hat einen sehr großen <b>Hund</b>.\nIch muss heute noch mit dem <b>Hund</b> raus.\n\n===CARD===\n{\"submission\": \"Hund\", \"submission_language\": \"de\", \"kind\": \"unit\", \"word\": \"der Hund\", \"word_relation\": \"same\", \"suggestion\": \"\", \"meanings\": [{\"citation\": \"der Hund\", \"label\": \"\", \"translations\": [\"собака\", \"пес\"], \"examples\": [{\"highlighted\": \"Mein Nachbar hat einen sehr großen <b>Hund</b>.\", \"translation\": \"У моего соседа очень большая собака.\"}, {\"highlighted\": \"Ich muss heute noch mit dem <b>Hund</b> raus.\", \"translation\": \"Мне нужно еще сегодня погулять с собакой.\"}]}], \"segments\": []}",
+   "carded": "der Hund",
+   "headword": "der Hund"
+  },
+  {
+   "shot_id": "article-de-ferien",
+   "lang": "de",
+   "submitted": "Ferien",
+   "context": "",
+   "unit_intent": true,
+   "answered_by": "google-gemini-3.5-flash-lite",
+   "answer": "<b>die Ferien</b>\n\nканикулы, отпуск\n\n<table>\n<tr><td>in den Ferien</td><td>на каникулах</td></tr>\n<tr><td>während der Ferien</td><td>во время каникул</td></tr>\n<tr><td>Schulferien haben</td><td>быть на школьных каникулах</td></tr>\n<tr><td>sich auf die Ferien freuen</td><td>радоваться каникулам</td></tr>\n<tr><td>nach den Ferien</td><td>после каникул</td></tr>\n</table>\n\nУпотребление: Слово почти всегда используется во множественном числе (*die Ferien*). Для обозначения школьных каникул или отпуска на работе используется именно эта форма. В сочетаниях часто употребляется с предлогом *in* (*in den Ferien*).\n\nПроисхождение: От средневерхненемецкого *verien*, восходит к латинскому *feriae* (праздничные дни, дни отдыха).\n\nМы проводим летние <b>Ferien</b> на море.\nВ школьные <b>Ferien</b> улицы становятся тише.\nКуда ты поедешь в эти <b>Ferien</b>?\n\n===CARD===\n{\"submission\": \"Ferien\", \"submission_language\": \"de\", \"kind\": \"unit\", \"word\": \"die Ferien\", \"word_relation\": \"morphology\", \"suggestion\": \"\", \"meanings\": [{\"citation\": \"die Ferien\", \"label\": \"Sommer\", \"translations\": [\"каникулы\", \"отпуск\"], \"examples\": [{\"highlighted\": \"Wir verbringen die Sommer<b>ferien</b> am Meer.\", \"translation\": \"Мы проводим летние каникулы на море.\"}, {\"highlighted\": \"Wohin fährst du in diesen <b>Ferien</b>?\", \"translation\": \"Куда ты поедешь в эти каникулы?\"}]}], \"segments\": []}",
+   "carded": "die Ferien",
+   "headword": "die Ferien"
+  },
+  {
+   "shot_id": "article-de-maenner",
+   "lang": "de",
+   "submitted": "Männer",
+   "context": "",
+   "unit_intent": true,
+   "answered_by": "google-gemini-3.5-flash-lite",
+   "answer": "<b>der Mann</b>\n\nмужчина, человек, муж\n\n<table>\n<tr><td>der Mann, die Männer</td><td>мужчина, мужчины</td></tr>\n<tr><td>einen Mann heiraten</td><td>выйти замуж за человека</td></tr>\n<tr><td>mit dem Mann sprechen</td><td>говорить с мужем</td></tr>\n<tr><td>alte Männer</td><td>старые мужчины</td></tr>\n<tr><td>junge Männer</td><td>молодые парни</td></tr>\n<tr><td>die Rechte der Männer</td><td>права мужчин</td></tr>\n</table>\n\nИспользуется для обозначения лица мужского пола старше 18 лет, а также в значении супруга (в разговорной речи). Слово сочетается с прилагательными, описывающими возраст, профессию или личные качества. Во множественном числе часто употребляется в значении «люди» или «мужчины вообще».\n\nПроисходит от древневерхненеметского слова man, восходящего к германским языкам со значением «человек, мужчина».\n\nEr ist ein kluger <b>Mann</b>.\nSie liebt ihren <b>Mann</b>.\nDie <b>Männer</b> arbeiten im Garten.\n\n===CARD===\n{\"submission\": \"M\\u00e4nner\", \"submission_language\": \"de\", \"kind\": \"unit\", \"word\": \"der Mann\", \"word_relation\": \"morphology\", \"suggestion\": \"\", \"meanings\": [{\"citation\": \"der Mann\", \"label\": \"verheirateter\", \"translations\": [\"муж\", \"супруг\"], \"examples\": [{\"highlighted\": \"Sie liebt ihren <b>Mann</b>.\", \"translation\": \"Она любит своего мужа.\"}]}, {\"citation\": \"der Mann\", \"label\": \"erwachsener\", \"translations\": [\"мужчина\", \"человек\"], \"examples\": [{\"highlighted\": \"Er ist ein kluger <b>Mann</b>.\", \"translation\": \"Он умный мужчина.\"}]}, {\"citation\": \"der Mann\", \"label\": \"junge\", \"translations\": [\"парни\", \"мужчины\"], \"examples\": [{\"highlighted\": \"Die <b>Männer</b> arbeiten im Garten.\", \"translation\": \"Мужчины работают в саду.\"}]}], \"segments\": []}",
+   "carded": "der Mann",
+   "headword": "der Mann"
+  },
+  {
+   "shot_id": "article-de-kalter-krieg",
+   "lang": "de",
+   "submitted": "Kalter Krieg",
+   "context": "",
+   "unit_intent": false,
+   "answered_by": "google-gemini-3.5-flash-lite",
+   "answer": "<b>der Kalter Krieg</b>\n\nхолодная война\n\n<table>\n<tr><td>des Kalten Krieges</td><td>холодной войны</td></tr>\n<tr><td>dem Kalten Krieg</td><td>холодной войне</td></tr>\n<tr><td>den Kalten Krieg</td><td>холодную войну</td></tr>\n</table>\n\nИспользуется для обозначения периода геополитической, экономической и идеологической напряженности после Второй мировой войны между СССР и США. Пишется с заглавных букв как историческое событие.\n\nТермин происходит из американской публицистики (Бернард Барух и Уолтер Липпманн) и описывает состояние «ни войны, ни мира» между державами.\n\nDer Konflikt ging als <b>der Kalter Krieg</b> in die Geschichte ein.\nWährend <b>des Kalten Krieges</b> gab es viele Stellvertreterkriege.\nDie Welt litt unter den Spannungen während <b>des Kalten Krieges</b>.\n\n===CARD===\n{\"submission\": \"Kalter Krieg\", \"submission_language\": \"de\", \"kind\": \"unit\", \"word\": \"der Kalter Krieg\", \"word_relation\": \"same\", \"suggestion\": \"\", \"meanings\": [{\"citation\": \"der Kalter Krieg\", \"label\": \"Geschichte\", \"translations\": [\"холодная война\"], \"examples\": [{\"highlighted\": \"Der Konflikt ging als <b>der Kalter Krieg</b> in die Geschichte ein.\", \"translation\": \"Этот конфликт вошел в историю как холодная война.\"}, {\"highlighted\": \"Während <b>des Kalten Krieges</b> gab es viele Stellvertreterkriege.\", \"translation\": \"Во время холодной войны было много локальных войн.\"}]}], \"segments\": [{\"label\": \"kalt\", \"surface\": \"Kalter\", \"why\": \"согласование прилагательного с существительным\"}, {\"label\": \"der Krieg\", \"surface\": \"Krieg\", \"why\": \"основной компонент сложного термина\"}]}",
+   "carded": "der Kalter Krieg",
+   "headword": "der Kalter Krieg"
+  },
+  {
+   "shot_id": "bare-de-bank",
+   "lang": "de",
+   "submitted": "Bank",
+   "context": "",
+   "unit_intent": true,
+   "answered_by": "google-gemini-3.5-flash-lite",
+   "answer": "<b>die Bank</b>\n\n1. банк (финансовое учреждение), кредитный институт, сберегательный банк\n2. скамья, скамейка, лавка\n\n<table>\n<tr><td>zur Bank gehen</td><td>идти в банк</td></tr>\n<tr><td>bei der Bank arbeiten</td><td>работать в банке</td></tr>\n<tr><td>auf einer Parkbank sitzen</td><td>сидеть на парковой скамейке</td></tr>\n<tr><td>auf die Bank setzen</td><td>садиться на скамейку</td></tr>\n</table>\n\nСуществительное женского рода. Имеет два совершенно разных значения, которые различаются во множественном числе: финансовые учреждения образуют множественное число <i>die Banken</i>, а деревянные или каменные скамьи для сидения — <i>die Bänke</i>. В финансовом контексте слово часто используется с предлогами <i>zu</i> и <i>bei</i>. Во втором значении часто употребляется в составе сложных слов, например, <i>Parkbank</i> или <i> Schulbank</i>.\n\nПроисходит от средневерхненемецкого <i>banc</i> (скамья, прилавок менялы), так как первые менялы и ростовщики вели свои дела за столами или скамьями на рыночных площях.\n\nIch muss heute unbedingt zur <b>Bank</b> gehen und Geld abheben.\nWir haben ein Konto bei dieser <b>Bank</b> eröffnet.\nEr sitzt gerne auf der <b>Bank</b> im Garten und liest ein Buch.\nDie Kinder stellen ihre Schultaschen auf die <b>Bank</b>.\n\n===CARD===\n{\"submission\": \"Bank\", \"submission_language\": \"de\", \"kind\": \"unit\", \"word\": \"die Bank\", \"word_relation\": \"same\", \"suggestion\": \"\", \"meanings\": [{\"citation\": \"die Bank\", \"label\": \"Geld\", \"translations\": [\"банк\"], \"examples\": [{\"highlighted\": \"Ich muss heute unbedingt zur <b>Bank</b> gehen und Geld abheben.\", \"translation\": \"Мне сегодня обязательно нужно пойти в банк и снять деньги.\"}, {\"highlighted\": \"Wir haben ein Konto bei dieser <b>Bank</b> eröffnet.\", \"translation\": \"Мы открыли счет в этом банке.\"}]}, {\"citation\": \"die Bank\", \"label\": \"Park\", \"translations\": [\"скамья\", \"скамейка\", \"лавка\"], \"examples\": [{\"highlighted\": \"Er sitzt gerne auf der <b>Bank</b> im Garten und liest ein Buch.\", \"translation\": \"Он любит сидеть на скамейке в саду и читать книгу.\"}, {\"highlighted\": \"Die Kinder stellen ihre Schultaschen auf die <b>Bank</b>.\", \"translation\": \"Дети ставят свои школьные сумки на скамейку.\"}]}], \"segments\": []}",
+   "carded": "die Bank",
+   "headword": "die Bank"
+  }
+ ]
+}

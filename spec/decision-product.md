@@ -49,8 +49,8 @@ the work again. **Do not re-open any of it.**
   at spelling than the pool; a refusal is not sent to it, because the paid models
   withhold fewer coinages than the pool does. Ordinary wording reaches neither.
 - **Every accepted note generates exactly four cards.** The bare word — in the
-  form a learners' dictionary cites for the selected sense, a noun with its
-  article where its language cites nouns so — and its translations are asked
+  form a learner memorises for the selected sense, a noun with its article
+  where its language puts an article word in front of nouns — and its translations are asked
   both ways; the selected sense's sentence is asked
   once with all unit parts highlighted and once with them gapped. A short
   source-language sense cue appears on the recognition front only when the

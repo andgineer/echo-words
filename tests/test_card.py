@@ -1866,44 +1866,62 @@ def test_the_recorded_answers_card_what_a_reader_should_see_where_the_answer_say
         for shot_id, unit in parsed.items()
     }
 
+    assert carded["article-de-hund"] == ("Hund", "der Hund")
     assert carded["article-de-katze"] == ("Katze", "die Katze")
     assert carded["article-de-haus"] == ("Haus", "das Haus")
+    assert carded["article-de-ferien"] == ("Ferien", "die Ferien")
     assert carded["article-de-kindern"] == ("Kind", "das Kind")
     assert carded["article-de-buechern"] == ("Buch", "das Buch")
+    assert carded["article-de-maenner"] == ("Mann", "der Mann")
+    assert carded["bare-de-bank"] == ("Bank", "die Bank")
+    assert carded["bare-de-verantwortung"] == ("Verantwortung", "die Verantwortung")
     assert carded["typo-de-strase"] == ("Straße", "die Straße")
     # A noun typed with its article is no other form of it, and its headword stays bare.
     assert carded["article-de-der-hund"] == ("Hund", "der Hund")
     der_hund = parsed["article-de-der-hund"]
     assert der_hund is not None
     assert (der_hund.word_relation, der_hund.typed) == ("same", "Hund")
-    assert (carded["article-de-see-lake"][1], carded["article-de-see-sea"][1]) == (
-        "der See",
-        "die See",
-    )
+    assert carded["article-de-see-lake"] == ("See", "der See")
+    assert carded["article-de-see-sea"] == ("See", "die See")
+    # An adjective-plus-noun phrase keeps its headword as typed and cards the agreed citation.
+    assert carded["article-de-schwarzes-brett"] == ("schwarzes Brett", "das schwarze Brett")
+    assert carded["article-de-offenes-geheimnis"] == ("offenes Geheimnis", "das offene Geheimnis")
+    assert carded["article-de-rotes-kreuz"] == ("Rotes Kreuz", "das Rote Kreuz")
+    assert carded["article-fr-maisons"] == ("maison", "la maison")
+    assert carded["article-fr-ecoles"] == ("école", "l'école")
+    assert carded["article-es-perros"] == ("perro", "el perro")
     assert [carded[key] for key in ("article-de-laufen", "article-de-das")] == [
         ("laufen", "laufen"),
         ("das", "das"),
     ]
     assert carded["article-de-das-heisst"] == ("das heißt", "das heißt")
     assert carded["article-en-house"] == ("house", "house")
+    assert carded["article-sr-kuca"] == ("kuća", "kuća")
     assert (carded["bare-en-bank"], carded["bare-sr-grad"]) == (("bank", "bank"), ("град", "град"))
-    # Pins these recorded answers' current outcome, known defects: the answer headed the
-    # noun with its article, so the note's identity carries it too.
-    assert carded["article-de-hund"] == ("der Hund", "der Hund")
-    assert carded["article-de-ferien"] == ("die Ferien", "die Ferien")
-    assert carded["article-de-maenner"] == ("der Mann", "der Mann")
-    assert carded["bare-de-bank"] == ("die Bank", "die Bank")
-    # Known defects: no article, or one before an unagreed adjective.
-    assert carded["article-de-schwarzes-brett"] == ("schwarzes Brett", "schwarzes Brett")
-    assert carded["article-de-offenes-geheimnis"][1] == "offenes Geheimnis"
-    assert carded["article-de-gelbe-seiten"][1] == "Gelbe Seiten"
-    assert carded["article-de-kalter-krieg"][1] == "der Kalter Krieg"
-    assert carded["article-de-rotes-kreuz"][1] == "das Rote Kreuz"
-    # Known defect: an unconfigured article language came back with no article at all.
-    assert [carded[key] for key in ("article-fr-maisons", "article-fr-ecoles")] == [
-        ("maison", "maison"),
-        ("école", "école"),
-    ]
-    assert carded["article-es-perros"] == ("perro", "perro")
-    # A garbled escape in a translation, not the citation, made this answer unreadable.
-    assert carded["article-sr-kuca"] is None
+    # Known defects: these phrases came back cited exactly as typed, with no article.
+    assert carded["article-de-kalter-krieg"] == ("Kalter Krieg", "Kalter Krieg")
+    assert carded["article-de-gelbe-seiten"] == ("Gelbe Seiten", "Gelbe Seiten")
+
+
+HEADWORD_WITH_ARTICLE = json.loads(
+    (Path(__file__).parent / "data" / "citation_headword_with_article_recorded.json").read_text(
+        encoding="utf-8",
+    ),
+)
+
+
+def test_a_recorded_headword_written_with_its_article_is_carded_once_under_it(languages):
+    carded = {
+        answer["shot_id"]: (unit.note.word, unit.note.card_word)
+        for answer in HEADWORD_WITH_ARTICLE["answers"]
+        if (unit := _carded(answer, languages)) is not None
+    }
+
+    assert carded == {
+        "article-de-hund": ("der Hund", "der Hund"),
+        "article-de-ferien": ("die Ferien", "die Ferien"),
+        "article-de-maenner": ("der Mann", "der Mann"),
+        "bare-de-bank": ("die Bank", "die Bank"),
+        # The citation repeats the unagreed headword, so the card shows it as headed.
+        "article-de-kalter-krieg": ("der Kalter Krieg", "der Kalter Krieg"),
+    }

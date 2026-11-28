@@ -72,14 +72,16 @@ or `text`. The contract is one; which of its branches the prompt states is not.
   contextual-sense index and expression components. Text JSON carries
   none of those card fields. Mixed branches are unusable.
 - Every meaning of a unit answer also carries its citation: the unit as a
-  learners' dictionary cites it in that sense, a noun with its article where
-  the language cites nouns so. One rule asks it of every language, with
-  examples from several, and no language has a section of its own. The headword
-  stays the dictionary form standing alone, without that article, so the two are
-  asked as different things rather than one copied into the other. The visible
-  article is untouched: it still opens on meaning and names no part of speech;
-  the citation lives in the hidden payload and reaches the reader only as the
-  word on the card.
+  learner memorises it in that sense — a noun, or a noun phrase, with its
+  singular definite article wherever the language puts an article word in
+  front of its nouns, even where printed dictionaries of that language mark
+  gender with an abbreviation instead. One rule asks it of every language,
+  with examples from several, and no language has a section of its own. The
+  headword stays the dictionary form standing alone and never carries the
+  article, so the two are asked as different things rather than one copied
+  into the other. The visible article is headed by that citation in bold and
+  its translations translate the citation, not the submitted inflection; it
+  still names no part of speech.
 
 The visible article may use `<b>`, `<i>`, `<table>`, `<tr>` and `<td>`. No tag
 has attributes. JSON sentence strings use only the allowed emphasis and blank

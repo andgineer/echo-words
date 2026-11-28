@@ -1,31 +1,31 @@
 # German noun articles and duplicate cards from one save
 
 Status: step 1 rebuilt to the operator's "no language-specific instructions"
-decision and measured once; its semantic review and review loop are pending.
-Step 2 has not started. Nothing is pushed or deployed.
+decision, reworded per the 2026-11-28 decision and measured again; its semantic
+review and review loop are pending. Step 2 has not started. Nothing is pushed or
+deployed.
 
 Step 1 as built: every language's unit prompt asks each meaning for its citation,
-the form a learners' dictionary cites (an article where the language cites nouns
-with one), with the headword asked as the dictionary form standing alone. The
-parser keeps a citation only where the headword's outer word stands in it
-unchanged, and otherwise cards the plain headword; nothing is refused over a
-citation. What the carded citation adds around the headword is set aside from
-the typed wording and the suggestion in one place. The card prints the citation;
-the note's identity stays the headword. The German code switch, the der/die/das
-lists, the adjective-ending check and the refusal are gone.
+the form a learner memorises: a noun or noun phrase with its singular definite
+article wherever the language puts an article word in front of nouns, whatever
+printed dictionaries do, its adjective agreed after it. The visible article is
+headed by the citation, the headword is that heading without the article, and the
+translations translate the citation. The parser keeps a citation only where the
+headword's outer word stands in it unchanged, and otherwise cards the plain
+headword; nothing is refused over a citation. What the carded citation adds around
+the headword is set aside from the typed wording and the suggestion in one place.
+The card prints the citation; the note's identity stays the headword.
 
-Measured on the free pool in `experiments/.bench-citation-form` (smoke tier in all
-five languages, its clicks, and 23 `run-articles` fixtures including French and
-Spanish; 77 calls, all answered, 74 by the workhorse): the tier green with no
-non-German card changed; 11 of 18 noun fixtures carded as expected; 4 of 5
-controls carded as typed, Serbian `kuća` lost to a broken escape in a translation.
-Open defects, recorded in `spec/decision-card-shapes.md`: the workhorse wrote the
-article into the headword in 9 of 15 German article answers (so the note's
-identity carries it), gave French and Spanish nouns no article, cited three of
-four adjective phrases without an agreed article and `Kalter Krieg` unagreed, and
-translated `Kindern` as the plural. A fix is a prompt change, which needs another
-measurement. The semantic review of `review-packet-articles.json` and
-`review-packet-smoke.json` is pending.
+Measured on the free pool in `experiments/.bench-citation-form-v2` (smoke tier in all
+five languages, its clicks, and the 23 `run-articles` fixtures including French and
+Spanish; 77 calls, all answered, 66 by the workhorse and every citation fixture by
+it): the tier green with no non-German card changed; 16 of 18 noun fixtures carded as
+expected, French and Spanish included; 5 of 5 controls carded as typed; no German
+headword carried the article (0 of 20 article-carded German answers). Open defects,
+recorded in `spec/decision-card-shapes.md`: `Kalter Krieg` and `Gelbe Seiten` cited
+without an article, and `Kindern` and `Männer` translated in the plural. A fix is a
+prompt change, which needs another measurement. The semantic review of
+`review-packet-articles.json` and `review-packet-smoke.json` is pending.
 
 Operator decisions on step 1's review (2026-11-27):
 
@@ -111,11 +111,15 @@ any of the 824 EchoWords notes inspected.
 ## 1. Carry the dictionary citation on new cards
 
 - In `prompt.py`, one rule in the shared unit prompt asks every language for a
-  per-meaning `citation`: the form a learners' dictionary cites, with the article
-  where the language cites nouns with one, an adjective in a cited noun phrase
-  in the form it has there, an inflected word in its dictionary form, and
-  translations of that dictionary form. Examples come from several languages
-  and none is a bench fixture. No language-code switch.
+  per-meaning `citation`: the form a learner memorises, with the singular
+  definite article wherever the language puts an article word in front of nouns
+  (even where printed dictionaries use a gender abbreviation), a noun phrase cited
+  as a noun with its adjective agreed after the article, an inflected word in its
+  dictionary form, and translations of the citation. Article rule 1 heads the
+  visible article with the citation and says `word` is that heading without the
+  article; rule 2 asks for translations of the heading, not the submitted form.
+  Examples come from several languages and none is a bench fixture. No
+  language-code switch.
 - In `card.py`, `Meaning.citation` holds a citation that passes the one neutral
   check (`_citation_frame`: the headword's outer word unchanged in it, whole
   words added before or after, or letters joined to its first word); anything
@@ -127,7 +131,9 @@ any of the 824 EchoWords notes inspected.
   for spelling relations, attestation, context matching, chip navigation, audio
   reuse and follow-up questions. Keep the Anki note type and sentence fields
   intact; the sentences keep their own grammar.
-- Tests pin parsing with recorded answers (`tests/data/citation_forms_recorded.json`)
+- Tests pin parsing with recorded answers (`tests/data/citation_forms_recorded.json`,
+  and `tests/data/citation_headword_with_article_recorded.json` for a headword the
+  answer wrote with its article)
   and synthetic ones for all three German articles, plural-only, agreed phrases,
   an article typed in the input, `der See`/`die See`, a verb, article-like
   non-nouns, a missing citation, a citation naming another word, the

@@ -72,13 +72,17 @@ text too. Punctuation around the words — a closing !, ? or full stop, quotatio
 marks, a trailing comma — never makes a submission text: judge the words alone.
 If uncertain, choose text."""
 
-_ARTICLE_RULES = """1. Begin with the unit heading in <b> tags, using the dictionary lemma, which is
-   also what goes in word; head a suspected misspelling with the correction, never
+_ARTICLE_RULES = """1. Begin with the unit's citation in <b> tags, as described for the card below.
+   word is that heading without the article in front of a noun — Stuhl under
+   der Stuhl, voiture under la voiture.
+   Head a suspected misspelling with the correction, never
    with the submitted spelling. Keep punctuation in the heading only where it is
    part of the unit itself, as the ! of Happy New Year! is; a full stop, comma or
    other mark that merely came with the copied words is not.
 2. Give the translations, most frequent in everyday speech first. Never name the
-   part of speech. Put a register mark after the translation it qualifies.
+   part of speech. Put a register mark after the translation it qualifies. Give
+   translations of the heading, not of the submitted form: a singular heading gets
+   singular translations even when a plural was submitted.
 3. Forms only when useful to recognise or produce. Use a table of at most six
    rows, each with a short {source_lang} form or phrase and its {target_lang}
    rendering. Name no grammatical category in it — no case, tense, person,
@@ -123,17 +127,22 @@ _BRANCH_CARD_LEAD = """After the article output ===CARD=== on its own line, foll
 immediately by one line of JSON matching ONE of these neutral schematic branches.
 Angle-bracketed values are placeholders, not strings to copy:"""
 
-_UNIT_JSON = """{{{language_field}"kind": "unit", "word": "<dictionary lemma of the unit>",
+_UNIT_JSON = (
+    '{{{language_field}"kind": "unit", '
+    '"word": "<dictionary form of the unit, never with an article>",'
+    """
  "word_relation": "<same, morphology or typo>",
  "suggestion": "<corrected spelling, or empty>",
- "meanings": [{{"citation": "<the unit as a learners' dictionary cites it in this sense>",
+ "meanings": [{{"citation": "<word as a learner memorises it in this sense: """
+    """with its article where {source_lang} puts one in front of nouns>",
  "label": "<short {source_lang} word this sense occurs with, or empty>",
- "translations": ["<target-language translation>"],
+ "translations": ["<target-language translation of the citation>"],
  "examples": [{{"highlighted": "<short source-language sentence, unit in b tags>",
  "translation": "<target-language translation>"}}]}}],
  "segments": [{{"label": "<component dictionary form>",
  "surface": "<component form seen in the expression>",
  "why": "<short target-language reason>"}}]{context_field}}}"""
+)
 
 _TEXT_JSON = """OR
 
@@ -170,21 +179,25 @@ auxiliary or argument merely because it occurs with the unit, and always leave
 at least one unmarked source-language word in the sentence. {context_rule}
 
 word is the unit's dictionary form as it stands on its own, without the article a
-noun is cited with. Each meaning's citation is that form as a learners' dictionary
-prints it at the head of this sense. Where {source_lang} cites a noun with its
-article, the citation carries the article of this sense — die Tür, le cheval, la
-mesa, en bil — and an adjective in a noun phrase takes the form it has after that
-article, so roter Faden is cited der rote Faden. Where {source_lang} cites nouns
-without one, as English and Polish do, the citation is the bare form: book, stół. It
-names no plural, no genitive and no gender abbreviation. A sense used with either
-gender cites both, as der/das Joghurt, and a spelling whose gender changes its sense
-cites each sense with its own, as le livre and la livre do. An inflected submission
-is headed and cited in its dictionary form, as chevaux is cheval and le cheval, and
-Tischen is Tisch and der Tisch; only a noun used only in the plural keeps the plural,
-as las gafas does. The translations translate that dictionary form, not the
-submitted inflection, so a singular citation has singular translations. Every other
-unit — a verb, adjective, adverb, pronoun, formula or fixed expression, even one
-opening with an article-like word, as le cas échéant does — is cited exactly as word reads."""
+noun is cited with. Each meaning's citation is that form as a learner memorises it
+at the head of this sense. Where {source_lang} shows a noun's gender with an article
+word in front of it, every noun's citation carries the singular definite article of
+this sense — der Baum, la voiture, l'arbre, la mesa, de tafel — even where printed
+dictionaries mark gender with an abbreviation instead. Where the article is an
+ending, or there is none, as in English, Bulgarian or Polish, the citation is the
+bare form: book, stół. It names no plural, no genitive and no gender abbreviation. A
+sense used with either gender cites both, as der/das Joghurt, and a spelling whose
+gender changes its sense cites each sense with its own, as le livre and la livre do.
+An inflected submission is headed and cited in its dictionary form, as chevaux is
+cheval and le cheval, and Bäumen is Baum and der Baum; only a noun used only in the
+plural keeps the plural with its plural article, as las gafas does. The translations
+translate that citation, not the submitted inflection, so a singular citation has
+singular translations. A noun phrase is a noun, fixed or not: an adjective with its
+noun is cited with the article, and the adjective takes the ending it has after that
+article — heißer Draht is der heiße Draht, rote Zahlen die roten Zahlen. Only a unit
+that is no noun — a verb, adjective, adverb, pronoun, formula, or a set expression
+that is not a noun phrase, even one opening with an article-like word such as le cas
+échéant — is cited exactly as word reads."""
 
 _SEGMENT_RULES = """For a multi-word set expression, segments contains every word-shaped component,
 including particles and prepositions, with no count cap. Preserve the forms seen
@@ -213,10 +226,12 @@ gives every source word its own chip anyway. Text JSON contains no word,
 meanings, segments or other card fields."""
 
 _SELECTED_CHECK = """Check before answering that the JSON is valid, with every string in double
-quotes, and that the article begins with the bold heading its word names."""
+quotes, and that the article begins with the bold citation, whose word carries no
+article."""
 
 _BRANCH_CHECK = """Check before answering that the JSON is valid, with every string in double
-quotes, and that a unit article begins with the bold heading its word names."""
+quotes, and that a unit article begins with the bold citation, whose word carries no
+article."""
 
 _SELECTED_PROMPT = "\n\n".join(
     (

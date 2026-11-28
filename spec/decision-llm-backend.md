@@ -1103,30 +1103,36 @@ for what they bought: on eight questions the model asked back on an ambiguous re
 in neither of two fixtures built for it, quoted an internal section label to the reader,
 and wrote Markdown once.
 
-## One citation rule for every language: the free pool, on the smoke tier — 2026-11-27
+## One citation rule for every language: the free pool, on the smoke tier — 2026-11-28
 
-Every meaning of a unit answer carries its citation, the form a learners' dictionary
-cites, asked by one rule shared by every language; the app keeps a citation only where
-it is about the headword, and cards the plain headword otherwise, never refusing the
-answer over it. The rule changed the unit prompt of every language, so every language
-was bought again.
+Every meaning of a unit answer carries its citation, the form a learner memorises,
+asked by one rule shared by every language: a noun or noun phrase carries its singular
+definite article wherever the language puts an article word in front of its nouns, the
+headword never carries it, the visible article is headed by the citation, and the
+translations translate the citation. The app keeps a citation only where it is about the
+headword, and cards the plain headword otherwise, never refusing the answer over it. The
+rule is in the unit prompt of every language, so every language was bought again.
 
-Measured on the free pool in `experiments/.bench-citation-form`: the smoke tier in all
-five languages it holds (48 calls, the judgements whose prompt is unchanged carried over
-from `experiments/.bench-noun-articles-v2`), its six clicks, and twenty-three citation
-fixtures, French and Spanish among them (77 calls). Every call was answered, 74 by
-`google-gemini-3.5-flash-lite` and 3 by `groq-gpt-oss-120b` (`Katze`, a Serbian text
-fixture and the judgement of `Löffelangst`), so the pool was not exhausted. Every
-deterministic contract and quality threshold of the tier passed, and no English,
-Serbian, Bulgarian or Ukrainian card printed anything but its headword.
+Measured on the free pool in `experiments/.bench-citation-form-v2`: the smoke tier in all
+five languages it holds (48 calls, the judgements and corrections whose prompt is
+unchanged carried over from `experiments/.bench-citation-form`), its six clicks, and
+twenty-three citation fixtures, French and Spanish among them (77 calls). Every call was
+answered, one after resuming a provider error: 66 by `google-gemini-3.5-flash-lite`, 7 by
+`groq-gpt-oss-120b` and 4 by `openrouter-nemotron-3-ultra`, the workhorse answering
+every citation fixture, so the pool was not exhausted. Every deterministic contract and
+quality threshold of the tier passed, and no English, Serbian, Bulgarian or Ukrainian
+card printed anything but its headword.
 
-**Which models this covers.** Of the 18 noun fixtures, 17 were answered by
-`google-gemini-3.5-flash-lite` and 1 by `groq-gpt-oss-120b`. Eleven carded the expected
-word, the three inflected German nouns among them; the workhorse wrote the article into
-the headword itself in nine of the fifteen German answers whose card carried one, gave
-no article to French or Spanish nouns, and cited three of the four adjective-plus-noun
-phrases without an agreed article. The defects are recorded with the card rule in
-`decision-card-shapes.md`.
+**Which models this covers.** All 18 noun fixtures were answered by
+`google-gemini-3.5-flash-lite`. Sixteen carded the expected word, French and Spanish
+included, and no German answer wrote the article into its headword; `Kalter Krieg` and
+`Gelbe Seiten` were cited without an article, and `Kindern` and `Männer` were translated
+in the plural. The defects are recorded with the card rule in `decision-card-shapes.md`.
+The tier's article-format diagnostic counted 11 of 56 articles with single asterisks
+around a word — a reconstructed etymon such as `*prozor*`, or a word cited in the
+prose — against 2 of 56 in `experiments/.bench-citation-form`; such a mark prints as
+written, the diagnostic gates nothing, and one answer per fixture cannot separate the
+prompt from the model's variance.
 
 The semantic review of this run's packets is pending.
 

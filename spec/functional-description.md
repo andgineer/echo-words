@@ -152,9 +152,9 @@ The four requirements every design decision is weighed against:
    used by the note and its Anki audio. This is what lets an inflected or
    separated chip such as `gave up` become a note for `give up` without
    rewriting what the user submitted. Spelling correction remains a separate,
-   advisory control. The card prints that headword as a learners' dictionary
-   cites the carded sense — a noun with its article in a language that cites
-   nouns so (see "Anki cards") — and the identity stays the headword alone:
+   advisory control. The card prints that headword as a learner memorises the
+   carded sense — a noun with its article in a language that puts an article
+   word in front of nouns (see "Anki cards") — and the identity stays the headword alone:
    the spelling relation, the judgement, the reference lookups, the chips, a
    rebuild, the audio and a question asked about the entry are all about
    `Hund`, while the card reads `der Hund`.
@@ -525,7 +525,7 @@ headword and drops a suggestion that merely repeats it.
 **An answer that calls the submission misspelled and still heads itself with that
 spelling cards nothing.** Its only card would teach the spelling the same answer
 calls wrong. The article stands, the entry says the wording looks misspelled, and
-the correction stays one tap away. The prompt asks for the lemma in the heading, but
+the correction stays one tap away. The prompt asks for the citation in the heading, but
 nothing verifies the visible heading against the stored wording: the card is bound to
 the parsed answer, not to the prose.
 
@@ -726,14 +726,17 @@ both in the answer entry and on the flashcard.
 - **The card's word is the form a learners' dictionary cites.** The word
   on the recognition front and on every back that shows it is the carded
   sense's citation, asked of every language by one rule. Where the language
-  cites nouns with an article, a noun carries it — `der Hund`, `die Katze`,
-  `das Haus`, `la maison`, `el perro`; where it does not, the card shows the
-  bare headword (`house`, `kuća`). An inflected word is carded in its
+  puts an article word in front of its nouns, a noun carries its singular
+  definite article — `der Hund`, `die Katze`, `das Haus`, `la maison`,
+  `el perro` — whatever printed dictionaries of that language do; where the
+  article is an ending or there is none, the card shows the bare headword
+  (`house`, `kuća`). An inflected word is carded in its
   dictionary form (`Kindern` is `das Kind`, `perros` is `el perro`), and
   only a noun used only in the plural keeps the plural (`die Ferien`); its
-  translations translate that dictionary form, not the typed inflection. An
-  adjective inside a cited noun phrase takes the form it has in the citation
-  (`schwarzes Brett` is carded `das schwarze Brett`), and a sense genuinely
+  translations translate that dictionary form, not the typed inflection. A
+  noun phrase is a noun, fixed or not: it is cited with its article and its
+  adjective takes the ending it has after that article (`schwarzes Brett` is
+  carded `das schwarze Brett`), and a sense genuinely
   used with either gender shows both (`der/das Joghurt`). The citation is
   the carded sense's own, so a spelling whose genders mean different things
   is carded by the sense selected: `See` tapped in a sentence about the sea
@@ -741,9 +744,11 @@ both in the answer entry and on the flashcard.
   with its article is carded with it once and is not a misspelling of the
   headword without it; one typed with the wrong article is carded with the
   right one and no separate notice. The sentences on the two context cards
-  keep their own articles, case and endings. Every other unit — a verb, an
-  adjective, a pronoun or article in its own right, a fixed expression that
-  opens with an article-like word — is cited, and carded, exactly as headed.
+  keep their own articles, case and endings. Every unit that is no noun — a
+  verb, an adjective, a pronoun or article in its own right, a set expression
+  that is no noun phrase even where it opens with an article-like word — is
+  cited, and carded, exactly as headed. The headword itself never carries
+  the article, and the analysis on the screen is headed by the citation.
   The citation is the answer's to give and is never guessed from the word.
   The app checks only that it is about the headword — the headword's outer
   word stands in it unchanged — and otherwise, or where it is missing, the

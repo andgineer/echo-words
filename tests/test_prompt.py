@@ -234,7 +234,7 @@ def test_the_prompt_asks_for_the_spelling_relation_in_one_rule(languages):
     assert "markedly commoner" not in prompt
     # The heading and the card carry the same wording; the correction is named in
     # suggestion, and the interface tells the reader what became of their spelling.
-    assert "head a suspected misspelling with the correction" in prompt
+    assert "Head a suspected misspelling with the correction" in prompt
 
 
 def test_contiguous_unit_uses_one_bold_span(languages):
@@ -717,10 +717,17 @@ def test_every_language_is_asked_the_same_citation_of_each_meaning(languages, un
         flat = " ".join(prompt.split())
         name = languages[code].name
         assert (
-            '"citation": "<the unit as a learners\' dictionary cites it in this sense>"' in prompt
-        )
-        assert f"Where {name} cites a noun with its article" in flat
-        assert "The translations translate that dictionary form" in flat
+            '"citation": "<word as a learner memorises it in this sense: with its article '
+            f'where {name} puts one in front of nouns>"'
+        ) in flat
+        assert '"word": "<dictionary form of the unit, never with an article>"' in prompt
+        assert f"Where {name} shows a noun's gender with an article word in front of it" in flat
+        assert "even where printed dictionaries mark gender with an abbreviation" in flat
+        assert "A noun phrase is a noun, fixed or not" in flat
+        assert "The translations translate that citation" in flat
+        assert "Begin with the unit's citation in <b> tags" in flat
+        assert "word is that heading without the article in front of a noun" in flat
+        assert "Give translations of the heading, not of the submitted form" in flat
         assert "noun_form" not in prompt
         assert '"articles"' not in prompt
     rule = {
