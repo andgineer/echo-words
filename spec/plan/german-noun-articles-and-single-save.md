@@ -3,7 +3,9 @@
 Status: step 1 rebuilt to the operator's "no language-specific instructions"
 decision, reworded per the 2026-11-28 decision, measured and semantically reviewed;
 review round 4 of the whole step is next, then a push on the operator's approval.
-Step 2 follows. Nothing is pushed or deployed.
+Nothing is pushed or deployed. The plan has one step: the duplicate note from a
+re-sent save after a restart is accepted by the operator (2026-11-30) and recorded
+in the functional description, not fixed.
 
 Step 1 as built: every language's unit prompt asks each meaning for its citation,
 the form a learner memorises: a noun or noun phrase with its singular definite
@@ -75,10 +77,6 @@ free pool, approved by the operator.
   with the dictionary headword. The German → Russian bare front and every
   answer that prints the German headword use the same form. Examples keep
   their own articles, agreement, and case.
-- One submission saves at most one note, with its four cards. A delivery retry
-  cannot create another note. An intentional repeat save has a new
-  submission ID and still creates its own note, even for the same word
-  and sense.
 
 This plan changes future saves. The existing collection and its schedules
 are outside its scope.
@@ -144,44 +142,6 @@ any of the 824 EchoWords notes inspected.
   asked as the editor would add them) and the smoke tier in every language; a
   fresh agent reads every item of the review packets.
 
-## 2. Prevent the confirmed single-submission replay
-
-- Extend the existing request-ID receipt to cover a saved note after
-  process restart or in-memory receipt eviction. Keep the proof of
-  save with the EchoWords note in Anki, using an internal tag carrying
-  the UUID and a versioned, canonical fingerprint of the normalized
-  request.
-  Store the tag in the same Anki add as the note and check it under the
-  existing collection writer lock before adding media or notes. Leave
-  the in-memory receipt as the fast path. Keep the scope to requests
-  that actually saved a note and supplied an ID.
-- A matching receipt returns success for the previous save without
-  rewriting its note, audio, or review schedule. A different body under
-  that ID remains a conflict. Check the receipt before starting another
-  model call after restart, and define an explicit already-saved reply
-  the PWA can use to clear its retry queue when the original analysis
-  entry has expired. Do not return an expired entry as a new live entry
-  or give the replay a new Delete or Undo target. A fresh request ID must
-  follow the ordinary save path, even when word, sense and example are
-  identical.
-- Carry the original receipt through an intentional correction or
-  rebuild that replaces its note. Roll it back with the note if
-  replacement fails. A deleted note need not leave a durable receipt
-  behind. Older notes have no request ID and cannot be matched safely
-  by word or front. This fix does not compare meanings across deliberate
-  saves or deduplicate an existing deck.
-- Add real-collection regression tests with fake external boundaries.
-  Simulate the lost receipt after Anki commits, restart on the same
-  collection, and replay the same ID and normalized body. Assert one
-  note, the original four card IDs and schedules, and no new model call
-  or media in the replay. Also cover same-process concurrent replay,
-  receipt eviction, a different body under the same ID, replacement
-  success and rollback, and two intentional same-word saves with
-  different IDs. Extend the late-response browser test to cover restart
-  and verify both what the reader sees and that the queue clears without
-  writing another note. This step does not change model instructions or
-  interpretation.
-
 ## Handoff
 
 Use the repository's fresh-agent implementation and review loop one
@@ -190,5 +150,5 @@ and the relevant card, answer, and spaced-repetition decision specs to
 describe current behavior. The intentional-repeat product decision
 remains in force. Run `uv run inv pre` to convergence, then
 `uv run inv test` with the frontend suite included, for each step.
-Remove this plan once both steps land. A push and a deployment each
+Remove this plan once step 1 lands. A push and a deployment each
 require separate operator approval.

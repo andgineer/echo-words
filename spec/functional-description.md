@@ -1041,7 +1041,12 @@ same prompt is not how a weak answer gets fixed.
   afterwards, typing, switching language or screen, and reloads —
   until the reader dismisses it: a refusal can be met while the app is
   closed or on another screen, and a note that left by itself could go
-  unread. The collection is a local file: cards added while AnkiWeb sync was failing survive
+  unread. A word re-sent after the server already saved it
+  is recognised as the same save only while the server keeps running:
+  re-sent after a server restart, it is saved again as a second note.
+  The operator accepted that duplicate as a limitation (2026-11-30): it
+  needs a lost reply and a restart in the same moment, and a duplicate
+  note costs a few repeated reviews. The collection is a local file: cards added while AnkiWeb sync was failing survive
   restarts and reach the devices on the next successful sync. Nothing
   else on the backend is durable by design — a restart clears
   server-side job state, the card controls and counters.
