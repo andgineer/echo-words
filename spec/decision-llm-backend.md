@@ -1129,12 +1129,16 @@ included, and no German answer wrote the article into its headword; `Kalter Krie
 `Gelbe Seiten` were cited without an article, and `Kindern` and `Männer` were translated
 in the plural. The defects are recorded with the card rule in `decision-card-shapes.md`.
 The tier's article-format diagnostic counted 11 of 56 articles with single asterisks
-around a word — a reconstructed etymon such as `*prozor*`, or a word cited in the
-prose — against 2 of 56 in `experiments/.bench-citation-form`; such a mark prints as
-written, the diagnostic gates nothing, and one answer per fixture cannot separate the
-prompt from the model's variance.
+around a word: four from the fallback models, one with `<span>` tags, and the rest the
+workhorse's usual notation for a reconstructed etymon such as `*prozor*`. Such a mark
+prints as written and the diagnostic gates nothing; it is not tied to the citation rule.
 
-The semantic review of this run's packets is pending.
+A fresh agent reviewed every item of both review packets semantically. It kept this
+wording over its two predecessors: it is the only one under which French and Spanish
+get their article and no German headword carries it. The open card faults it found are
+listed in `decision-card-shapes.md`. The faults that remain trace to the card being
+written after the visible article and copying it, which is what a split into a card
+request and an explanation request is being measured against.
 
 ## What would re-open this
 

@@ -232,16 +232,27 @@ languages.
   were cited and carded as typed.
 - In every other language of the tier no card printed anything but its headword.
 
-Open defects, awaiting the operator's decision; none is accepted as a limitation:
+Open defects; none is accepted as a limitation:
 
 - **Two adjective phrases left without an article.** `Kalter Krieg` and `Gelbe Seiten`
   were cited exactly as typed, so their cards show no article and no agreed adjective.
+  The carded example of `Kalter Krieg` reads "Der Kalter Krieg…", which is
+  ungrammatical, while the same answer's forms table declined the phrase correctly.
 - **Inflected nouns translated in the plural.** `Kindern`, carded `das Kind`, was
   answered `дети`, and `Männer`, carded `der Mann`, `мужчины`: the card shows the
   singular and asks for the plural.
 
-A sense used with either gender was never asked on the pool. The semantic review of this
-run's packets is pending.
+- **Single-answer card faults seen by the semantic review**, each once: French
+  `habite` carded with the example "Je habite" instead of "J'habite"; `schwarzes Brett`
+  translated `стенгазета` (a wall newspaper) rather than a notice board; a Bulgarian
+  `прозорец` example with an agreement error; a Serbian `umoran` example mixing
+  alphabets; Serbian `мозда` not named as a misspelling.
+
+A fresh agent reviewed every item of both review packets. The faults above did not move
+under the explicit wording of the rule: the translation rule is stated twice and still did
+not hold for `Kindern` or `Männer`. The visible answer is not reliably headed by the
+citation (2 of 18 noun answers were); what holds is that the stored word is bare and the
+card prints the citation. A sense used with either gender was never asked on the pool.
 
 ## Which sense the note selects
 

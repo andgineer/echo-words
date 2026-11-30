@@ -1,9 +1,9 @@
 # German noun articles and duplicate cards from one save
 
 Status: step 1 rebuilt to the operator's "no language-specific instructions"
-decision, reworded per the 2026-11-28 decision and measured again; its semantic
-review and review loop are pending. Step 2 has not started. Nothing is pushed or
-deployed.
+decision, reworded per the 2026-11-28 decision, measured and semantically reviewed;
+review round 4 of the whole step is next, then a push on the operator's approval.
+Step 2 follows. Nothing is pushed or deployed.
 
 Step 1 as built: every language's unit prompt asks each meaning for its citation,
 the form a learner memorises: a noun or noun phrase with its singular definite
@@ -23,9 +23,10 @@ it): the tier green with no non-German card changed; 16 of 18 noun fixtures card
 expected, French and Spanish included; 5 of 5 controls carded as typed; no German
 headword carried the article (0 of 20 article-carded German answers). Open defects,
 recorded in `spec/decision-card-shapes.md`: `Kalter Krieg` and `Gelbe Seiten` cited
-without an article, and `Kindern` and `Männer` translated in the plural. A fix is a
-prompt change, which needs another measurement. The semantic review of
-`review-packet-articles.json` and `review-packet-smoke.json` is pending.
+without an article, and `Kindern` and `Männer` translated in the plural.
+
+Operator decision (2026-11-30): release step 1 with these faults open, not accepted;
+they are pursued by `two-short-requests-poc.md`, not by another rewording here.
 
 Operator decisions on step 1's review (2026-11-27):
 
