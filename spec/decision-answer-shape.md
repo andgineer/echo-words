@@ -423,7 +423,11 @@ with its article (`die Strase`) is judged exactly as `Strase` is. A unit cited e
 as it is headed, as `das heißt` is, adds nothing, so its typed wording is compared as
 typed. The suggestion is still offered as the answer wrote it, `die Straße`. A
 headword the answer writes with its own article cannot be told apart from its
-citation, so it is carded once and stays the note's identity as written.
+citation without a list of articles, so it is carded once and the note's identity
+carries the article: an open defect, not accepted as a limitation, released by the
+operator's decision (2026-11-30) because the measured prompt produced it in none of
+twenty German noun answers. Such a note's card is right, but its audio is asked for the
+wording with the article, and it is a different word from a bare save of the same noun.
 
 The reader has room for one piece of advice about their spelling, and only the
 correction field carries one. It is a consistency boundary, not an independent
