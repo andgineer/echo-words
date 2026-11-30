@@ -172,6 +172,3 @@ many fixtures counts. One or two fixtures flipping either way do not.
 This plan changes no product code, so the implement/review loop does not apply.
 If the operator then chooses to build the split, that new plan goes through the
 loop.
-
-Independent of `german-noun-articles-and-single-save.md`: this plan neither waits
-for its review round nor changes anything it built.
