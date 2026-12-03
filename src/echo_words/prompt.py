@@ -136,7 +136,8 @@ _UNIT_JSON = (
  "meanings": [{{"citation": "<word as a learner memorises it in this sense: """
     """with its article where {source_lang} puts one in front of nouns>",
  "label": "<short {source_lang} word this sense occurs with, or empty>",
- "translations": ["<target-language translation of the citation>"],
+ "translations": ["<target-language translation of the citation, never of the """
+    """submitted form: a singular citation gets singular translations>"],
  "examples": [{{"highlighted": "<short source-language sentence, unit in b tags>",
  "translation": "<target-language translation>"}}]}}],
  "segments": [{{"label": "<component dictionary form>",
@@ -176,28 +177,28 @@ the {source_lang} unit dropped into it is not an example and teaches nothing.
 Mark a contiguous unit with one span and separated or reflexive pieces with
 one span each, in their original positions. Never mark a subject, object,
 auxiliary or argument merely because it occurs with the unit, and always leave
-at least one unmarked source-language word in the sentence. {context_rule}
+at least one unmarked source-language word in the sentence. {context_rule}"""
 
-word is the unit's dictionary form as it stands on its own, without the article a
-noun is cited with. Each meaning's citation is that form as a learner memorises it
-at the head of this sense. Where {source_lang} shows a noun's gender with an article
-word in front of it, every noun's citation carries the singular definite article of
-this sense — der Baum, la voiture, l'arbre, la mesa, de tafel — even where printed
-dictionaries mark gender with an abbreviation instead. Where the article is an
-ending, or there is none, as in English, Bulgarian or Polish, the citation is the
-bare form: book, stół. It names no plural, no genitive and no gender abbreviation. A
-sense used with either gender cites both, as der/das Joghurt, and a spelling whose
-gender changes its sense cites each sense with its own, as le livre and la livre do.
-An inflected submission is headed and cited in its dictionary form, as chevaux is
-cheval and le cheval, and Bäumen is Baum and der Baum; only a noun used only in the
-plural keeps the plural with its plural article, as las gafas does. The translations
-translate that citation, not the submitted inflection, so a singular citation has
-singular translations. A noun phrase is a noun, fixed or not: an adjective with its
-noun is cited with the article, and the adjective takes the ending it has after that
-article — heißer Draht is der heiße Draht, rote Zahlen die roten Zahlen. Only a unit
-that is no noun — a verb, adjective, adverb, pronoun, formula, or a set expression
-that is not a noun phrase, even one opening with an article-like word such as le cas
-échéant — is cited exactly as word reads."""
+_CITATION_RULES = """word is the unit's dictionary form as it stands on its own, without the
+article a noun is cited with. Each meaning's citation is that form as a learner
+memorises it at the head of this sense. Where {source_lang} shows a noun's gender
+with an article word in front of it, every noun's citation carries the singular
+definite article of this sense — der Baum, la voiture, l'arbre, la mesa, de tafel —
+even where printed dictionaries mark gender with an abbreviation instead. Where the
+article is an ending, or there is none, as in English, Bulgarian or Polish, the
+citation is the bare form: book, stół. It names no plural, no genitive and no gender
+abbreviation. A sense used with either gender cites both, as der/das Joghurt, and a
+spelling whose gender changes its sense cites each sense with its own, as le livre
+and la livre do. An inflected submission is headed and cited in its dictionary form,
+as chevaux is cheval and le cheval, and Bäumen is Baum and der Baum; only a noun
+used only in the plural keeps the plural with its plural article, as las gafas does.
+A noun phrase is a noun, fixed or not: an adjective with its noun is cited with the
+article, and the adjective takes the ending it has after that article — heißer Draht
+is der heiße Draht, rote Zahlen die roten Zahlen. Every highlighted example uses the
+phrase with the ending its own sentence needs. Only a unit that is no noun — a verb,
+adjective, adverb, pronoun, formula, or a set expression that is not a noun phrase,
+even one opening with an article-like word such as le cas échéant — is cited exactly
+as word reads."""
 
 _SEGMENT_RULES = """For a multi-word set expression, segments contains every word-shaped component,
 including particles and prepositions, with no count cap. Preserve the forms seen
@@ -240,6 +241,7 @@ _SELECTED_PROMPT = "\n\n".join(
         _FORMAT_RULES,
         _SELECTED_CARD_LEAD,
         _UNIT_JSON,
+        _CITATION_RULES,
         _RELATION_RULES,
         _MEANING_RULES,
         _SEGMENT_RULES,
@@ -257,6 +259,7 @@ _OPEN_PROMPT = "\n\n".join(
         _BRANCH_CARD_LEAD,
         _UNIT_JSON,
         _TEXT_JSON,
+        _CITATION_RULES,
         _RELATION_RULES,
         _MEANING_RULES,
         _SEGMENT_RULES,
