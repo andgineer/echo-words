@@ -1136,9 +1136,56 @@ prints as written and the diagnostic gates nothing; it is not tied to the citati
 A fresh agent reviewed every item of both review packets semantically. It kept this
 wording over its two predecessors: it is the only one under which French and Spanish
 get their article and no German headword carries it. The open card faults it found are
-listed in `decision-card-shapes.md`. The faults that remain trace to the card being
-written after the visible article and copying it, which is what a split into a card
-request and an explanation request is being measured against.
+listed in `decision-card-shapes.md`. Some of the faults that remain trace to the card
+being written after the visible article and copying it.
+
+## One request, not a card request and an explanation request — 2026-12-03
+
+The answer stays one request: the visible article first, the card last. Splitting it into
+two short requests sent at the same time — one asking only for the card, the other only
+for the explanation — was measured and made the cards worse.
+
+Measured on the free pool in `experiments/.bench-two-requests` with the standalone script
+`experiments/two_requests_poc.py`: the twenty-three citation fixtures and the smoke
+tier's forty-three unit and text fixtures, 66 in all, each asked both ways at once. The
+baseline is the single-request answers already recorded in
+`experiments/.bench-citation-form-v2`; the shipped prompt still hashed to them for all 66.
+Every split call was answered: the cards 53 by `google-gemini-3.5-flash-lite`, 13 by
+`groq-gpt-oss-120b`, 2 by `openrouter-nemotron-3-ultra`; the explanations 49, 14 and 3.
+The workhorse answered throughout, so the run counts. The card prompt was about a third of
+the single prompt's length for a word and less than half for a sentence. The explanation
+prompt was about a third.
+
+A fresh agent that did not run the script read all 66 items, both sides:
+
+| | One request | Two requests |
+|---|---|---|
+| German nouns carded in the expected form | 16 of 18 | 16 of 18 |
+| Controls carded as typed | 5 of 5 | 3 of 5 |
+| Fixtures with a serious card fault | 8 | 19 |
+| Explanation and card naming a different word, or one a word and the other a sentence | 0 | 4 |
+| Time until the explanation starts, median / worst | 0.71 s / 24.9 s | 0.61 s / 30.2 s |
+| Time until the card is ready, median / worst | 2.08 s / 26.5 s | 0.93 s / 36.9 s |
+
+Its gains were `Kindern` and `Männer` translated in the singular, `Kalter Krieg` cited with
+its article, a typo flagged, and two example sentences repaired. Its losses were in
+English, Bulgarian, Ukrainian, Serbian and German fixtures the single request had right:
+English nouns cited with "the", a Bulgarian headword with its suffixed article, three
+Cyrillic or Serbian words reported as typed in Russian, `das heißt` carded as `heißen`,
+and three German sentences carded as one expression.
+
+Two of these causes are the shortened wording, not the split. Dropping the sentence that
+cites nouns bare in languages without an article word, with its examples, produced the
+English and Bulgarian article faults in both requests. Cutting the paragraph on which
+language a submission is written in coincides with the three wrong-language reports, two
+of them from the fallback model. The other cause comes with the split itself. The card
+request carried the single prompt's word-or-sentence paragraph word for word, yet
+decided three sentences and `das heißt` differently from the explanation it no longer
+writes first. Two answers given independently can contradict each other on screen.
+Better wording does not remove that.
+
+One run with one answer per fixture is a hint. This one is a broad loss, not one or two
+fixtures flipping.
 
 ## What would re-open this
 
