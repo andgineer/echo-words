@@ -1218,10 +1218,25 @@ as `die Gelben Seiten` for the first time, and `Kalter Krieg` again had its arti
 stream, was cited "a house". Serious faults were 11 against the baseline's 11. Controls
 were 4 of 5.
 
-Read together, with one answer per fixture: the singular translations went with the
-paragraph's position next to the card, not with the translations wording. The articles on
-`Kalter Krieg` and `Gelbe Seiten` survived without the move. The ungrammatical
-`Kalter Krieg` example was untouched by either.
+A repeat measurement then asked the deciding fixtures three more times under the moved
+paragraph, and `Kindern` and `Männer` twice more under the shipped prompt
+(`experiments/.bench-step1-repeat-1` to `-3`, `experiments/.bench-baseline-repeat-1`
+and `-2`). A fresh agent read every answer. Counting the workhorse's answers from every
+run:
+
+| | Shipped prompt | Paragraph under the card |
+|---|---|---|
+| `Kindern` and `Männer` translated in the singular | 0 of 6 | 3 of 6 (`Kindern` 2 of 2, `Männer` 1 of 4) |
+| `Rad fahren` keeps its segments | 1 of 1, and every earlier answer | 2 of 4 |
+| `Büchern`'s visible article headed "der Baum" | 0 of 1 | 2 of 2 |
+| Noun-phrase heading with an article and the wrong ending ("der Kalter Krieg", "das schwarzes Brett") | 0 of 2 | 4 of 8 |
+| `Kalter Krieg` cited without its article | 1 of 1 | 0 of 3 |
+
+The move half-fixes the plural translations, which is a direction and not a measured fix
+on this many answers. It reliably makes the visible article copy the prompt's own
+example word and head noun phrases with a wrong ending, faults a reader sees before the
+card. It is not adopted. The plural translations and the noun-phrase endings stay open
+defects in `decision-card-shapes.md`.
 
 ## What would re-open this
 
