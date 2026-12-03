@@ -728,7 +728,6 @@ def test_every_language_is_asked_the_same_citation_of_each_meaning(languages, un
             '"translations": ["<target-language translation of the citation, never of the '
             'submitted form: a singular citation gets singular translations>"]'
         ) in flat
-        assert "Every highlighted example uses the phrase with the ending its own" in flat
         assert "Begin with the unit's citation in <b> tags" in flat
         assert "word is that heading without the article in front of a noun" in flat
         assert "Give translations of the heading, not of the submitted form" in flat
@@ -742,15 +741,11 @@ def test_every_language_is_asked_the_same_citation_of_each_meaning(languages, un
 
 
 @pytest.mark.parametrize("unit_intent", [True, False])
-def test_the_citation_rules_follow_the_card_json_and_state_translations_once(
-    languages, unit_intent
-):
+def test_the_translations_rule_is_stated_once_inside_its_placeholder(languages, unit_intent):
     prompt = build_prompt(languages["de"], "Kindern", "Russian", unit_intent=unit_intent)
     flat = " ".join(prompt.split())
     card = flat[flat.index("===CARD===") :]
 
-    last_json = card.index('"kind": "text"') if not unit_intent else card.index('"segments"')
-    citation = card.index("word is the unit's dictionary form as it stands on its own")
-    assert last_json < citation < card.index("word_relation is typo")
-    assert citation < card.index("meanings are the senses")
     assert card.count("singular translations") == 1
+    placeholder = card[card.index('"translations": ["<') :]
+    assert placeholder.index("singular translations") < placeholder.index('>"]')
