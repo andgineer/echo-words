@@ -1,6 +1,7 @@
 # Card rules beside the fields they govern
 
-Status: step 1 not started.
+Status: step 1 built and measured (commit 23478326a); the operator narrowed it on
+2026-12-03 — step 1b is next.
 
 ## Why
 
@@ -78,3 +79,47 @@ measurement anyway, and report.
 Specs: record the measurement in `decision-llm-backend.md` (current state), and update
 the open-defect list in `decision-card-shapes.md` to what the review found. Then
 delete this plan.
+
+### What step 1 measured
+
+`experiments/.bench-card-rules-placement` (smoke tier + articles, workhorse 85 of 101
+answers, not void), reviewed semantically by a fresh agent; code review clean in one
+round.
+
+- Gained: `Kindern` / `Männer` translated in the singular; `Kalter Krieg` cited
+  `der Kalte Krieg`; nouns 17/18, controls 5/5; serious card faults 10 against the
+  baseline's 12.
+- Not gained: `Gelbe Seiten` cited `die Gelbe Seiten` (wrong ending); the example
+  sentence about endings had no effect ("Der Kalter Krieg").
+- Two quality thresholds failed. A re-ask of the three affected answers
+  (`experiments/.bench-card-rules-reask`) showed the Serbian text's broken escapes and
+  `bank`'s cut stream to be noise, but `Rad fahren` came back again as one word
+  (`radfahren`) with no segments: 2 of 2 under the moved paragraph, 0 of 56 before.
+  The visible article for `Büchern` was once headed "der Baum", the prompt's own
+  example, never seen before.
+
+The operator chose to narrow the change rather than keep or revert it.
+
+## Step 1b — keep only the translations rule beside its field, measure
+
+Starting from 23478326a:
+
+- Put the word/citation paragraph back where it was before step 1, as the tail of the
+  meaning rules, after the example rules — not as a block after the card JSON.
+- Drop the sentence step 1 added ("Every highlighted example uses the phrase with the
+  ending its own sentence needs."): it measured no effect.
+- Keep the translations rule where step 1 put it, once, in the `translations`
+  placeholder, and keep it out of the paragraph.
+
+So against the pre-step-1 prompt the only difference is that the translations
+sentence moved from the end of the citation paragraph into the placeholder, worded as
+step 1 worded it. Update the tests: the placement test now pins that the translations
+rule appears once in the card rules, inside the placeholder; drop the order assertion.
+
+**Measurement**, as step 1's, into `experiments/.bench-card-rules-placeholder`, seeded
+the same way from `experiments/.bench-citation-form-v2`, baseline the same. Fixed before
+the run: ship only if nouns ≥ 16/18 and controls 5/5; `Kindern` and `Männer` in the
+singular; `Rad fahren` keeps its segments; by a fresh semantic review no more serious
+card faults than the baseline and none the review attributes to the change; every
+contract and threshold passes, a failure counted as noise only when a re-ask of that
+fixture shows it gone. If it fails, revert to the pre-step-1 prompt, record, report.
