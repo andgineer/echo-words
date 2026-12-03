@@ -246,7 +246,9 @@ Open defects; none is accepted as a limitation:
   `habite` carded with the example "Je habite" instead of "J'habite"; `schwarzes Brett`
   translated `стенгазета` (a wall newspaper) rather than a notice board; a Bulgarian
   `прозорец` example with an agreement error; a Serbian `umoran` example mixing
-  alphabets; Serbian `мозда` not named as a misspelling.
+  alphabets; Serbian `мозда` not named as a misspelling; Bulgarian `разказвам` carded
+  with examples that keep the first-person form after a third-person subject ("Той
+  започна да разказвам").
 
 A fresh agent reviewed every item of both review packets. The faults above did not move
 under the explicit wording of the rule: the translation rule is stated twice and still did

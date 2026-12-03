@@ -1187,6 +1187,42 @@ Better wording does not remove that.
 One run with one answer per fixture is a hint. This one is a broad loss, not one or two
 fixtures flipping.
 
+## Where the card rules sit in the one request — 2026-12-03
+
+The citation paragraph stays the tail of the meaning rules, and the rule that
+translations translate the citation stays its last sentence. Two other placements were
+measured on the free pool against `experiments/.bench-citation-form-v2`: the smoke tier
+and the twenty-three citation fixtures, each with a fresh semantic review of every item.
+Neither met the bar set before its run.
+
+**The paragraph moved to sit directly under the card JSON, the translations rule placed
+in the translations field** (`experiments/.bench-card-rules-placement`, with a re-ask of
+three fixtures in `experiments/.bench-card-rules-reask`). The workhorse answered 85 of
+101 calls. Its gains were `Kindern` and `Männer` translated in the singular, and
+`Kalter Krieg` cited `der Kalte Krieg`. Nouns were 17 of 18 and controls 5 of 5. Serious
+card faults fell from 12 to 10, and the reviewer traced every serious fault the run
+gained to a fallback model, a cut stream, a broken escape or run-to-run variation. Its
+losses: `Rad fahren` came back as one word, `radfahren`, with no segments, twice in two
+asks. That never happened in 56 answers under earlier prompts. The visible article for
+`Büchern` was once headed "der Baum", the prompt's own example. One added sentence asked
+that examples give a noun phrase the ending its sentence needs. It had no effect: the
+`Kalter Krieg` example still read "Der Kalter Krieg".
+
+**Only the translations rule moved, into the translations field**
+(`experiments/.bench-card-rules-placeholder`, with re-asks in
+`experiments/.bench-card-rules-placeholder-reask`). The workhorse answered 74 of 99
+calls, the fallback more than twice as often as in the baseline. The workhorse still
+translated `Männer` in the plural, twice in two asks. `Gelbe Seiten` was cited correctly
+as `die Gelben Seiten` for the first time, and `Kalter Krieg` again had its article.
+`schwarzes Brett` lost its adjective ending, and English `house`, re-asked after a cut
+stream, was cited "a house". Serious faults were 11 against the baseline's 11. Controls
+were 4 of 5.
+
+Read together, with one answer per fixture: the singular translations went with the
+paragraph's position next to the card, not with the translations wording. The articles on
+`Kalter Krieg` and `Gelbe Seiten` survived without the move. The ungrammatical
+`Kalter Krieg` example was untouched by either.
+
 ## What would re-open this
 
 - The pool's primary model degrading or disappearing from the curated
