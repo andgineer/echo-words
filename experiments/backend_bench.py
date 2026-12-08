@@ -148,16 +148,18 @@ def free_models() -> list[dict]:
     return preset["llms"]
 
 
-def paid_catalog() -> dict:
-    return tomllib.loads((PRESETS / "paid-catalog.toml").read_text(encoding="utf-8"))
+def _spec(provider: llmbroker.CuratedProvider, model: str) -> dict:
+    return {
+        "model": model,
+        "base_url": provider.base_url,
+        "api_key_ref": provider.api_key_ref,
+        "api": provider.api,
+    }
 
 
 def paid_models() -> dict[str, dict]:
-    return {
-        model["alias"]: {**model, "base_url": p["base_url"], "api_key_ref": p["api_key_ref"]}
-        for p in paid_catalog()["provider"]
-        for model in p["models"]
-    }
+    # The catalog generation this llmbroker release reads, which is what the app asks.
+    return {row.alias: _spec(row.provider, row.model) for row in llmbroker.curated_paid()}
 
 
 def resolve_paid(name: str) -> dict:
@@ -168,14 +170,11 @@ def resolve_paid(name: str) -> dict:
     if name in catalog:
         return catalog[name]
     provider_id, _, model_id = name.partition(":")
-    for provider in paid_catalog()["provider"]:
-        if provider["id"] == provider_id and model_id:
-            return {
-                "model": model_id,
-                "base_url": provider["base_url"],
-                "api_key_ref": provider["api_key_ref"],
-            }
-    known = sorted(catalog) + [p["id"] + ":<model-id>" for p in paid_catalog()["provider"]]
+    providers = llmbroker.curated_providers()
+    for provider in providers:
+        if provider.id == provider_id and model_id:
+            return _spec(provider, model_id)
+    known = sorted(catalog) + [provider.id + ":<model-id>" for provider in providers]
     raise SystemExit(f"unknown paid model {name!r} — expected one of {known}")
 
 
@@ -609,6 +608,7 @@ async def run_direct(args, out: Path, phase: str, targets: list[tuple[str, dict]
             model=spec["model"],
             api_key=keys.get(spec["api_key_ref"], ""),
             timeout=args.wait,
+            api=spec["api"],
         )
         async with gate:
             for attempt in range(args.retries + 1):

@@ -445,6 +445,7 @@ async def run_paid(args, out: Path) -> None:
             model=spec["model"],
             api_key=keys.get(spec["api_key_ref"], ""),
             timeout=args.wait,
+            api=spec["api"],
         )
         prompt = build_prompt(variant, word, lang, args.target, context)
         async with gate:

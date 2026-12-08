@@ -244,7 +244,7 @@ async def run_paid(args, out: Path) -> None:
         await pacer.wait()
         client = AsyncDirectClient(
             base_url=spec["base_url"], model=spec["model"],
-            api_key=keys.get(spec["api_key_ref"], ""), timeout=args.wait,
+            api_key=keys.get(spec["api_key_ref"], ""), timeout=args.wait, api=spec["api"],
         )
         prompt = build_prompt(shot.variant, shot.word, shot.lang, args.target)
         async with gate:

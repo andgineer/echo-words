@@ -2586,6 +2586,7 @@ async def run_batch(args, out: Path, broker: AsyncBroker, jobs: list[Shot]) -> N
             model=paid["model"],
             api_key=keys.get(paid["api_key_ref"], ""),
             timeout=args.wait,
+            api=paid["api"],
         )
         shot.answered_by = args.paid
         try:

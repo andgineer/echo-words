@@ -3,6 +3,7 @@ import unicodedata
 from dataclasses import replace
 from pathlib import Path
 
+import llmbroker
 import one_note_bench as bench
 import pytest
 
@@ -2336,3 +2337,15 @@ def test_a_directory_of_citation_forms_is_screened_on_its_own(tmp_path, capsys):
     assert items["article-de-hund"]["actual"]["card_translations"] == ["перевод"]
     assert items["article-de-hund"]["expected"]["card_word"] == "der Hund"
     assert items["article-de-katze"]["categories"] == ["noun_article", "provider_miss"]
+
+
+def test_a_paid_alias_is_asked_of_the_model_and_api_the_app_would_ask(monkeypatch, tmp_path):
+    monkeypatch.setenv("LLMBROKER_HOME", str(tmp_path))
+    row = next(row for row in llmbroker.curated_paid() if row.alias == "gpt")
+    assert bench.resolve_paid("gpt") == {
+        "model": row.model,
+        "base_url": row.provider.base_url,
+        "api_key_ref": row.provider.api_key_ref,
+        "api": row.provider.api,
+    }
+    assert bench.resolve_paid(f"{row.provider.id}:some-model")["api"] == row.provider.api
