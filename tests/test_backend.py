@@ -953,7 +953,7 @@ async def test_a_missing_key_for_the_detail_model_refuses_only_the_deeper_analys
         degraded=False,
         missing_keys=(),
         direct_missing_keys=(
-            SimpleNamespace(api_key_ref="SOL_KEY", help="", entry_names=("gpt",)),
+            SimpleNamespace(api_key_ref="SOL_KEY", help="", entry_names=("gpt-mini",)),
         ),
     )
 
@@ -970,10 +970,10 @@ async def test_the_deeper_analysis_goes_straight_to_its_own_model_with_its_param
     cascade = fake_cascade(settings, client=FakeDirectClient(["deep ", "brief"]))
     completion = cascade.stream_paid("prompt", languages["sr"], detail=True)
     assert await drain(completion) == ["deep ", "brief"]
-    assert cascade.broker.direct_calls == ["gpt"]
+    assert cascade.broker.direct_calls == ["gpt-mini"]
     assert cascade.broker.client.calls[0]["params"] == settings.detail_params
     assert cascade.calls_today == 1
-    assert cascade.last_calls["sr"].llm_name == "gpt"
+    assert cascade.last_calls["sr"].llm_name == "gpt-mini"
     assert cascade.last_calls["sr"].paid is True
 
 

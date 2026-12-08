@@ -461,7 +461,8 @@ measured. Paid models are named by curated alias and never by model id,
 so that llmbroker can re-point the alias at the next model generation on
 its own. The catalog the installed llmbroker reads puts `gpt-fast` on
 GPT-6 Luna, `gpt-mini` on GPT-6.2 Sol and `gpt` on GPT-6.2 Astra; none of
-the three has been surveyed here.
+the three has been surveyed here for cards, and the deeper article's
+measurement of them is below.
 
 ## Merged production-prompt recheck — 2026-08-27–28
 
@@ -663,8 +664,8 @@ manifests, pacing and promotion procedure are recorded in
   morphology, which the language's own prompt hint is the right and
   cheaper place to attack. The paid tier stays one config line away
   for whoever wants it.
-- **The deeper article asks `gpt` at reasoning effort `low`, on priority
-  processing** — the section above.
+- **The deeper article asks `gpt-mini`, GPT-6.2 Sol, at reasoning effort
+  `low`, on priority processing** — the section below.
 - **The paid direct client still ships.** Preferred model for the step-up:
   the catalog alias `gpt-fast`. The measurement was of `gpt-5.6-luna`
   against `gpt-5.6-sol`: contract-perfect, near the quality ceiling, three
@@ -892,25 +893,71 @@ ten seconds. The fast configurations were screened since, in the deeper-article 
 below, and the card stays on the pool; so the test stays too.
 
 
-## The deeper article: `gpt` at the lowest effort it accepts, on priority processing, unmeasured — Sol measured 2026-09-21
+## The deeper article: `gpt-mini` at low effort, on priority processing — measured 2026-12-08
 
-Status: **decided on GPT-5.6 Sol; running on a model it was not measured on.** The deeper
-article asks the curated alias `gpt`, which the catalog the installed llmbroker reads puts
-on GPT-6.2 Astra, at reasoning effort `low` and on priority processing. The settings were
-chosen below on GPT-5.6 Sol, which the alias named then, with reasoning switched off.
-GPT-6.2 refuses to switch reasoning off, and `low` is the lowest effort it accepts. Neither
-GPT-6.2 Astra nor `low` on it has been measured for the deeper article; the measurements
-below are of GPT-5.6 Sol and stay the record of what was measured. On GPT-5.6 Sol, `low`
-started the article after 6.2 s against 0.78 s with reasoning off, and read worse, 3.08
-against 4.04. The functional description promises an article that starts appearing
-within about a second and is complete in under ten; that promise is unverified for the
-current setting, and the one related measurement, Sol at `low`, missed it, starting at
-6.23 s and finishing at 12.4 s at the median. Whether it holds waits on a paid
-measurement of GPT-6.2 Astra. The model and those request
-parameters are configured together, as one choice for this one job: the parameters are
-the provider's own vocabulary and mean nothing to another one. The card's step-up and
-the card rebuild keep `gpt-fast` at its defaults, because no card-level answer has been
-measured at these settings.
+Status: **decided on `gpt-mini`, GPT-6.2 Sol, at reasoning effort `low` on priority
+processing, measured 2026-12-08.** The deeper article asks the curated alias `gpt-mini`,
+which the catalog the installed llmbroker reads puts on GPT-6.2 Sol. GPT-6.2 refuses to
+switch reasoning off, and `low` is the lowest effort it accepts. On that setting the
+article starts appearing within about a second and is complete in under ten, as the
+functional description promises. The model and those request parameters are configured
+together, as one choice for this one job: the parameters are the provider's own
+vocabulary and mean nothing to another one. The card's step-up and the card rebuild keep
+`gpt-fast` at its defaults, because no card-level answer has been measured at these
+settings.
+
+### Measured 2026-12-08: the GPT-6 generation
+
+**What was measured.** The production deeper-article prompt over the same 24 words as
+the 2026-09-21 measurement below — eight each of English, German and Serbian — through
+five configurations, all on priority processing, which OpenAI now reports as "fast": the
+three curated OpenAI aliases at effort `low`, `gpt-fast` also without reasoning, and
+GPT-5.6 Sol without reasoning as the anchor that ties this run to the earlier one. 120
+answers, none failed. Each language's 40 answers were read blind by a fresh reviewer,
+labels drawn afresh for every word, against the same 1–5 anchors as on 2026-09-21:
+
+| configuration | quality /5 | en | de | sr | serious errors / 24 | first character, median / p90 | whole article, median / p90 | per article |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `gpt`, GPT-6.2 Astra, low | 4.38 | 4.12 | 4.25 | 4.75 | 0 | 0.93 / 1.19 s | 10.1 / 11.8 s | $0.050 |
+| **`gpt-mini`, GPT-6.2 Sol, low** | **4.17** | 3.88 | 4.25 | 4.38 | **0** | **0.55 / 0.65 s** | **6.47 / 7.21 s** | **$0.013** |
+| GPT-5.6 Sol, no reasoning (anchor) | 4.21 | 4.75 | 4.62 | 3.25 | 5 | 0.50 / 0.89 s | 5.68 / 6.72 s | $0.054 at today's price |
+| `gpt-fast`, GPT-6 Luna, low | 3.83 | 4.12 | 3.62 | 3.75 | 2 | 2.39 / 3.40 s | 5.28 / 7.55 s | $0.001 |
+| `gpt-fast`, GPT-6 Luna, no reasoning | 3.42 | 4.12 | 3.88 | 2.25 | 9 | 0.29 / 0.38 s | 3.81 / 4.34 s | $0.001 |
+
+**Why GPT-6.2 Sol.** It meets the functional description's timing with room to spare,
+makes no serious error in 24 answers, and costs a quarter of what Astra does. Astra
+reads best, but its lead is not shown to be real: the paired difference Astra − GPT-6.2
+Sol over the 24 words is +0.21, 95% bootstrap interval [−0.04, +0.50], and Astra misses
+"complete in under ten" at both the median and the p90. Against the anchor GPT-6.2 Sol
+is level, −0.04 [−0.50, +0.50], with five fewer serious errors, and the Serbian weakness
+that defined the earlier choice is gone: 4.38 against the anchor's 3.25. GPT-6 Luna
+without reasoning is the fastest and the cheapest, and its Serbian, 2.25 with nine
+serious errors, rules it out; at `low` it reasons and starts at 2.4 s.
+
+**Effort `low` costs no time on GPT-6.2.** GPT-6.2 Astra and GPT-6.2 Sol at `low` spent
+zero reasoning tokens on all 24 calls each, so the first character arrives as fast as
+without reasoning. GPT-6 Luna at `low` did reason, 203–790 tokens a call, which is its
+2.4 s start.
+
+**Length.** Astra's articles were the shortest, 1988 characters at the median, against
+2116 for GPT-6.2 Sol and 2755 for the anchor.
+
+**Errors the reviewers found among the measured setups**, recorded rather than accepted:
+the government of `требати` and of `уживати` taught wrong, the hail sense of `град` given
+the city's root, and the Serbian `позор` called "dishonour". The prompt tension described
+below — an answer that names a source-language synonym or form only by its Russian
+meaning — showed again in all three languages.
+
+**Cost.** At the 17 articles a month the production host served in the 30 days to
+2026-09-21, $0.013 an article is about $0.22 a month.
+
+The results are in the git-ignored `experiments/.bench-tier-2026-12-08/`.
+
+### Measured 2026-09-21: the GPT-5.6 generation
+
+The aliases in this measurement named the GPT-5.6 models of the time: `gpt` GPT-5.6 Sol,
+`gpt-mini` GPT-5.6 Terra and `gpt-fast` GPT-5.6 Luna. On that generation GPT-5.6 Sol
+without reasoning, on priority processing, was the choice.
 
 **What the reader had.** In production the deeper article asked `gpt-fast` at its default
 reasoning effort. Over the 11 timed calls of 2026-09-12..17 the first character arrived
@@ -973,7 +1020,7 @@ name a near-synonym, a collocation or a principal part in the source language. T
 reviewers flagged that on 29 of Sol-at-medium's answers, 24 of Sol-at-low's and 27 of the
 shipped call's, against one of Sol-without-reasoning's. The instruction to contrast
 near-synonyms and the instruction to write nothing but Russian conflict, and a model that
-thinks resolves the conflict against the learner. Under the chosen configuration the
+thinks resolves the conflict against the learner. Under Sol without reasoning the
 conflict barely shows; a reasoning configuration for this job would need that sentence
 changed first, and measured.
 
@@ -1275,10 +1322,8 @@ defects in `decision-card-shapes.md`.
   judgement would stay on the pool whatever wins.
 - For the deeper article: the extended prompt's "entire answer in
   Russian" sentence changed so a near-synonym may be named in the source
-  language, and measured. Reasoning configurations made the fewest false
-  statements in Serbian and lost only on that; with the conflict gone,
-  Sol at low effort, about six seconds to the first character, is the
-  candidate for a Serbian setting of its own.
+  language, and measured. The conflict showed in all three languages on
+  2026-12-08 as well.
 
 The harness is `experiments/backend_bench.py`; it is outside CI, calls
 real models, and its paid phase spends real money.

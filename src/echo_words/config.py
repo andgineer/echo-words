@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     # The deeper article's model and the request parameters it is called with are one
     # choice: the parameters are that provider's vocabulary, so changing one means
     # checking the other.
-    detail_model: str = "gpt"
+    detail_model: str = "gpt-mini"
     detail_params: dict[str, str | int | float | bool] = Field(
         default_factory=lambda: {"reasoning_effort": "low", "service_tier": "priority"},
     )

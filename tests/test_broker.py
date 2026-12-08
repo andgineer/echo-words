@@ -17,7 +17,7 @@ def test_the_installed_llmbroker_carries_the_completed_result_seam():
 
 def test_a_language_without_its_own_model_steps_up_to_the_configured_one(settings, languages):
     named = settings.model_copy(update={"api_model": "gpt-default"})
-    assert paid_aliases(languages, named) == ["gpt-default", "gpt-fast", "gpt"]
+    assert paid_aliases(languages, named) == ["gpt-default", "gpt-fast", "gpt-mini"]
 
 
 def test_one_alias_is_declared_once(settings: Settings, languages):
@@ -26,8 +26,8 @@ def test_one_alias_is_declared_once(settings: Settings, languages):
 
 
 def test_the_deeper_article_declares_its_own_model(settings: Settings, languages):
-    assert detail_alias(settings) == "gpt"
-    assert paid_aliases(languages, settings) == ["gpt-fast", "gpt"]
+    assert detail_alias(settings) == "gpt-mini"
+    assert paid_aliases(languages, settings) == ["gpt-fast", "gpt-mini"]
 
 
 def test_no_configured_model_switches_the_paid_step_off_app_wide(settings, languages):
@@ -40,7 +40,7 @@ def test_no_configured_model_switches_the_paid_step_off_app_wide(settings, langu
 def test_the_broker_keeps_its_state_where_the_configuration_says(settings, languages):
     broker = create_broker(settings, languages)
     assert broker.home == settings.llmbroker_home
-    assert broker.direct_aliases == ["gpt-fast", "gpt"]
+    assert broker.direct_aliases == ["gpt-fast", "gpt-mini"]
 
 
 def test_the_broker_is_built_after_the_languages_and_closed_on_shutdown(

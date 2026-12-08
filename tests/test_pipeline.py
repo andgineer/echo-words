@@ -2824,7 +2824,7 @@ async def test_the_deeper_article_is_signed_by_the_model_that_wrote_it(settings,
         await pipeline.close()
 
     assert entry.detail_html == "<b>Deep</b>"
-    assert entry.detail_model == "gpt"
+    assert entry.detail_model == "gpt-mini"
     # The analysis above it was not written by the paid model and does not claim to be.
     assert entry.model == "pool-model"
 
