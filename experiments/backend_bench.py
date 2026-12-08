@@ -53,6 +53,7 @@ import llmbroker  # noqa: E402
 from bench_items import COLLOCATIONS, ITEMS, SENTENCES  # noqa: E402
 from llmbroker import AsyncBroker  # noqa: E402
 from llmbroker.direct import AsyncDirectClient  # noqa: E402
+from llmbroker.standalone.registry import config_from_entry  # noqa: E402
 from llmbroker.standalone.secrets import parse_env_file  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
@@ -145,7 +146,8 @@ def load_keys() -> dict[str, str]:
 
 def free_models() -> list[dict]:
     preset = tomllib.loads((PRESETS / "freetier.toml").read_text(encoding="utf-8"))
-    return preset["llms"]
+    # A pool row names its API only when it is not the default; llmbroker fills the rest in.
+    return [{**entry, "api": config_from_entry(entry).api} for entry in preset["llms"]]
 
 
 def _spec(provider: llmbroker.CuratedProvider, model: str) -> dict:

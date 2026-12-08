@@ -104,3 +104,14 @@ def test_the_environment_prefix_is_echowords(monkeypatch, tmp_path: Path):
 def test_the_documented_target_code_becomes_the_prompt_display_name():
     assert Settings(_env_file=None, target_lang="ru").target_lang == "Russian"
     assert Settings(_env_file=None, target_lang="Italian").target_lang == "Italian"
+
+
+def test_the_example_deployment_file_asks_the_deeper_article_as_the_defaults_do(monkeypatch):
+    # A fresh install copies the example into the service's environment, where it
+    # overrides the defaults; a stale value there reaches every deeper article.
+    monkeypatch.delenv("ECHOWORDS_DETAIL_MODEL", raising=False)
+    monkeypatch.delenv("ECHOWORDS_DETAIL_PARAMS", raising=False)
+    example = Settings(_env_file=REPO_ROOT / ".deploy.example" / ".env")
+    defaults = Settings(_env_file=None)
+    assert example.detail_model == defaults.detail_model
+    assert example.detail_params == defaults.detail_params

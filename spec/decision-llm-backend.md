@@ -666,9 +666,10 @@ manifests, pacing and promotion procedure are recorded in
 - **The deeper article asks `gpt` at reasoning effort `low`, on priority
   processing** — the section above.
 - **The paid direct client still ships.** Preferred model for the step-up:
-  the catalog alias `gpt-fast`, measured as `gpt-5.6-luna` —
-  contract-perfect, near the quality ceiling, three times faster than
-  `gpt` — and now GPT-6 Luna, unmeasured. `gpt` remains the alias for the
+  the catalog alias `gpt-fast`. The measurement was of `gpt-5.6-luna`
+  against `gpt-5.6-sol`: contract-perfect, near the quality ceiling, three
+  times faster. The model `gpt-fast` names today, GPT-6 Luna, is
+  unmeasured. `gpt` remains the alias for the
   quality ceiling, with its latency understood. `sonnet` is not recommended while it answers in markdown.
 - **Web grounding is dropped** from v0.1 — no switch, no search
   dependency.
@@ -891,7 +892,7 @@ ten seconds. The fast configurations were screened since, in the deeper-article 
 below, and the card stays on the pool; so the test stays too.
 
 
-## The deeper article: Sol, with reasoning off, on priority processing — 2026-09-21
+## The deeper article: `gpt` at the lowest effort it accepts, on priority processing, unmeasured — Sol measured 2026-09-21
 
 Status: **decided on GPT-5.6 Sol; running on a model it was not measured on.** The deeper
 article asks the curated alias `gpt`, which the catalog the installed llmbroker reads puts
@@ -901,7 +902,11 @@ GPT-6.2 refuses to switch reasoning off, and `low` is the lowest effort it accep
 GPT-6.2 Astra nor `low` on it has been measured for the deeper article; the measurements
 below are of GPT-5.6 Sol and stay the record of what was measured. On GPT-5.6 Sol, `low`
 started the article after 6.2 s against 0.78 s with reasoning off, and read worse, 3.08
-against 4.04. The model and those request
+against 4.04. The functional description promises an article that starts appearing
+within about a second and is complete in under ten; that promise is unverified for the
+current setting, and the one related measurement, Sol at `low`, missed it, starting at
+6.23 s and finishing at 12.4 s at the median. Whether it holds waits on a paid
+measurement of GPT-6.2 Astra. The model and those request
 parameters are configured together, as one choice for this one job: the parameters are
 the provider's own vocabulary and mean nothing to another one. The card's step-up and
 the card rebuild keep `gpt-fast` at its defaults, because no card-level answer has been

@@ -1,11 +1,16 @@
+import argparse
+import asyncio
 import json
+import tomllib
 import unicodedata
 from dataclasses import replace
 from pathlib import Path
 
+import backend_bench
 import llmbroker
 import one_note_bench as bench
 import pytest
+from llmbroker.standalone.registry import config_from_entry
 
 from echo_words.follow_up import follow_up_material, follow_up_prompt, reading_text
 from echo_words.languages import unit_context
@@ -2349,3 +2354,35 @@ def test_a_paid_alias_is_asked_of_the_model_and_api_the_app_would_ask(monkeypatc
         "api": row.provider.api,
     }
     assert bench.resolve_paid(f"{row.provider.id}:some-model")["api"] == row.provider.api
+
+
+def test_a_pool_model_is_asked_through_the_api_llmbroker_gives_its_row(monkeypatch, tmp_path):
+    entries = tomllib.loads((backend_bench.PRESETS / "freetier.toml").read_text(encoding="utf-8"))
+    asked: dict[str, str] = {}
+
+    class Client:
+        def __init__(self, *, base_url, model, api, **_):
+            asked[f"{base_url} {model}"] = api
+
+        async def aclose(self):
+            pass
+
+    async def answer(*_):
+        pass
+
+    monkeypatch.setattr(
+        backend_bench, "load_keys", lambda: {e["api_key_ref"]: "key" for e in entries["llms"]}
+    )
+    monkeypatch.setattr(backend_bench, "AsyncDirectClient", Client)
+    monkeypatch.setattr(backend_bench, "stream_direct", answer)
+    monkeypatch.setattr(
+        backend_bench, "selected", lambda _: [("en", "word", "word", [], False, "card")]
+    )
+    monkeypatch.setattr(backend_bench, "log", lambda _: None)
+    args = argparse.Namespace(
+        model=None, tag=None, concurrency=1, pace=0, wait=1, retries=0, backoff=0
+    )
+    asyncio.run(backend_bench.run_free(args, tmp_path))
+    assert asked == {
+        f"{e['base_url']} {e['model']}": config_from_entry(e).api for e in entries["llms"]
+    }
