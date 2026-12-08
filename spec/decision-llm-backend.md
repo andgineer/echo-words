@@ -957,9 +957,10 @@ and 27.0 s at the p90 to complete the article, which misses the functional descr
 "complete in under ten".
 
 **Unmeasured: Haiku 5.5 and Gemini 3.8 Flash.** Both were arms of this run and neither
-answered: the Anthropic account had no credit, and the only Gemini key is on the free
-tier, whose daily quota was exhausted: every call was refused as rate-limited or
-unavailable, or timed out. Whether either holds the quality at a lower price is unknown.
+answered. Haiku's one call was refused with HTTP 400; the provider's message, seen during
+the run but not kept, said the account's credit balance was too low. The only Gemini key
+is on the free tier, whose daily quota was exhausted: of Flash's 49 calls, 29 were
+refused as rate-limited (429), 16 as unavailable (503), and 4 timed out. Whether either holds the quality at a lower price is unknown.
 
 **What `gpt-mini` still gets wrong under this prompt.** One serious error, Serbian: on
 `уживати` it invents a construction `уживати се у` with the accusative and a perfective
@@ -1115,9 +1116,9 @@ Reasoning does buy fewer false statements — Sol at medium made none in 24, at 
 not the models': the reasoning configurations obey "write your entire answer in Russian,
 only the headword and examples stay in the source language" to the letter and will not
 name a near-synonym, a collocation or a principal part in the source language. The
-reviewers raised that flag 29 times over Sol-at-medium's 24 answers, 24 times over
-Sol-at-low's and 27 over the shipped call's, against once over Sol-without-reasoning's. The instruction to contrast
-near-synonyms and the instruction to write nothing but Russian conflict, and a model that
+reviewers raised that Russian-only naming on 19 of Sol-at-medium's 24 answers, 18 of
+Sol-at-low's and 19 of the shipped call's, against none of Sol-without-reasoning's. The
+instruction to contrast near-synonyms and the instruction to write nothing but Russian conflict, and a model that
 thinks resolves the conflict against the learner. Under Sol without reasoning the
 conflict barely shows. The article's language rule, at the head of the deeper-article
 section, resolves the conflict in the prompt itself; its 2026-12-08 measurement is above.

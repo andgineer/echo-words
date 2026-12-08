@@ -1,3 +1,4 @@
+import argparse
 import json
 
 import httpx
@@ -241,9 +242,27 @@ async def test_a_cheaper_arm_asks_its_model_at_its_defaults(
     assert screen._tokens(record["usage"])[:2] == (10, 4)
 
 
-def test_a_run_record_names_the_prompt_it_asked():
+@pytest.mark.anyio
+async def test_a_run_record_names_the_prompt_it_asked(monkeypatch, tmp_path):
     fixture = screen.DETAIL_FIXTURES[0]
+    arm = screen.ARMS[0]
+
+    async def answer(http, called_arm, prompt, timeout):
+        return {"first_s": 0.1, "total_s": 0.2, "text": "Глагол", "usage": None}
+
+    monkeypatch.setattr(screen, "call", answer)
+    args = argparse.Namespace(
+        out=str(tmp_path),
+        job="detail",
+        fixture=[fixture.id],
+        arm=[arm.label],
+        tag="",
+        timeout=5.0,
+        pace=0.0,
+    )
+    await screen.run(args)
+
+    (record,) = screen.load_results(tmp_path, "detail")
     prompt = screen.prompt_for("detail", fixture)
-    assert screen.prompt_sha(prompt) == screen.prompt_sha(prompt)
+    assert record["prompt_sha"] == screen.prompt_sha(prompt)
     assert screen.prompt_sha(prompt) != screen.prompt_sha(prompt + " ")
-    assert len(screen.prompt_sha(prompt)) == 12
