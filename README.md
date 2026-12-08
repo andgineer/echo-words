@@ -24,7 +24,7 @@
 | src/echo\_words/logs.py              |       14 |        0 |    100% |           |
 | src/echo\_words/main.py              |       34 |        0 |    100% |           |
 | src/echo\_words/pipeline.py          |      897 |       37 |     96% |127, 137, 290, 442, 473, 565, 607, 624, 674, 854, 864-865, 922, 958-959, 1157, 1176, 1183-1184, 1227, 1287-1290, 1492, 1509, 1534, 1537, 1556, 1567, 1571, 1779, 1791, 1832-1835 |
-| src/echo\_words/prompt.py            |      248 |        1 |     99% |       753 |
+| src/echo\_words/prompt.py            |      248 |        1 |     99% |       755 |
 | src/echo\_words/sanitizer.py         |       89 |        0 |    100% |           |
 | src/echo\_words/segments.py          |      108 |        6 |     94% |45, 77, 110, 114, 137, 209 |
 | src/echo\_words/voices.py            |        9 |        0 |    100% |           |
