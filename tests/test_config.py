@@ -17,7 +17,7 @@ def test_defaults_match_the_specification():
     assert settings.api_model == "gpt-fast"
     assert settings.api_daily_cap == 100
     assert settings.detail_model == "gpt"
-    assert settings.detail_params == {"reasoning_effort": "none", "service_tier": "priority"}
+    assert settings.detail_params == {"reasoning_effort": "low", "service_tier": "priority"}
     assert settings.reverse_pool_models == ["google-gemini-3.5-flash-lite"]
     assert settings.anki_sync is True
     assert settings.audio_timeout == 10
@@ -52,10 +52,10 @@ def test_the_data_dir_children_can_be_set_apart(tmp_path: Path):
 
 def test_the_deeper_articles_parameters_are_set_as_one_json_object(monkeypatch):
     monkeypatch.setenv("ECHOWORDS_DETAIL_MODEL", "gpt-mini")
-    monkeypatch.setenv("ECHOWORDS_DETAIL_PARAMS", '{"reasoning_effort": "low"}')
+    monkeypatch.setenv("ECHOWORDS_DETAIL_PARAMS", '{"reasoning_effort": "medium"}')
     settings = Settings(_env_file=None)
     assert settings.detail_model == "gpt-mini"
-    assert settings.detail_params == {"reasoning_effort": "low"}
+    assert settings.detail_params == {"reasoning_effort": "medium"}
 
 
 @pytest.mark.parametrize(

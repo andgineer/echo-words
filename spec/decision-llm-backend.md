@@ -455,11 +455,13 @@ raised of its own accord.
   decides anything here, it matches it (4.7 against 4.7) — and answers
   three times faster.
 
-So the paid tier has one clear pick, and it is reachable the way the
-design demands: llmbroker's curated paid catalog carries `gpt-5.6-luna`
-under the alias `gpt-fast`. Paid models are named by curated alias and
-never by model id, so that llmbroker can re-point the alias at the next
-model generation on its own.
+So the paid tier had one clear pick, reached the way the design demands:
+by the curated alias `gpt-fast`, which named `gpt-5.6-luna` when it was
+measured. Paid models are named by curated alias and never by model id,
+so that llmbroker can re-point the alias at the next model generation on
+its own. The catalog the installed llmbroker reads puts `gpt-fast` on
+GPT-6 Luna, `gpt-mini` on GPT-6.2 Sol and `gpt` on GPT-6.2 Astra; none of
+the three has been surveyed here.
 
 ## Merged production-prompt recheck — 2026-08-27–28
 
@@ -661,13 +663,13 @@ manifests, pacing and promotion procedure are recorded in
   morphology, which the language's own prompt hint is the right and
   cheaper place to attack. The paid tier stays one config line away
   for whoever wants it.
-- **The deeper article asks `gpt` with reasoning off, on priority
+- **The deeper article asks `gpt` at reasoning effort `low`, on priority
   processing** — the section above.
 - **The paid direct client still ships.** Preferred model for the step-up:
-  `gpt-5.6-luna` — contract-perfect, near the quality ceiling, three
-  times faster than `gpt` — named by the catalog alias `gpt-fast`. `gpt`
-  remains the alias for the quality ceiling, with its latency
-  understood. `sonnet` is not recommended while it answers in markdown.
+  the catalog alias `gpt-fast`, measured as `gpt-5.6-luna` —
+  contract-perfect, near the quality ceiling, three times faster than
+  `gpt` — and now GPT-6 Luna, unmeasured. `gpt` remains the alias for the
+  quality ceiling, with its latency understood. `sonnet` is not recommended while it answers in markdown.
 - **Web grounding is dropped** from v0.1 — no switch, no search
   dependency.
 - **A word's article and its judgement go to the pool together, and a refusal
@@ -891,8 +893,15 @@ below, and the card stays on the pool; so the test stays too.
 
 ## The deeper article: Sol, with reasoning off, on priority processing — 2026-09-21
 
-Status: **decided.** The deeper article asks `gpt-5.6-sol`, through the curated alias
-`gpt`, with reasoning switched off and priority processing. The model and those request
+Status: **decided on GPT-5.6 Sol; running on a model it was not measured on.** The deeper
+article asks the curated alias `gpt`, which the catalog the installed llmbroker reads puts
+on GPT-6.2 Astra, at reasoning effort `low` and on priority processing. The settings were
+chosen below on GPT-5.6 Sol, which the alias named then, with reasoning switched off.
+GPT-6.2 refuses to switch reasoning off, and `low` is the lowest effort it accepts. Neither
+GPT-6.2 Astra nor `low` on it has been measured for the deeper article; the measurements
+below are of GPT-5.6 Sol and stay the record of what was measured. On GPT-5.6 Sol, `low`
+started the article after 6.2 s against 0.78 s with reasoning off, and read worse, 3.08
+against 4.04. The model and those request
 parameters are configured together, as one choice for this one job: the parameters are
 the provider's own vocabulary and mean nothing to another one. The card's step-up and
 the card rebuild keep `gpt-fast` at its defaults, because no card-level answer has been

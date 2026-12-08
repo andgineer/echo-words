@@ -1,3 +1,6 @@
+import json
+
+import httpx
 import pytest
 import tier_screen as screen
 
@@ -38,6 +41,15 @@ def test_reasoning_tokens_are_read_from_the_completion_details():
     assert screen._tokens(None) == (0, 0, 0)
 
 
+def test_responses_usage_is_read_under_its_own_names():
+    usage = {
+        "input_tokens": 300,
+        "output_tokens": 1800,
+        "output_tokens_details": {"reasoning_tokens": 1000},
+    }
+    assert screen._tokens(usage) == (300, 1800, 1000)
+
+
 def test_the_p90_is_read_off_the_sorted_values():
     assert screen._q([5.0, 1.0, 3.0, 2.0, 4.0, 6.0, 7.0, 8.0, 9.0, 10.0], 0.9) == 10.0
 
@@ -55,3 +67,67 @@ def test_the_card_job_asks_the_production_card_prompt(fixture):
 def test_an_answer_without_a_payload_is_not_a_usable_card():
     record = {"arm": "haiku", "fixture": "card-en-reluctant", "text": "no payload here"}
     assert screen._card_usable(record) is False
+
+
+def _sse(*events: dict) -> bytes:
+    return b"".join(f"data: {json.dumps(event)}\n\n".encode() for event in events)
+
+
+RESPONSES_STREAM = _sse(
+    {"type": "response.created", "response": {"status": "in_progress", "output": []}},
+    {"type": "response.output_text.delta", "delta": "Гла"},
+    {"type": "response.output_text.delta", "delta": "гол"},
+    {
+        "type": "response.completed",
+        "response": {
+            "status": "completed",
+            "service_tier": "priority",
+            "output": [{"type": "message", "content": [{"type": "output_text", "text": "Глагол"}]}],
+            "usage": {
+                "input_tokens": 10,
+                "output_tokens": 4,
+                "output_tokens_details": {"reasoning_tokens": 2},
+            },
+        },
+    },
+)
+CHAT_STREAM = (
+    _sse(
+        {"choices": [{"index": 0, "delta": {"content": "Гла"}}]},
+        {"choices": [{"index": 0, "delta": {"content": "гол"}, "finish_reason": "stop"}]},
+        {"choices": [], "usage": {"prompt_tokens": 10, "completion_tokens": 4}},
+    )
+    + b"data: [DONE]\n\n"
+)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("label", "path", "stream"),
+    [
+        ("sol-low-prio", "/v1/responses", RESPONSES_STREAM),
+        ("haiku", "/v1/chat/completions", CHAT_STREAM),
+    ],
+)
+async def test_an_arm_is_asked_through_the_api_its_provider_speaks(
+    monkeypatch, label, path, stream
+):
+    arm = screen.ARMS_BY_LABEL[label]
+    monkeypatch.setenv(arm.endpoint[1], "fake-key")
+    seen: list[tuple[str, dict]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append((request.url.path, json.loads(request.content)))
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=stream)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+        record = await screen.call(http, arm, "prompt", timeout=5.0)
+
+    ((sent_path, body),) = seen
+    assert sent_path == path
+    assert record["text"] == "Глагол"
+    assert screen._tokens(record["usage"])[:2] == (10, 4)
+    if path.endswith("/responses"):
+        assert body["reasoning"] == {"effort": "low"}
+        assert body["service_tier"] == "priority"
+        assert record["service_tier"] == "priority"

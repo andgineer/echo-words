@@ -30,6 +30,7 @@ from echo_words.broker import (
     BackendError,
     BudgetMissError,
     create_broker,
+    detail_alias,
     paid_alias,
     paid_aliases,
 )
@@ -41,6 +42,9 @@ pytestmark = pytest.mark.anyio
 
 CURATED_HOST = "https://raw.githubusercontent.com/"
 USAGE = {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5}
+RESPONSES_USAGE = {"input_tokens": 3, "output_tokens": 2, "total_tokens": 5}
+CHAT_PATH = "/chat/completions"
+RESPONSES_PATH = "/responses"
 
 
 @dataclass(frozen=True)
@@ -93,7 +97,7 @@ def sse(chunk: dict) -> bytes:
     return f"data: {json.dumps(chunk)}\n\n".encode()
 
 
-async def events(answer: Answer) -> AsyncIterator[bytes]:
+async def chat_events(answer: Answer) -> AsyncIterator[bytes]:
     first, *rest = answer.deltas
     yield sse({"choices": [{"index": 0, "delta": {"content": first}}]})
     if answer.hold is not None:
@@ -105,6 +109,27 @@ async def events(answer: Answer) -> AsyncIterator[bytes]:
     yield b"data: [DONE]\n\n"
 
 
+def responses_body(text: str) -> dict:
+    return {
+        "status": "completed",
+        "output": [{"type": "message", "content": [{"type": "output_text", "text": text}]}],
+        "usage": RESPONSES_USAGE,
+    }
+
+
+async def responses_events(answer: Answer) -> AsyncIterator[bytes]:
+    first, *rest = answer.deltas
+    yield sse({"type": "response.created", "response": {"status": "in_progress", "output": []}})
+    yield sse({"type": "response.output_text.delta", "delta": first})
+    if answer.hold is not None:
+        await answer.hold.wait()
+    for delta in rest:
+        yield sse({"type": "response.output_text.delta", "delta": delta})
+    yield sse(
+        {"type": "response.completed", "response": responses_body("".join(answer.deltas))},
+    )
+
+
 class Wire:
     """Every provider llmbroker calls and the host it fetches curated lists from."""
 
@@ -112,6 +137,7 @@ class Wire:
         self.replies: dict[str, Reply] = {}
         self.sent: list[Sent] = []
         self.bodies: list[dict] = []
+        self.paths: list[str] = []
         self.fetched: list[str] = []
         self.clients: list[httpx.AsyncClient] = []
 
@@ -122,9 +148,12 @@ class Wire:
         return [sent for sent in self.sent if sent.model == model]
 
     async def handle(self, request: httpx.Request) -> httpx.Response:
-        assert request.url.path.endswith("/chat/completions"), request.url
+        path = request.url.path
+        assert path.endswith((CHAT_PATH, RESPONSES_PATH)), request.url
+        responses = path.endswith(RESPONSES_PATH)
         body = json.loads(request.content)
         self.bodies.append(body)
+        self.paths.append(path)
         stream = bool(body.get("stream"))
         self.sent.append(
             Sent(request.url.host, body["model"], stream, request.headers["authorization"]),
@@ -138,9 +167,12 @@ class Wire:
             return httpx.Response(
                 200,
                 headers={"content-type": "text/event-stream"},
-                content=events(reply),
+                content=responses_events(reply) if responses else chat_events(reply),
             )
-        message = {"role": "assistant", "content": "".join(reply.deltas)}
+        text = "".join(reply.deltas)
+        if responses:
+            return httpx.Response(200, json=responses_body(text))
+        message = {"role": "assistant", "content": text}
         return httpx.Response(
             200,
             json={
@@ -406,6 +438,8 @@ async def test_the_paid_alias_streams_from_its_catalog_model_on_its_own_key(
 
     assert deltas == again == ["paid ", "answer"]
     assert resolved == [""]
+    endpoint = RESPONSES_PATH if paid.provider.api == "responses" else CHAT_PATH
+    assert all(path.endswith(endpoint) for path in wire.paths)
     assert wire.sent == 2 * [
         Sent(
             httpx.URL(paid.provider.base_url).host,
@@ -416,22 +450,28 @@ async def test_the_paid_alias_streams_from_its_catalog_model_on_its_own_key(
     ]
 
 
-async def test_the_deeper_articles_request_parameters_reach_the_provider(
+async def test_the_deeper_articles_request_parameters_reach_the_provider_in_its_api(
     settings: Settings,
     languages: dict[str, Language],
-    curated: Curated,
     wire: Wire,
     pay: Callable[..., None],
+    tmp_path: Path,
 ):
-    paid = curated.paid
-    pay(paid.provider.api_key_ref)
-    params = {"reasoning_effort": "none", "service_tier": "priority"}
+    alias = detail_alias(settings)
+    detail = next(
+        row for row in llmbroker.curated_paid(home=tmp_path / "curated") if row.alias == alias
+    )
+    assert detail.provider.api == "responses", "the deeper article's provider changed its API"
+    pay(detail.provider.api_key_ref)
     async with running(settings, languages) as broker:
-        await drain(stream_api(broker, curated.alias, "prompt", params=params))
+        cascade = Cascade(broker, settings)
+        await drain(cascade.stream_paid("prompt", languages["sr"], detail=True))
 
-    (body,) = [body for body in wire.bodies if body["model"] == paid.model]
-    assert body["reasoning_effort"] == "none"
-    assert body["service_tier"] == "priority"
+    (body,) = [body for body in wire.bodies if body["model"] == detail.model]
+    assert body["reasoning"] == {"effort": settings.detail_params["reasoning_effort"]}
+    assert body["service_tier"] == settings.detail_params["service_tier"]
+    assert "reasoning_effort" not in body
+    assert wire.paths[wire.bodies.index(body)].endswith(RESPONSES_PATH)
 
 
 async def test_a_paid_alias_without_its_key_is_unreachable_and_named_missing_afterwards(

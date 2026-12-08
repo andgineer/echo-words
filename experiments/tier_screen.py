@@ -25,8 +25,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import httpx
-from llmbroker.chat import aiter_chat_chunks, build_chat_request, parse_stream_chunk, provider_error
+from llmbroker.chat import aiter_chat_chunks, parse_stream_chunk, provider_error
 from llmbroker.http_status import DETAIL_SNIPPET, ERROR_FLOOR
+from llmbroker.wire.protocol import wire_for
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
@@ -36,8 +37,9 @@ from echo_words.prompt import build_extended_prompt, build_prompt, extract_answe
 
 TARGET_NAME = "Russian"
 LANGUAGES = load_languages(REPO / "languages.example.toml")
-OPENAI = ("https://api.openai.com/v1", "OPENAI_API_KEY")
-ANTHROPIC = ("https://api.anthropic.com/v1", "ANTHROPIC_API_KEY")
+# Base URL, key, and the provider API llmbroker's paid catalog calls it through.
+OPENAI = ("https://api.openai.com/v1", "OPENAI_API_KEY", "responses")
+ANTHROPIC = ("https://api.anthropic.com/v1", "ANTHROPIC_API_KEY", "chat")
 
 # USD per million tokens: input, output. Priority doubles OpenAI's standard rate.
 PRICES = {
@@ -60,7 +62,7 @@ MONTHLY_CALLS = {"card": 462, "detail": 17}
 @dataclass(frozen=True)
 class Arm:
     label: str
-    endpoint: tuple[str, str]
+    endpoint: tuple[str, str, str]
     model: str
     params: dict = field(default_factory=dict)
 
@@ -169,8 +171,9 @@ def prompt_for(job: str, fixture: Fixture) -> str:
 
 
 async def call(http: httpx.AsyncClient, arm: Arm, prompt: str, timeout: float) -> dict:
-    base_url, key_ref = arm.endpoint
-    url, headers, body = build_chat_request(
+    base_url, key_ref, api = arm.endpoint
+    wire = wire_for(api)
+    url, headers, body = wire.build_request(
         base_url,
         arm.model,
         os.environ[key_ref],
@@ -188,11 +191,13 @@ async def call(http: httpx.AsyncClient, arm: Arm, prompt: str, timeout: float) -
             if resp.status_code >= ERROR_FLOOR:
                 detail = (await resp.aread()).decode(errors="replace")[:DETAIL_SNIPPET]
                 raise provider_error(resp.status_code, detail, resp.headers)
-            async for chunk in aiter_chat_chunks(resp, arm.model):
-                delta, _ = parse_stream_chunk(chunk, arm.model)
-                granted = chunk.get("service_tier") or granted
-                if isinstance(chunk.get("usage"), dict):
-                    usage = chunk["usage"]
+            async for chunk in aiter_chat_chunks(resp, arm.model, wire):
+                delta, _, _ = parse_stream_chunk(chunk, arm.model, wire)
+                # Responses reports usage and the granted tier on its final event's response.
+                carrier = chunk["response"] if isinstance(chunk.get("response"), dict) else chunk
+                granted = carrier.get("service_tier") or granted
+                if isinstance(carrier.get("usage"), dict):
+                    usage = carrier["usage"]
                 if delta:
                     if first is None:
                         first = time.monotonic() - started
@@ -257,10 +262,11 @@ async def run(args: argparse.Namespace) -> None:
 def _tokens(usage: dict | None) -> tuple[int, int, int]:
     if not usage:
         return 0, 0, 0
-    details = usage.get("completion_tokens_details") or {}
+    # Chat completions and Responses name the same three counts differently.
+    details = usage.get("completion_tokens_details") or usage.get("output_tokens_details") or {}
     return (
-        int(usage.get("prompt_tokens") or 0),
-        int(usage.get("completion_tokens") or 0),
+        int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0),
+        int(usage.get("completion_tokens") or usage.get("output_tokens") or 0),
         int(details.get("reasoning_tokens") or 0),
     )
 

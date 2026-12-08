@@ -512,7 +512,7 @@ sample a the first ten answers took under 1.4 s each and the rest 3 to 12 s (med
 A lookup the reader asked for is asked of the paid model whenever the pool's main model
 does not answer it and the paid step is open to it, with a paid key set and the day's
 cap not spent, so the same 68 reverse calls were bought from it on 2026-10-13:
-gpt-5.6-luna, the model the paid step asks by default. Every call was answered and every
+gpt-5.6-luna, which the paid step's default alias `gpt-fast` named then. Every call was answered and every
 answer could be read. It is slower: a median of 5.6 s, p90 11.3 s, the slowest 20.5 s,
 none past the 25-second budget.
 

@@ -38,7 +38,7 @@ async def test_the_named_alias_is_the_model_asked_for():
 
 async def test_the_callers_request_parameters_reach_the_model_untouched():
     broker = FakeBroker(client=FakeDirectClient())
-    params = {"reasoning_effort": "none", "service_tier": "priority"}
+    params = {"reasoning_effort": "low", "service_tier": "priority"}
     await drain(stream_api(broker, "gpt", "prompt", params=params))
     assert broker.client.calls[0]["params"] == params
 

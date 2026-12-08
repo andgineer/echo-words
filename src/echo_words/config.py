@@ -51,7 +51,7 @@ class Settings(BaseSettings):
     # checking the other.
     detail_model: str = "gpt"
     detail_params: dict[str, str | int | float | bool] = Field(
-        default_factory=lambda: {"reasoning_effort": "none", "service_tier": "priority"},
+        default_factory=lambda: {"reasoning_effort": "low", "service_tier": "priority"},
     )
     # The pool models whose reverse lookups are kept; empty keeps every model's.
     reverse_pool_models: Annotated[list[str], NoDecode] = Field(
