@@ -48,7 +48,7 @@ did not answer it. Without it, the deeper article says it is unavailable, a card
 the pool failed shows the failure, and a lookup keeps the answer of whichever
 free model gave one.
 
-It costs little. A deeper article costs about $0.036, so a dollar buys about 28
+It costs little. A deeper article costs about $0.015, so a dollar buys about 65
 of them, and a paid card or lookup costs a fraction of a cent. A card goes to
 the paid model only when the free pool fails to answer it, or when you ask for
 the paid model on a failed card. A word or sentence typed in your own language —
