@@ -278,10 +278,17 @@ def _health_check(c: Context) -> None:
 def _resolve_commit(c: Context, ref: str) -> str:
     """Pin the ref to one commit so the server cannot race a moving branch."""
     revision = shlex.quote(f"{ref}^{{commit}}")
-    return c.run(
+    result = c.run(
         f"git rev-parse --verify --end-of-options {revision}",
         hide=True,
-    ).stdout.strip()
+        warn=True,
+    )
+    if result.failed:
+        raise RuntimeError(
+            f"--ref={ref} does not resolve to a commit locally: "
+            "a typo, or a tag or branch not created or fetched yet.",
+        )
+    return result.stdout.strip()
 
 
 def _remote_deploy_script(commit: str) -> str:

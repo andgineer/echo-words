@@ -150,8 +150,9 @@ def test_documented_keys_follow_the_installed_free_preset():
 
 
 class _Result:
-    def __init__(self, stdout=""):
+    def __init__(self, stdout="", failed=False):
         self.stdout = stdout
+        self.failed = failed
 
 
 @pytest.mark.parametrize(("sync", "env"), [(False, {"ECHOWORDS_ANKI_SYNC": "false"}), (True, {})])
@@ -180,6 +181,16 @@ class _Context:
     def run(self, command, **_kwargs):
         self.commands.append(command)
         return _Result(next(self.outputs))
+
+
+class _FailingContext:
+    def __init__(self):
+        self.commands = []
+
+    def run(self, command, **kwargs):
+        self.commands.append(command)
+        assert kwargs.get("warn") is True
+        return _Result("", failed=True)
 
 
 def test_resolve_commit_pins_the_ref_without_reading_the_local_checkout():
@@ -486,6 +497,22 @@ def test_logs_follow_prints_a_line_while_ssh_still_runs(monkeypatch, tmp_path):
     tasks.logs.body(_task_context(), follow=True)
 
     assert terminal.getvalue() == first + second
+
+
+def test_deploy_names_a_ref_that_does_not_resolve_before_touching_the_server(monkeypatch, tmp_path):
+    remote_scripts = []
+    deploy_env = tmp_path / ".env"
+    deploy_env.write_text("ECHOWORDS_DEPLOY_HOST=ubuntu@198.51.100.7\n")
+    monkeypatch.setattr(tasks, "DEPLOY_ENV", deploy_env)
+    monkeypatch.setattr(tasks, "_ssh", lambda _context, script: remote_scripts.append(script))
+    monkeypatch.setattr(tasks, "_sync_deploy_env", lambda _context: pytest.fail("no upload"))
+    context = _FailingContext()
+
+    with pytest.raises(RuntimeError, match=r"--ref=v1\.18\.1 does not resolve to a commit"):
+        tasks.deploy.body(context, ref="v1.18.1")
+
+    assert context.commands == ["git rev-parse --verify --end-of-options 'v1.18.1^{commit}'"]
+    assert remote_scripts == []
 
 
 def test_deploy_checks_the_local_secrets_before_touching_the_server(monkeypatch):
