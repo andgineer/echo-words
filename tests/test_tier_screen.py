@@ -131,3 +131,37 @@ async def test_an_arm_is_asked_through_the_api_its_provider_speaks(
         assert body["reasoning"] == {"effort": "low"}
         assert body["service_tier"] == "priority"
         assert record["service_tier"] == "priority"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("label", "model", "effort"),
+    [
+        ("astra-low-prio", "gpt-6.2-astra", "low"),
+        ("sol62-low-prio", "gpt-6.2-sol", "low"),
+        ("luna6-none-prio", "gpt-6-luna", "none"),
+        ("luna6-low-prio", "gpt-6-luna", "low"),
+    ],
+)
+async def test_a_gpt6_arm_asks_its_model_for_its_effort_at_priority(
+    monkeypatch, label, model, effort
+):
+    arm = screen.ARMS_BY_LABEL[label]
+    monkeypatch.setenv(arm.endpoint[1], "fake-key")
+    seen: list[tuple[str, dict]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append((request.url.path, json.loads(request.content)))
+        return httpx.Response(
+            200, headers={"content-type": "text/event-stream"}, content=RESPONSES_STREAM
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+        await screen.call(http, arm, "prompt", timeout=5.0)
+
+    ((sent_path, body),) = seen
+    assert sent_path == "/v1/responses"
+    assert body["model"] == model
+    assert body["reasoning"] == {"effort": effort}
+    assert body["service_tier"] == "priority"
+    assert "reasoning_effort" not in body
