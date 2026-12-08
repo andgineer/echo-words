@@ -910,8 +910,8 @@ settings.
 
 **What was measured.** The production deeper-article prompt over the same 24 words as
 the 2026-09-21 measurement below — eight each of English, German and Serbian — through
-five configurations, all on priority processing, which OpenAI now reports as "fast": the
-three curated OpenAI aliases at effort `low`, `gpt-fast` also without reasoning, and
+five configurations, all on priority processing, which OpenAI reports as "fast" for the
+GPT-6 models and as "priority" for GPT-5.6 Sol: the three curated OpenAI aliases at effort `low`, `gpt-fast` also without reasoning, and
 GPT-5.6 Sol without reasoning as the anchor that ties this run to the earlier one. 120
 answers, none failed. Each language's 40 answers were read blind by a fresh reviewer,
 labels drawn afresh for every word, against the same 1–5 anchors as on 2026-09-21:
@@ -920,7 +920,7 @@ labels drawn afresh for every word, against the same 1–5 anchors as on 2026-09
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `gpt`, GPT-6.2 Astra, low | 4.38 | 4.12 | 4.25 | 4.75 | 0 | 0.93 / 1.19 s | 10.1 / 11.8 s | $0.050 |
 | **`gpt-mini`, GPT-6.2 Sol, low** | **4.17** | 3.88 | 4.25 | 4.38 | **0** | **0.55 / 0.65 s** | **6.47 / 7.21 s** | **$0.013** |
-| GPT-5.6 Sol, no reasoning (anchor) | 4.21 | 4.75 | 4.62 | 3.25 | 5 | 0.50 / 0.89 s | 5.68 / 6.72 s | $0.054 at today's price |
+| GPT-5.6 Sol, no reasoning (anchor) | 4.21 | 4.75 | 4.62 | 3.25 | 5 | 0.50 / 0.89 s | 5.68 / 6.72 s | $0.036 |
 | `gpt-fast`, GPT-6 Luna, low | 3.83 | 4.12 | 3.62 | 3.75 | 2 | 2.39 / 3.40 s | 5.28 / 7.55 s | $0.001 |
 | `gpt-fast`, GPT-6 Luna, no reasoning | 3.42 | 4.12 | 3.88 | 2.25 | 9 | 0.29 / 0.38 s | 3.81 / 4.34 s | $0.001 |
 
@@ -934,6 +934,10 @@ that defined the earlier choice is gone: 4.38 against the anchor's 3.25. GPT-6 L
 without reasoning is the fastest and the cheapest, and its Serbian, 2.25 with nine
 serious errors, rules it out; at `low` it reasons and starts at 2.4 s.
 
+The anchor's cost is priced at the rate the 2026-09-21 measurement used, $8 / $40 per
+million input / output tokens; at OpenAI's list price on 2026-12-08, $10 / $60, the same
+answers cost about $0.054 an article.
+
 **Effort `low` costs no time on GPT-6.2.** GPT-6.2 Astra and GPT-6.2 Sol at `low` spent
 zero reasoning tokens on all 24 calls each, so the first character arrives as fast as
 without reasoning. GPT-6 Luna at `low` did reason, 203–790 tokens a call, which is its
@@ -942,11 +946,33 @@ without reasoning. GPT-6 Luna at `low` did reason, 203–790 tokens a call, whic
 **Length.** Astra's articles were the shortest, 1988 characters at the median, against
 2116 for GPT-6.2 Sol and 2755 for the anchor.
 
-**Errors the reviewers found among the measured setups**, recorded rather than accepted:
-the government of `требати` and of `уживати` taught wrong, the hail sense of `град` given
-the city's root, and the Serbian `позор` called "dishonour". The prompt tension described
-below — an answer that names a source-language synonym or form only by its Russian
-meaning — showed again in all three languages.
+**The chosen setting's dominant defect is the prompt tension**, recorded rather than
+accepted: an answer that names a source-language near-synonym, collocation or principal
+part only by its Russian meaning, or will not name it at all. The reviewers flagged that
+on 22 of GPT-6.2 Sol's 24 answers, 19 of Astra's and 9 of GPT-6 Luna-at-`low`'s, against
+none of GPT-6 Luna-without-reasoning's and none of the anchor's. It is what holds GPT-6.2
+Sol's English and German below the anchor's, 3.88 against 4.75 and 4.25 against 4.62:
+its answers there are accurate and their reviewers' complaint is what they leave unnamed.
+The 2026-09-21 observation below applies to it. GPT-6.2 Sol at `low` spent no reasoning
+tokens, yet it behaves here like a reasoning configuration and resolves the conflict
+between "contrast near-synonyms" and "write only Russian" against the learner, so the
+conflict now shows under the shipped default. No prompt change has been measured against
+it.
+
+**Serious errors, by setup**, all of them Serbian. GPT-6 Luna without reasoning made 9:
+the government of `требати` taught wrong three times and of `уживати` twice, the hail
+sense of `град` given the city's root, an invented sense of `држати реч`, a wrong
+genitive plural of `клупа`, and an invented sense of `позориште`. The anchor made 5: an
+invented reflexive `уживати се` with an invented aspect pair and the wrong government
+for trust and rights, an invented sense of `свеједно`, and `судијска клупа` calqued from
+the English *bench*. GPT-6 Luna at `low` made 2: the Serbian `позор` called "dishonour",
+and `Треба ми књиге` taught as the norm. GPT-6.2 Sol and Astra made none.
+
+**What GPT-6.2 Sol still gets wrong**, short of serious: the two words spelt `град`
+described as differing in tone where they differ in length, with a mixed-script
+"rapidую" in the same answer; `уживљавати се` listed as a sense of `уживати` before being
+called a different verb; and `petrichor` said to carry no pleasantness, which
+dictionaries dispute.
 
 **Cost.** At the 17 articles a month the production host served in the 30 days to
 2026-09-21, $0.013 an article is about $0.22 a month.
@@ -956,8 +982,9 @@ The results are in the git-ignored `experiments/.bench-tier-2026-12-08/`.
 ### Measured 2026-09-21: the GPT-5.6 generation
 
 The aliases in this measurement named the GPT-5.6 models of the time: `gpt` GPT-5.6 Sol,
-`gpt-mini` GPT-5.6 Terra and `gpt-fast` GPT-5.6 Luna. On that generation GPT-5.6 Sol
-without reasoning, on priority processing, was the choice.
+`gpt-mini` GPT-5.6 Terra and `gpt-fast` GPT-5.6 Luna. On that generation the
+measurement put GPT-5.6 Sol without reasoning, on priority processing, ahead of every
+configuration that starts within about a second.
 
 **What the reader had.** In production the deeper article asked `gpt-fast` at its default
 reasoning effort. Over the 11 timed calls of 2026-09-12..17 the first character arrived

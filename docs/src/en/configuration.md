@@ -115,8 +115,10 @@ not change `ECHOWORDS_TARGET_LANG` — the language your cards are written in.
 Which keys to get, and where to write them, is on [Your keys](keys.md).
 
 The deeper article's model and its parameters are one choice. The defaults ask
-OpenAI for the lowest reasoning effort its model accepts and priority processing,
-which is what makes the article start within a second and finish in under ten; pointing `ECHOWORDS_DETAIL_MODEL` at another provider means
+OpenAI for the lowest reasoning effort its model accepts and priority processing.
+With the default model that makes the article start within a second and finish
+in under ten; a larger model on the same parameters can take longer. Pointing
+`ECHOWORDS_DETAIL_MODEL` at another provider means
 writing that provider's parameters into `ECHOWORDS_DETAIL_PARAMS`, or `{}` for
 its defaults.
 
