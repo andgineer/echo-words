@@ -31,6 +31,11 @@ def test_a_call_is_priced_at_the_tier_the_provider_granted():
     assert (granted, refused) == (8.00, 4.00)
 
 
+def test_a_fast_mode_grant_is_priced_as_priority():
+    fast = screen._cost(_record("luna6-none-prio", prompt=1_000_000, completion=0, tier="fast"))
+    assert fast == 0.20
+
+
 def test_reasoning_tokens_are_read_from_the_completion_details():
     usage = {
         "prompt_tokens": 300,

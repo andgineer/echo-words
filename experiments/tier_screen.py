@@ -284,7 +284,8 @@ def _tokens(usage: dict | None) -> tuple[int, int, int]:
 
 def _cost(record: dict) -> float:
     arm = ARMS_BY_LABEL[record["arm"]]
-    tier = "priority" if record.get("service_tier") == "priority" else "default"
+    # OpenAI renamed priority processing Fast mode; gpt-6 models report the grant as "fast".
+    tier = "priority" if record.get("service_tier") in ("priority", "fast") else "default"
     price_in, price_out = PRICES[(arm.model, tier)]
     prompt_tokens, completion_tokens, _ = _tokens(record.get("usage"))
     return (prompt_tokens * price_in + completion_tokens * price_out) / 1_000_000
