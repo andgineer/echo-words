@@ -170,3 +170,80 @@ async def test_a_gpt6_arm_asks_its_model_for_its_effort_at_priority(
     assert body["reasoning"] == {"effort": effort}
     assert body["service_tier"] == "priority"
     assert "reasoning_effort" not in body
+
+
+@pytest.mark.anyio
+async def test_the_standard_tier_sol_arm_asks_low_effort_and_no_tier(monkeypatch):
+    arm = screen.ARMS_BY_LABEL["sol62-low"]
+    monkeypatch.setenv(arm.endpoint[1], "fake-key")
+    seen: list[tuple[str, dict]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append((request.url.path, json.loads(request.content)))
+        return httpx.Response(
+            200, headers={"content-type": "text/event-stream"}, content=RESPONSES_STREAM
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+        await screen.call(http, arm, "prompt", timeout=5.0)
+
+    ((sent_path, body),) = seen
+    assert sent_path == "/v1/responses"
+    assert body["model"] == "gpt-6.2-sol"
+    assert body["reasoning"] == {"effort": "low"}
+    assert "service_tier" not in body
+    assert arm.tier == "default"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("label", "host", "path", "model", "key_ref"),
+    [
+        (
+            "haiku55",
+            "api.anthropic.com",
+            "/v1/chat/completions",
+            "claude-haiku-5-5",
+            "ANTHROPIC_API_KEY",
+        ),
+        (
+            "flash38",
+            "generativelanguage.googleapis.com",
+            "/v1beta/openai/chat/completions",
+            "gemini-3.8-flash",
+            "GEMINI_API_KEY",
+        ),
+    ],
+)
+async def test_a_cheaper_arm_asks_its_model_at_its_defaults(
+    monkeypatch, label, host, path, model, key_ref
+):
+    arm = screen.ARMS_BY_LABEL[label]
+    assert arm.endpoint[1] == key_ref
+    monkeypatch.setenv(key_ref, "fake-key")
+    seen: list[tuple[httpx.URL, dict]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append((request.url, json.loads(request.content)))
+        return httpx.Response(
+            200, headers={"content-type": "text/event-stream"}, content=CHAT_STREAM
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+        record = await screen.call(http, arm, "prompt", timeout=5.0)
+
+    ((url, body),) = seen
+    assert (url.host, url.path) == (host, path)
+    assert body["model"] == model
+    assert body["stream_options"] == {"include_usage": True}
+    assert not {"reasoning_effort", "reasoning", "service_tier", "thinking"} & body.keys()
+    assert record["text"] == "Глагол"
+    assert screen._tokens(record["usage"])[:2] == (10, 4)
+
+
+def test_a_run_record_names_the_prompt_it_asked():
+    fixture = screen.DETAIL_FIXTURES[0]
+    prompt = screen.prompt_for("detail", fixture)
+    assert screen.prompt_sha(prompt) == screen.prompt_sha(prompt)
+    assert screen.prompt_sha(prompt) != screen.prompt_sha(prompt + " ")
+    assert len(screen.prompt_sha(prompt)) == 12

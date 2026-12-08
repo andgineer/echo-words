@@ -1044,8 +1044,8 @@ Reasoning does buy fewer false statements — Sol at medium made none in 24, at 
 not the models': the reasoning configurations obey "write your entire answer in Russian,
 only the headword and examples stay in the source language" to the letter and will not
 name a near-synonym, a collocation or a principal part in the source language. The
-reviewers flagged that on 29 of Sol-at-medium's answers, 24 of Sol-at-low's and 27 of the
-shipped call's, against one of Sol-without-reasoning's. The instruction to contrast
+reviewers raised that flag 29 times over Sol-at-medium's 24 answers, 24 times over
+Sol-at-low's and 27 over the shipped call's, against once over Sol-without-reasoning's. The instruction to contrast
 near-synonyms and the instruction to write nothing but Russian conflict, and a model that
 thinks resolves the conflict against the learner. Under Sol without reasoning the
 conflict barely shows; a reasoning configuration for this job would need that sentence

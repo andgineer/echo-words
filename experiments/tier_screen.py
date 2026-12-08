@@ -16,6 +16,7 @@ Outside CI; it calls real models and spends real money.
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 import statistics
@@ -40,6 +41,7 @@ LANGUAGES = load_languages(REPO / "languages.example.toml")
 # Base URL, key, and the provider API llmbroker's paid catalog calls it through.
 OPENAI = ("https://api.openai.com/v1", "OPENAI_API_KEY", "responses")
 ANTHROPIC = ("https://api.anthropic.com/v1", "ANTHROPIC_API_KEY", "chat")
+GOOGLE = ("https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY", "chat")
 
 # USD per million tokens: input, output. Priority doubles OpenAI's standard rate.
 PRICES = {
@@ -59,6 +61,10 @@ PRICES = {
     ("claude-haiku-4-5", "default"): (1.00, 5.00),
     ("claude-sonnet-5", "default"): (2.00, 10.00),
     ("claude-opus-5", "default"): (5.00, 25.00),
+    # Read off Anthropic's pricing page on 2026-12-08, the rate for prompts up to 100k tokens.
+    ("claude-haiku-5-5", "default"): (0.10, 0.50),
+    # Read off Google's pricing page on 2026-12-08; it doubles on 2027-01-01.
+    ("gemini-3.8-flash", "default"): (0.75, 3.75),
 }
 
 # Calls a month on the production host, read off its journal and service log for
@@ -103,6 +109,7 @@ ARMS = [
     Arm("sol-medium-prio", OPENAI, "gpt-5.6-sol", _effort("medium", priority=True)),
     Arm("astra-low-prio", OPENAI, "gpt-6.2-astra", _effort("low", priority=True)),
     Arm("sol62-low-prio", OPENAI, "gpt-6.2-sol", _effort("low", priority=True)),
+    Arm("sol62-low", OPENAI, "gpt-6.2-sol", _effort("low")),
     Arm("luna6-none-prio", OPENAI, "gpt-6-luna", _effort("none", priority=True)),
     Arm("luna6-low-prio", OPENAI, "gpt-6-luna", _effort("low", priority=True)),
     Arm("haiku", ANTHROPIC, "claude-haiku-4-5"),
@@ -112,6 +119,8 @@ ARMS = [
     Arm("sonnet-nothink", ANTHROPIC, "claude-sonnet-5", {"thinking": {"type": "disabled"}}),
     Arm("opus-low", ANTHROPIC, "claude-opus-5", {"reasoning_effort": "low"}),
     Arm("opus-nothink", ANTHROPIC, "claude-opus-5", {"thinking": {"type": "disabled"}}),
+    Arm("haiku55", ANTHROPIC, "claude-haiku-5-5"),
+    Arm("flash38", GOOGLE, "gemini-3.8-flash"),
 ]
 ARMS_BY_LABEL = {arm.label: arm for arm in ARMS}
 CARD_ARMS = ["luna-none", "luna-none-prio", "luna-low-prio", "terra-none-prio", "haiku", "sonnet-nothink"]
@@ -179,6 +188,10 @@ def prompt_for(job: str, fixture: Fixture) -> str:
         context=fixture.context,
         unit_intent=fixture.unit,
     )
+
+
+def prompt_sha(prompt: str) -> str:
+    return hashlib.sha256(prompt.encode()).hexdigest()[:12]
 
 
 async def call(http: httpx.AsyncClient, arm: Arm, prompt: str, timeout: float) -> dict:
@@ -257,8 +270,15 @@ async def run(args: argparse.Namespace) -> None:
                 if (label, fixture.id) in done:
                     continue
                 arm = ARMS_BY_LABEL[label]
-                record = await call(http, arm, prompt_for(args.job, fixture), args.timeout)
-                record = {"arm": label, "model": arm.model, "fixture": fixture.id, **record}
+                prompt = prompt_for(args.job, fixture)
+                record = await call(http, arm, prompt, args.timeout)
+                record = {
+                    "arm": label,
+                    "model": arm.model,
+                    "fixture": fixture.id,
+                    "prompt_sha": prompt_sha(prompt),
+                    **record,
+                }
                 with results_path(out, args.job, args.tag).open("a") as fh:
                     fh.write(json.dumps(record, ensure_ascii=False) + "\n")
                 status = record.get("error") or f"{len(record['text'])} chars"

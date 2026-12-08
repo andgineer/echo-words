@@ -364,9 +364,11 @@ _NO_CONTEXT_RULE = "Do not add a field selecting a contextual sense."
 _EXTENDED_PROMPT = """You are a lexicographer. The word below is in {source_lang}.
 Analyse it in depth: {word}
 
-WRITE YOUR ENTIRE ANSWER IN {target_lang}, and in no other language. Only the
-headword and example sentences stay in {source_lang}, and every example is
-followed by its {target_lang} translation.
+WRITE THE ARTICLE IN {target_lang}, and its prose in no other language. Every
+{source_lang} word it discusses — the headword, its forms, near-synonyms,
+collocations, the prepositions it takes — is written out in {source_lang}, and
+may be followed by a {target_lang} gloss. Example sentences stay in
+{source_lang}, each followed by its {target_lang} translation.
 
 {context_note}The reader has already seen the short entry and wants more of it,
 not a monograph. Add what the short entry left out: senses it did not cover,

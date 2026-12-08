@@ -297,6 +297,19 @@ def test_oversized_complete_answer_is_rejected_before_payload_parsing(
     assert extract_answer(raw, "bank", languages["en"]) is None
 
 
+def test_the_deeper_article_writes_the_words_it_discusses_in_their_own_language(languages):
+    """Told that only the headword and examples stay in the source language, models
+    named near-synonyms and collocations by their Russian meaning alone."""
+    prompt = build_extended_prompt(languages["de"], "bekommen", "Russian")
+
+    assert "WRITE THE ARTICLE IN Russian, and its prose in no other language." in prompt
+    assert "Every\nDeutsch word it discusses" in prompt
+    assert "is written out in Deutsch" in prompt
+    assert "may be followed by a Russian gloss" in prompt
+    assert "Example sentences stay in\nDeutsch, each followed by its Russian translation." in prompt
+    assert "Only the\nheadword and example sentences" not in prompt
+
+
 def test_extended_prompt_has_no_compact_contract(languages):
     prompt = build_extended_prompt(languages["en"], "bank", "Russian", context="the bank")
     assert "lexicographer" in prompt
