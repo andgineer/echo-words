@@ -924,13 +924,13 @@ the source language, from the GPT-6 measurement below, were mixed into the same 
 so each word had five answers side by side. Each language's 40 answers were read blind by
 a fresh reviewer, labels drawn afresh for every word:
 
-| setup | quality /5 | en | de | sr | serious errors / 24 | names words only by their Russian meaning | first character, median / p90 | whole article, median / p90 | per article |
+| setup | quality /5 | en | de | sr | serious errors, on how many of 24 answers | names words only by their Russian meaning | first character, median / p90 | whole article, median / p90 | per article |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **`gpt-mini`, GPT-6.2 Sol, low, priority** | **4.83** | 5.00 | 5.00 | 4.50 | **1** | **0 / 24** | **0.46 / 0.66 s** | **6.42 / 6.86 s** | **$0.015** |
-| `gpt-mini`, GPT-6.2 Sol, low, standard tier | 4.50 | 5.00 | 4.75 | 3.75 | 3 | 0 / 24 | 0.89 / 1.28 s | 17.4 / 27.0 s | $0.008 |
-| `gpt-fast`, GPT-6 Luna, low, priority | 3.92 | 3.88 | 3.75 | 4.12 | 2 | 0 / 24 | 2.62 / 3.52 s | 5.55 / 6.97 s | $0.001 |
+| **`gpt-mini`, GPT-6.2 Sol, low, priority** | **4.83** | 5.00 | 5.00 | 4.50 | **1 on 1** | **0 / 24** | **0.46 / 0.66 s** | **6.42 / 6.86 s** | **$0.015** |
+| `gpt-mini`, GPT-6.2 Sol, low, standard tier | 4.50 | 5.00 | 4.75 | 3.75 | 3 on 3 | 0 / 24 | 0.89 / 1.28 s | 17.4 / 27.0 s | $0.008 |
+| `gpt-fast`, GPT-6 Luna, low, priority | 3.92 | 3.88 | 3.75 | 4.12 | 2 on 2 | 0 / 24 | 2.62 / 3.52 s | 5.55 / 6.97 s | $0.001 |
 | `gpt-mini`, GPT-6.2 Sol, low, priority, headword-and-examples prompt | 3.33 | 3.00 | 3.38 | 3.62 | 0 | 24 / 24 | as below | as below | $0.013 |
-| `gpt-fast`, GPT-6 Luna, no reasoning, priority | 2.96 | 3.25 | 3.12 | 2.50 | 13 | 0 / 24 | 0.28 / 0.47 s | 3.78 / 4.44 s | $0.001 |
+| `gpt-fast`, GPT-6 Luna, no reasoning, priority | 2.96 | 3.25 | 3.12 | 2.50 | 13 on 9 | 0 / 24 | 0.28 / 0.47 s | 3.78 / 4.44 s | $0.001 |
 
 Paired differences over the 24 words, with 95% bootstrap intervals:
 
@@ -951,16 +951,17 @@ not comparable, and the paired differences within a run are.
 
 **No cheaper measured setup holds the quality.** `gpt-fast` at `low` costs a tenth as
 much and reads 0.92 lower, and it reasons, so it starts at 2.6 s. `gpt-fast` without
-reasoning is the fastest and reads 1.88 lower, with 13 serious errors in 24 answers, 7 of
-them Serbian. The standard tier halves `gpt-mini`'s cost but takes 17.4 s at the median
-and 27.0 s at the p90 to complete the article, which misses the functional description's
-"complete in under ten".
+reasoning is the fastest and reads 1.88 lower, with 13 serious errors on 9 of its 24
+answers, 7 of the errors Serbian. The standard tier halves `gpt-mini`'s cost but takes
+17.4 s at the median and 27.0 s at the p90 to complete the article, which misses the
+functional description's "complete in under ten".
 
 **Unmeasured: Haiku 5.5 and Gemini 3.8 Flash.** Both were arms of this run and neither
 answered. Haiku's one call was refused with HTTP 400; the provider's message, seen during
 the run but not kept, said the account's credit balance was too low. The only Gemini key
 is on the free tier, whose daily quota was exhausted: of Flash's 49 calls, 29 were
-refused as rate-limited (429), 16 as unavailable (503), and 4 timed out. Whether either holds the quality at a lower price is unknown.
+refused as rate-limited (429), 16 as unavailable (503), and 4 timed out. Whether either
+holds the quality at a lower price is unknown.
 
 **What `gpt-mini` still gets wrong under this prompt.** One serious error, Serbian: on
 `уживати` it invents a construction `уживати се у` with the accusative and a perfective
@@ -1116,12 +1117,14 @@ Reasoning does buy fewer false statements — Sol at medium made none in 24, at 
 not the models': the reasoning configurations obey "write your entire answer in Russian,
 only the headword and examples stay in the source language" to the letter and will not
 name a near-synonym, a collocation or a principal part in the source language. The
-reviewers raised that Russian-only naming on 19 of Sol-at-medium's 24 answers, 18 of
-Sol-at-low's and 19 of the shipped call's, against none of Sol-without-reasoning's. The
-instruction to contrast near-synonyms and the instruction to write nothing but Russian conflict, and a model that
-thinks resolves the conflict against the learner. Under Sol without reasoning the
-conflict barely shows. The article's language rule, at the head of the deeper-article
-section, resolves the conflict in the prompt itself; its 2026-12-08 measurement is above.
+reviewers' notes complain that near-synonyms, forms or collocations are given only in
+Russian or never named in the source language on 22 of Sol-at-medium's 24 answers, 22 of
+Sol-at-low's and 19 of the shipped call's, against one of Sol-without-reasoning's. The
+instruction to contrast near-synonyms and the instruction to write nothing but Russian
+conflict, and a model that thinks resolves the conflict against the learner. Under Sol
+without reasoning the conflict barely shows. The article's language rule, at the head of
+the deeper-article section, resolves the conflict in the prompt itself; its 2026-12-08
+measurement is above.
 
 **What Sol without reasoning still gets wrong**, recorded rather than accepted: Serbian is
 its weakest language (3.50), and four of its five serious errors are Serbian — the
