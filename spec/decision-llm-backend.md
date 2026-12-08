@@ -906,6 +906,77 @@ vocabulary and mean nothing to another one. The card's step-up and the card rebu
 `gpt-fast` at its defaults, because no card-level answer has been measured at these
 settings.
 
+**The article names the source-language words it discusses in their own language.** Its
+prose is in the target language and in no other, while every source-language word it
+discusses — the headword, its forms, near-synonyms, collocations, the prepositions it
+takes — is written out in the source language, optionally followed by a gloss; examples
+stay in the source language, each followed by its translation. An article that contrasts
+near-synonyms is useless to a learner who cannot see which words are being contrasted.
+
+### Measured 2026-12-08: the prompt that names source-language words
+
+**What was measured.** The production deeper-article prompt, with the language rule
+above, over the same 24 words and the same 1–5 anchors as the GPT-6 measurement below,
+through four setups: `gpt-mini` at `low` on priority and on the standard tier, and
+`gpt-fast` at `low` and without reasoning, both on priority. 96 answers, none failed. The
+24 `gpt-mini` answers asked under the prompt that kept only the headword and examples in
+the source language, from the GPT-6 measurement below, were mixed into the same packets,
+so each word had five answers side by side. Each language's 40 answers were read blind by
+a fresh reviewer, labels drawn afresh for every word:
+
+| setup | quality /5 | en | de | sr | serious errors / 24 | names words only by their Russian meaning | first character, median / p90 | whole article, median / p90 | per article |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`gpt-mini`, GPT-6.2 Sol, low, priority** | **4.83** | 5.00 | 5.00 | 4.50 | **1** | **0 / 24** | **0.46 / 0.66 s** | **6.42 / 6.86 s** | **$0.015** |
+| `gpt-mini`, GPT-6.2 Sol, low, standard tier | 4.50 | 5.00 | 4.75 | 3.75 | 3 | 0 / 24 | 0.89 / 1.28 s | 17.4 / 27.0 s | $0.008 |
+| `gpt-fast`, GPT-6 Luna, low, priority | 3.92 | 3.88 | 3.75 | 4.12 | 2 | 0 / 24 | 2.62 / 3.52 s | 5.55 / 6.97 s | $0.001 |
+| `gpt-mini`, GPT-6.2 Sol, low, priority, headword-and-examples prompt | 3.33 | 3.00 | 3.38 | 3.62 | 0 | 24 / 24 | as below | as below | $0.013 |
+| `gpt-fast`, GPT-6 Luna, no reasoning, priority | 2.96 | 3.25 | 3.12 | 2.50 | 13 | 0 / 24 | 0.28 / 0.47 s | 3.78 / 4.44 s | $0.001 |
+
+Paired differences over the 24 words, with 95% bootstrap intervals:
+
+| comparison | difference |
+|---|---:|
+| `gpt-mini` on priority: this prompt − the headword-and-examples prompt | +1.50 [+1.12, +1.79] |
+| this prompt, priority: `gpt-mini` low − `gpt-fast` low | +0.92 [+0.50, +1.33] |
+| this prompt, priority: `gpt-mini` low − `gpt-fast` without reasoning | +1.88 [+1.46, +2.29] |
+| this prompt, `gpt-mini` low: priority − standard tier | +0.33 [+0.04, +0.67] |
+
+**The language rule is what moved the score.** No answer under this prompt names a
+source-language word only by its Russian meaning, against all 24 of the same model's
+answers under the headword-and-examples prompt, and the paired gain on `gpt-mini` is
++1.50. The headword-and-examples answers are the very texts scored 4.17 in the GPT-6
+measurement below; read next to answers that name the words, they score 3.33. Reviewers
+score an answer against the ones beside it, so the absolute numbers of the two runs are
+not comparable, and the paired differences within a run are.
+
+**No cheaper measured setup holds the quality.** `gpt-fast` at `low` costs a tenth as
+much and reads 0.92 lower, and it reasons, so it starts at 2.6 s. `gpt-fast` without
+reasoning is the fastest and reads 1.88 lower, with 13 serious errors in 24 answers, 7 of
+them Serbian. The standard tier halves `gpt-mini`'s cost but takes 17.4 s at the median
+and 27.0 s at the p90 to complete the article, which misses the functional description's
+"complete in under ten".
+
+**Unmeasured: Haiku 5.5 and Gemini 3.8 Flash.** Both were arms of this run and neither
+answered: the Anthropic account had no credit, and the only Gemini key is on the free
+tier, whose daily quota was exhausted: every call was refused as rate-limited or
+unavailable, or timed out. Whether either holds the quality at a lower price is unknown.
+
+**What `gpt-mini` still gets wrong under this prompt.** One serious error, Serbian: on
+`уживати` it invents a construction `уживати се у` with the accusative and a perfective
+`уживети се`, where the verb meaning "to get into a role" is `уживљавати се`. Short of
+serious: it gives `држати реч` a second sense "to make a speech", supported only by
+`одржати уводну реч`, which it does cite. The other 22 answers drew no error from their
+reviewers. The standard tier's three serious errors are Serbian too: an invented idiom
+`држати некоме реч` for lecturing someone, the Serbian `позор` called "shame" where it
+means attention, and the same invented `уживати се у улогу`. `gpt-fast` at `low` made
+two, both German: `bekommen` taught as "to suit", and an invented `die Nase voll Arbeit
+haben`.
+
+**Cost.** At the 17 articles a month the production host served in the 30 days to
+2026-09-21, $0.015 an article is about $0.25 a month. The run cost about $0.59.
+
+The results are in the git-ignored `experiments/.bench-tier-2026-12-08-prompt/`.
+
 ### Measured 2026-12-08: the GPT-6 generation
 
 **What was measured.** The production deeper-article prompt over the same 24 words as
@@ -946,18 +1017,18 @@ without reasoning. GPT-6 Luna at `low` did reason, 203–790 tokens a call, whic
 **Length.** Astra's articles were the shortest, 1988 characters at the median, against
 2116 for GPT-6.2 Sol and 2755 for the anchor.
 
-**The chosen setting's dominant defect is the prompt tension**, recorded rather than
-accepted: an answer that names a source-language near-synonym, collocation or principal
-part only by its Russian meaning, or will not name it at all. The reviewers flagged that
-on 22 of GPT-6.2 Sol's 24 answers, 19 of Astra's and 9 of GPT-6 Luna-at-`low`'s, against
-none of GPT-6 Luna-without-reasoning's and none of the anchor's. It is what holds GPT-6.2
-Sol's English and German below the anchor's, 3.88 against 4.75 and 4.25 against 4.62:
-its answers there are accurate and their reviewers' complaint is what they leave unnamed.
-The 2026-09-21 observation below applies to it. GPT-6.2 Sol at `low` spent no reasoning
-tokens, yet it behaves here like a reasoning configuration and resolves the conflict
-between "contrast near-synonyms" and "write only Russian" against the learner, so the
-conflict now shows under the shipped default. No prompt change has been measured against
-it.
+**The dominant defect of this run was the prompt's language rule.** This run asked the
+prompt that kept only the headword and examples in the source language. Under it an
+answer named a source-language near-synonym, collocation or principal part only by its
+Russian meaning, or did not name it at all. The reviewers flagged that on 22 of GPT-6.2
+Sol's 24 answers, 19 of Astra's and 9 of GPT-6 Luna-at-`low`'s, against none of GPT-6
+Luna-without-reasoning's and none of the anchor's. It is what holds GPT-6.2 Sol's English
+and German below the anchor's here, 3.88 against 4.75 and 4.25 against 4.62: its answers
+there are accurate and their reviewers' complaint is what they leave unnamed. GPT-6.2 Sol
+at `low` spent no reasoning tokens, yet it behaved like the reasoning configurations of
+2026-09-21 below and resolved the conflict between "contrast near-synonyms" and "write
+only Russian" against the learner. The prompt the article asks names those words in the
+source language; its measurement is the subsection above, where the flag stands at 0 of 24.
 
 **Serious errors, by setup**, all of them Serbian. GPT-6 Luna without reasoning made 9:
 the government of `требати` taught wrong three times and of `уживати` twice, the hail
@@ -1048,8 +1119,8 @@ reviewers raised that flag 29 times over Sol-at-medium's 24 answers, 24 times ov
 Sol-at-low's and 27 over the shipped call's, against once over Sol-without-reasoning's. The instruction to contrast
 near-synonyms and the instruction to write nothing but Russian conflict, and a model that
 thinks resolves the conflict against the learner. Under Sol without reasoning the
-conflict barely shows; a reasoning configuration for this job would need that sentence
-changed first, and measured.
+conflict barely shows. The article's language rule, at the head of the deeper-article
+section, resolves the conflict in the prompt itself; its 2026-12-08 measurement is above.
 
 **What Sol without reasoning still gets wrong**, recorded rather than accepted: Serbian is
 its weakest language (3.50), and four of its five serious errors are Serbian — the
@@ -1347,10 +1418,9 @@ defects in `decision-card-shapes.md`.
   model where a language asks for it, the pool kept as the fallback and
   the default, since no metered API may be required to run the app. The
   judgement would stay on the pool whatever wins.
-- For the deeper article: the extended prompt's "entire answer in
-  Russian" sentence changed so a near-synonym may be named in the source
-  language, and measured. The conflict showed in all three languages on
-  2026-12-08 as well.
+- For the deeper article: Haiku 5.5 or Gemini 3.8 Flash, unmeasured for
+  want of credit and of quota, measured under the current prompt and
+  holding `gpt-mini`'s quality within its timing at a lower price.
 
 The harness is `experiments/backend_bench.py`; it is outside CI, calls
 real models, and its paid phase spends real money.
