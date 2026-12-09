@@ -1,1 +1,0 @@
-WARNING  echo_words.audio:audio.py:407 no edge-tts voice speaks bg; 'здравей' stays silent
