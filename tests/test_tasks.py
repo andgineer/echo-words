@@ -9,7 +9,8 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from invoke import Config, Context
+from invoke import Config, Context, Program
+from invoke.exceptions import Exit
 from invoke.runners import Runner
 
 _SPEC = importlib.util.spec_from_file_location(
@@ -356,12 +357,18 @@ def test_deploy_host_env_var_overrides_the_file(monkeypatch, tmp_path):
 
 
 def test_deploy_host_rejects_a_missing_file_and_an_unedited_placeholder(monkeypatch, tmp_path):
-    with pytest.raises(RuntimeError, match="Copy"):
+    with pytest.raises(
+        Exit, match=r"Missing .*\. Copy .* to it and set ECHOWORDS_DEPLOY_HOST"
+    ) as missing:
         tasks._deploy_host()
+    assert missing.value.code == 1
 
     _write_deploy_env(monkeypatch, tmp_path, "ECHOWORDS_DEPLOY_HOST=ubuntu@<PUBLIC_IP>\n")
-    with pytest.raises(RuntimeError, match="ssh destination"):
+    with pytest.raises(
+        Exit, match=r"Set ECHOWORDS_DEPLOY_HOST in .* ssh destination"
+    ) as placeholder:
         tasks._deploy_host()
+    assert placeholder.value.code == 1
 
 
 def test_ssh_leaves_this_terminal_stdin_to_the_task_that_asks_for_it(monkeypatch, tmp_path):
@@ -508,8 +515,12 @@ def test_deploy_names_a_ref_that_does_not_resolve_before_touching_the_server(mon
     monkeypatch.setattr(tasks, "_sync_deploy_env", lambda _context: pytest.fail("no upload"))
     context = _FailingContext()
 
-    with pytest.raises(RuntimeError, match=r"--ref=v1\.18\.1 does not resolve to a commit"):
+    with pytest.raises(
+        Exit, match=r"--ref=v1\.18\.1 does not resolve to a commit locally"
+    ) as error:
         tasks.deploy.body(context, ref="v1.18.1")
+
+    assert error.value.code == 1
 
     assert context.commands == ["git rev-parse --verify --end-of-options 'v1.18.1^{commit}'"]
     assert remote_scripts == []
@@ -521,10 +532,58 @@ def test_deploy_checks_the_local_secrets_before_touching_the_server(monkeypatch)
     monkeypatch.setattr(tasks, "_ssh", lambda _context, script: remote_scripts.append(script))
     monkeypatch.setattr(tasks, "_resolve_commit", lambda _context, _ref: "a" * 40)
 
-    with pytest.raises(RuntimeError, match="Copy"):
+    with pytest.raises(Exit, match="Copy"):
         tasks.deploy.body(_Context([]), ref="main")
 
     assert remote_scripts == []
+
+
+def test_deploy_requires_a_ref():
+    with pytest.raises(
+        Exit, match=r"--ref is required, for example: inv deploy --ref=main"
+    ) as error:
+        tasks.deploy.body(_Context([]), ref="")
+
+    assert error.value.code == 1
+
+
+def test_deploy_with_the_host_from_the_environment_still_needs_the_secrets_file(monkeypatch):
+    monkeypatch.setenv("ECHOWORDS_DEPLOY_HOST", "ubuntu@198.51.100.7")
+    monkeypatch.setattr(tasks, "_ssh", lambda _context, _script: pytest.fail("no remote call"))
+
+    with pytest.raises(Exit, match=r"Create .*\.env from .* before deploying\.") as error:
+        tasks.deploy.body(_Context([]), ref="main")
+
+    assert error.value.code == 1
+
+
+def test_sync_deploy_env_needs_the_secrets_file(monkeypatch):
+    monkeypatch.setattr(tasks, "_ssh", lambda _context, _script: pytest.fail("no remote call"))
+
+    with pytest.raises(Exit, match=r"Create .*\.env from .* before deploying\.") as error:
+        tasks._sync_deploy_env(_Context([]))
+
+    assert error.value.code == 1
+
+
+def test_build_needs_the_webapp_directory(monkeypatch, tmp_path):
+    monkeypatch.setattr(tasks, "WEBAPP_PATH", tmp_path / "webapp")
+
+    with pytest.raises(Exit, match=r"Cannot build the PWA: .*webapp/ is missing\.") as error:
+        tasks._run_build(_Context([]))
+
+    assert error.value.code == 1
+
+
+def test_an_operator_input_error_prints_its_message_without_a_traceback(capsys):
+    program = Program(namespace=tasks.namespace)
+
+    with pytest.raises(SystemExit) as exited:
+        program.run(["inv", "deploy"])
+
+    assert exited.value.code == 1
+    err = capsys.readouterr().err
+    assert err == "--ref is required, for example: inv deploy --ref=main\n"
 
 
 def test_setup_does_not_move_or_restart_an_existing_deployment(monkeypatch):

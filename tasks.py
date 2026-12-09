@@ -10,6 +10,7 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 from invoke import Collection, Context, task
+from invoke.exceptions import Exit
 from invoke.runners import Local
 
 from echo_words.config import Settings
@@ -179,7 +180,7 @@ def pre(c):
 
 def _run_build(c: Context):
     if not WEBAPP_PATH.is_dir():
-        raise RuntimeError(f"Cannot build the PWA: {WEBAPP_PATH}/ is missing.")
+        raise Exit(f"Cannot build the PWA: {WEBAPP_PATH}/ is missing.", code=1)
 
     lock = WEBAPP_PATH / "package-lock.json"
     node_lock = WEBAPP_PATH / "node_modules" / ".package-lock.json"
@@ -216,16 +217,18 @@ def _deploy_host() -> str:
     if override:
         return override
     if not DEPLOY_ENV.is_file():
-        raise RuntimeError(
+        raise Exit(
             f"Missing {DEPLOY_ENV}. Copy {DEPLOY_ENV_EXAMPLE} to it and set "
             "ECHOWORDS_DEPLOY_HOST to the VM's ssh destination, for example "
             "ubuntu@203.0.113.10.",
+            code=1,
         )
     host = (dotenv_values(DEPLOY_ENV).get("ECHOWORDS_DEPLOY_HOST") or "").strip()
     if not host or "<" in host:
-        raise RuntimeError(
+        raise Exit(
             f"Set ECHOWORDS_DEPLOY_HOST in {DEPLOY_ENV} to the VM's ssh destination, "
             "for example ubuntu@203.0.113.10.",
+            code=1,
         )
     return host
 
@@ -253,7 +256,7 @@ def _upload_service(c: Context) -> None:
 
 def _sync_deploy_env(c: Context) -> None:
     if not DEPLOY_ENV.is_file():
-        raise RuntimeError(f"Create {DEPLOY_ENV} from {DEPLOY_ENV_EXAMPLE} before deploying.")
+        raise Exit(f"Create {DEPLOY_ENV} from {DEPLOY_ENV_EXAMPLE} before deploying.", code=1)
     _ssh(c, f"mkdir -p {REMOTE_ROOT}/.deploy")
     c.run(f"scp {DEPLOY_ENV} {_deploy_host()}:{REMOTE_DEPLOY_ENV}")
     _ssh(c, f"chmod 600 {REMOTE_DEPLOY_ENV}")
@@ -284,9 +287,10 @@ def _resolve_commit(c: Context, ref: str) -> str:
         warn=True,
     )
     if result.failed:
-        raise RuntimeError(
+        raise Exit(
             f"--ref={ref} does not resolve to a commit locally: "
             "a typo, or a tag or branch not created or fetched yet.",
+            code=1,
         )
     return result.stdout.strip()
 
@@ -511,10 +515,10 @@ def setup_app(c: Context, with_host_prep=False):
 def deploy(c: Context, ref=""):
     """Deploy an exact git ref, built on the server, and gate on liveness."""
     if not ref:
-        raise RuntimeError("--ref is required, for example: inv deploy --ref=main")
+        raise Exit("--ref is required, for example: inv deploy --ref=main", code=1)
     _deploy_host()
     if not DEPLOY_ENV.is_file():
-        raise RuntimeError(f"Create {DEPLOY_ENV} from {DEPLOY_ENV_EXAMPLE} before deploying.")
+        raise Exit(f"Create {DEPLOY_ENV} from {DEPLOY_ENV_EXAMPLE} before deploying.", code=1)
     commit = _resolve_commit(c, ref)
     _ssh(c, _remote_deploy_script(commit))
     _sync_deploy_env(c)
