@@ -72,6 +72,16 @@ def _queue_word_out_of_reach(page: Page, url: str) -> None:
     expect(page.locator(".hint")).to_contain_text("the word is saved and will be sent later")
 
 
+def _wait_until(page: Page, reached: Callable[[], bool]) -> None:
+    """A route handler runs beside the page, so what it records can land after the page
+    has already shown the outcome."""
+    for _ in range(STATUS_TIMEOUT_MS // 50):
+        if reached():
+            return
+        page.wait_for_timeout(50)
+    assert reached()
+
+
 def _leave_and_return(page: Page) -> None:
     page.evaluate("""() => {
         for (const state of ['hidden', 'visible']) {
@@ -445,7 +455,7 @@ def test_a_word_whose_receipt_came_too_late_is_one_entry_after_the_resend(
         _type_word(page)
         page.clock.run_for(SUBMIT_TIMEOUT_MS)
         expect(page.locator(".hint")).to_contain_text("the word is saved and will be sent later")
-        assert late
+        _wait_until(page, lambda: bool(late))
 
         _bring_server_back(page)
 
@@ -647,7 +657,7 @@ def test_an_event_stream_given_up_while_the_app_was_down_is_opened_again(
         page.route("**/api/events", app_down)
         page.goto(app.url)
         expect(page.get_by_role("tab", name="English", exact=True)).to_be_visible()
-        assert refused
+        _wait_until(page, lambda: bool(refused))
         if server_seen_back == "app-returned-to":
             page.route("**/api/words", lambda route: route.abort("namenotresolved"))
             _type_word(page)
