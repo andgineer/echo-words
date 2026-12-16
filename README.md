@@ -19,7 +19,7 @@
 | src/echo\_words/i18n.py              |       23 |        0 |    100% |           |
 | src/echo\_words/language\_catalog.py |       22 |        0 |    100% |           |
 | src/echo\_words/languages.py         |      274 |        2 |     99% |  110, 460 |
-| src/echo\_words/lexicon.py           |       82 |        1 |     99% |       168 |
+| src/echo\_words/lexicon.py           |       93 |        1 |     99% |       186 |
 | src/echo\_words/llm\_backend.py      |       63 |        0 |    100% |           |
 | src/echo\_words/logs.py              |       14 |        0 |    100% |           |
 | src/echo\_words/main.py              |       34 |        0 |    100% |           |
@@ -28,7 +28,7 @@
 | src/echo\_words/sanitizer.py         |       89 |        0 |    100% |           |
 | src/echo\_words/segments.py          |      108 |        6 |     94% |45, 77, 110, 114, 137, 209 |
 | src/echo\_words/voices.py            |        9 |        0 |    100% |           |
-| **TOTAL**                            | **4119** |  **151** | **96%** |           |
+| **TOTAL**                            | **4130** |  **151** | **96%** |           |
 
 
 ## Setup coverage badge
