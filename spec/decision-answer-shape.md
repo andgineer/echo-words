@@ -313,8 +313,11 @@ spot is shared and agreement cannot separate a productive derivation from a word
 
 The lever is a source outside the models, and two exist, free and without a key.
 **Wiktionary** covers English, German and Serbian — the source-language wiki for what
-it has, the English one, which documents every language, for the rest; present in
-either is present. **The encyclopedia in that language** answers the other question:
+it has, the English one, which documents every language, for the rest. Serbian,
+Croatian and Bosnian also ask the Serbo-Croatian Wiktionary, the only one that has
+ijekavian and Latin-only headwords such as `pregorijevati`, and a language written in
+two scripts is looked up in both, because the Serbian wiki titles its entries mostly
+in Cyrillic. Present in any of them under either spelling is present. **The encyclopedia in that language** answers the other question:
 not whether a wording was written down, but whether anyone writes it — how often the
 exact wording occurs, with the fragments that show it in use. One lookup is 183 ms at
 the median against a 2.5 s answer.

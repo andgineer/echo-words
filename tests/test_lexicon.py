@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from echo_words.__about__ import USER_AGENT, __version__
+from echo_words.languages import Language
 from echo_words.lexicon import Wikipedia, Wiktionary
 
 pytestmark = pytest.mark.anyio
@@ -80,6 +81,60 @@ async def test_one_wiki_answering_absent_and_the_other_failing_is_not_a_miss(
     lookup, _asked = wiktionary({"sr": [], "en": 429})
 
     assert await lookup.documents("вратити се", languages["sr"]) is None
+
+
+async def test_a_serbian_headword_only_the_serbo_croatian_wiki_has_is_documented(
+    languages,
+    wiktionary,
+):
+    """Ijekavian and Latin-only headwords are on neither the Serbian nor the English
+    wiki: `pregorijevati` is on sh.wiktionary alone."""
+    lookup, asked = wiktionary({"sr": [], "sh": ["pregorijevati"], "en": []})
+
+    assert await lookup.documents("pregorijevati", languages["sr"]) is True
+    assert asked == [("sr", "pregorijevati"), ("sr", "прегоријевати"), ("sh", "pregorijevati")]
+
+
+async def test_a_latin_wording_the_serbian_wiki_has_only_in_cyrillic_is_documented(
+    languages,
+    wiktionary,
+):
+    lookup, asked = wiktionary({"sr": ["прозор"], "sh": [], "en": []})
+
+    assert await lookup.documents("prozor", languages["sr"]) is True
+    assert asked == [("sr", "prozor"), ("sr", "прозор")]
+
+
+async def test_a_serbian_wording_no_wiki_has_in_either_script_is_absent(languages, wiktionary):
+    lookup, asked = wiktionary({"sr": [], "sh": [], "en": []})
+
+    assert await lookup.documents("bookshelfski", languages["sr"]) is False
+    assert [wiki for wiki, _title in asked] == ["sr", "sr", "sh", "sh", "en", "en"]
+
+
+async def test_a_failing_serbo_croatian_wiki_and_misses_elsewhere_is_not_a_miss(
+    languages,
+    wiktionary,
+):
+    lookup, _asked = wiktionary({"sr": [], "sh": 503, "en": []})
+
+    assert await lookup.documents("pregorijevati", languages["sr"]) is None
+
+
+@pytest.mark.parametrize("code", ["hr", "bs"])
+async def test_croatian_and_bosnian_ask_the_serbo_croatian_wiki(code, wiktionary):
+    lookup, asked = wiktionary({code: [], "sh": ["pregorijevati"], "en": []})
+    language = Language(code=code, name=code, deck=f"{code}::Vocabulary", script="latin")
+
+    assert await lookup.documents("pregorijevati", language) is True
+    assert asked == [(code, "pregorijevati"), ("sh", "pregorijevati")]
+
+
+async def test_a_language_outside_the_serbo_croatian_group_never_asks_it(languages, wiktionary):
+    lookup, asked = wiktionary({"de": [], "sh": ["Fahrradsuppe"], "en": []})
+
+    assert await lookup.documents("Fahrradsuppe", languages["de"]) is False
+    assert asked == [("de", "Fahrradsuppe"), ("en", "Fahrradsuppe")]
 
 
 async def test_an_english_word_is_asked_of_one_wiki_only(languages, wiktionary):

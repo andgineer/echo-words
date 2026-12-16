@@ -586,7 +586,9 @@ etymology on the most recent tier, and what survives is the well-formed compound
 `bookshelfy`, `tablewards` — carded with an invented sense, an invented register and
 an invented origin. That is the measured cost of what no model catches. A
 dictionary is therefore asked as well — Wiktionary covers all three languages free
-and without a key — and where no wiki has the wording a note carries, the entry says
+and without a key; Serbian, Croatian and Bosnian also ask the Serbo-Croatian
+Wiktionary, and a wording is looked up in both scripts where the language has two —
+and where no wiki has the wording a note carries, the entry says
 so and runs, on one tap, the search the reader would have run: how often the exact
 wording occurs in that language's encyclopedia, with the fragments that show it in
 use. Measured over the registered fixtures, every invented wording occurs nought

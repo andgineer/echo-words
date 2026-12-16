@@ -20,6 +20,10 @@ from echo_words.languages import Language, other_script
 # The English wiki documents every language, and the source-language wiki holds what
 # it has not reached yet — `вратити се` is in the Serbian wiki and not the English one.
 UNIVERSAL_WIKI = "en"
+# Ijekavian and Latin-only headwords such as `pregorijevati` are on the Serbo-Croatian
+# wiki alone, so every language of that group asks it too.
+SERBO_CROATIAN_WIKI = "sh"
+SERBO_CROATIAN = frozenset({"sr", "hr", "bs"})
 WIKTIONARY_URL = "https://{wiki}.wiktionary.org/w/api.php"
 LOOKUP_TIMEOUT_SECONDS = 4.0
 CACHE_LIMIT = 2048
@@ -114,6 +118,16 @@ def _plain(snippet: str) -> str:
     return " ".join(_TAGS.sub("", snippet).replace("&quot;", '"').replace("&amp;", "&").split())
 
 
+def _wikis_for(language: Language) -> list[str]:
+    """The Wiktionaries asked about a language, in the order they are asked."""
+    wikis = [language.code]
+    if language.code in SERBO_CROATIAN:
+        wikis.append(SERBO_CROATIAN_WIKI)
+    if language.code != UNIVERSAL_WIKI:
+        wikis.append(UNIVERSAL_WIKI)
+    return wikis
+
+
 class Wiktionary:
     """The lookup and its cache, kept together so a process asks each wording once."""
 
@@ -122,24 +136,26 @@ class Wiktionary:
         self._known: OrderedDict[tuple[str, str], bool] = OrderedDict()
 
     async def documents(self, word: str, language: Language) -> bool | None:
-        """True where a wiki has the wording, False where none has it, None where the
-        question could not be asked — an unreachable service is not evidence."""
+        """True where a wiki has the wording in either script, False where none has it,
+        None where the question could not be asked — an unreachable service is not evidence."""
         wording = word.strip()
         if not wording:
             return None
-        wikis = [language.code]
-        if language.code != UNIVERSAL_WIKI:
-            wikis.append(UNIVERSAL_WIKI)
+        spellings = [wording]
+        alternate = other_script(wording, language)
+        if alternate and alternate != wording.casefold():
+            spellings.append(alternate)
         unknown = False
         async with httpx.AsyncClient(
             timeout=self._timeout,
             headers={"User-Agent": USER_AGENT},
         ) as client:
-            for wiki in wikis:
-                found = await self._in_wiki(client, wiki, wording)
-                if found:
-                    return True
-                unknown = unknown or found is None
+            for wiki in _wikis_for(language):
+                for spelling in spellings:
+                    found = await self._in_wiki(client, wiki, spelling)
+                    if found:
+                        return True
+                    unknown = unknown or found is None
         return None if unknown else False
 
     async def _in_wiki(self, client: httpx.AsyncClient, wiki: str, wording: str) -> bool | None:
