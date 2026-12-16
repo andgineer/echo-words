@@ -1,4 +1,4 @@
-__version__ = "1.18.0"
+__version__ = "1.18.1"
 
 # Wikimedia refuses every request whose agent gives no way to reach the operator,
 # httpx's default among them.
