@@ -20,8 +20,8 @@ from echo_words.languages import Language, other_script
 # The English wiki documents every language, and the source-language wiki holds what
 # it has not reached yet — `вратити се` is in the Serbian wiki and not the English one.
 UNIVERSAL_WIKI = "en"
-# Ijekavian and Latin-only headwords such as `pregorijevati` are on the Serbo-Croatian
-# wiki alone, so every language of that group asks it too.
+# The Serbo-Croatian wiki has headwords the others lack, such as `pregorijevati`, so
+# every language of that group asks it too.
 SERBO_CROATIAN_WIKI = "sh"
 SERBO_CROATIAN = frozenset({"sr", "hr", "bs"})
 WIKTIONARY_URL = "https://{wiki}.wiktionary.org/w/api.php"
@@ -145,7 +145,6 @@ class Wiktionary:
         alternate = other_script(wording, language)
         if alternate and alternate != wording.casefold():
             spellings.append(alternate)
-        unknown = False
         async with httpx.AsyncClient(
             timeout=self._timeout,
             headers={"User-Agent": USER_AGENT},
@@ -153,10 +152,13 @@ class Wiktionary:
             for wiki in _wikis_for(language):
                 for spelling in spellings:
                     found = await self._in_wiki(client, wiki, spelling)
+                    # Every wiki is one Wikimedia infrastructure: the rest would fail
+                    # the same way, each holding the entry's final state for a timeout.
+                    if found is None:
+                        return None
                     if found:
                         return True
-                    unknown = unknown or found is None
-        return None if unknown else False
+        return False
 
     async def _in_wiki(self, client: httpx.AsyncClient, wiki: str, wording: str) -> bool | None:
         cached = self._known.get((wiki, wording))

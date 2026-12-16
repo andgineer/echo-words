@@ -314,13 +314,13 @@ spot is shared and agreement cannot separate a productive derivation from a word
 The lever is a source outside the models, and two exist, free and without a key.
 **Wiktionary** covers English, German and Serbian — the source-language wiki for what
 it has, the English one, which documents every language, for the rest. Serbian,
-Croatian and Bosnian also ask the Serbo-Croatian Wiktionary, the only one that has
-ijekavian and Latin-only headwords such as `pregorijevati`, and a language written in
-two scripts is looked up in both, because the Serbian wiki titles its entries mostly
-in Cyrillic. Present in any of them under either spelling is present. **The encyclopedia in that language** answers the other question:
-not whether a wording was written down, but whether anyone writes it — how often the
-exact wording occurs, with the fragments that show it in use. One lookup is 183 ms at
-the median against a 2.5 s answer.
+Croatian and Bosnian also ask the Serbo-Croatian Wiktionary, which has headwords the
+others lack, such as `pregorijevati`, and a language written in two scripts is looked
+up in both, because the Serbian wiki titles its entries mostly in Cyrillic. Present in
+any of them under either spelling is present. **The encyclopedia in that language**
+answers the other question: not whether a wording was written down, but whether anyone
+writes it — how often the exact wording occurs, with the fragments that show it in
+use. One lookup is 183 ms at the median against a 2.5 s answer.
 
 **A dictionary alone cannot carry the warning.** It answers for headwords, and a
 learner's set expressions are not headwords. Over 31 registered wordings the wikis
@@ -349,8 +349,10 @@ headword's edges is left out of the question.
 false alarm that remains, and the product's own rule is that a false refusal costs
 the reader more than a warning they can act on. An unreachable wiki is not a miss,
 on the same rule as the judgement: silence is not an objection, so a lookup that did
-not answer never confirms one that did. Nought occurrences and a failed search read
-alike to a reader and mean opposite things.
+not answer never confirms one that did. The first wiki that does not answer ends the
+lookup as unknown: every wiki is one Wikimedia infrastructure, and asking the rest
+would only hold the entry's final state for their timeouts. Nought occurrences and a
+failed search read alike to a reader and mean opposite things.
 
 **And the way out of the warning leads somewhere that can answer.** Both sources have
 already been asked by the time the warning appears, so linking the encyclopedia search

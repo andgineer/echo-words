@@ -87,8 +87,7 @@ async def test_a_serbian_headword_only_the_serbo_croatian_wiki_has_is_documented
     languages,
     wiktionary,
 ):
-    """Ijekavian and Latin-only headwords are on neither the Serbian nor the English
-    wiki: `pregorijevati` is on sh.wiktionary alone."""
+    """`pregorijevati` is on neither the Serbian nor the English wiki, only on sh."""
     lookup, asked = wiktionary({"sr": [], "sh": ["pregorijevati"], "en": []})
 
     assert await lookup.documents("pregorijevati", languages["sr"]) is True
@@ -116,9 +115,34 @@ async def test_a_failing_serbo_croatian_wiki_and_misses_elsewhere_is_not_a_miss(
     languages,
     wiktionary,
 ):
-    lookup, _asked = wiktionary({"sr": [], "sh": 503, "en": []})
+    lookup, asked = wiktionary({"sr": [], "sh": 503, "en": []})
 
     assert await lookup.documents("pregorijevati", languages["sr"]) is None
+    assert asked == [("sr", "pregorijevati"), ("sr", "прегоријевати"), ("sh", "pregorijevati")]
+
+
+async def test_a_failing_wiki_ends_the_lookup_without_asking_the_rest(languages, wiktionary):
+    """Every wiki is one Wikimedia infrastructure: asking the others after a failure
+    would only hold the entry's final state for their timeouts."""
+    lookup, asked = wiktionary({"sr": 503, "sh": ["pregorijevati"], "en": ["pregorijevati"]})
+
+    assert await lookup.documents("pregorijevati", languages["sr"]) is None
+    assert asked == [("sr", "pregorijevati")]
+
+
+async def test_a_cyrillic_serbian_headword_is_asked_of_the_serbo_croatian_wiki_in_latin(
+    languages,
+    wiktionary,
+):
+    lookup, asked = wiktionary({"sr": [], "sh": ["pregorijevati"], "en": []})
+
+    assert await lookup.documents("прегоријевати", languages["sr"]) is True
+    assert asked == [
+        ("sr", "прегоријевати"),
+        ("sr", "pregorijevati"),
+        ("sh", "прегоријевати"),
+        ("sh", "pregorijevati"),
+    ]
 
 
 @pytest.mark.parametrize("code", ["hr", "bs"])
