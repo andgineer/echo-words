@@ -1,13 +1,12 @@
-import importlib.resources
 import importlib.util
 import io
 import os
 import re
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
+import llmbroker
 import pytest
 from invoke import Config, Context, Program
 from invoke.exceptions import Exit
@@ -129,18 +128,17 @@ def test_host_prep_enables_an_explicit_systemd_sshd_jail_without_banning_tailnet
     )
 
 
-def test_documented_keys_follow_the_installed_free_preset():
-    # `llmbroker env freetier` fetches the preset over the network, so the copy the
-    # locked llmbroker ships is what an upgrade that changes the pool is caught by.
-    preset = tomllib.loads(
-        (importlib.resources.files("llmbroker") / "presets" / "freetier.toml").read_text(),
-    )
-    expected = {llm["api_key_ref"] for llm in preset["llms"]} | {"OPENAI_API_KEY"}
-    signup_links = {
-        link
-        for key in preset["keys"].values()
-        for link in re.findall(r"https://[^\s)]+", key["help"])
-    }
+def test_documented_keys_follow_the_installed_free_preset(tmp_path):
+    # `llmbroker env freetier` fetches the preset over the network. In a home with no
+    # synced copy this reads the one the locked llmbroker ships, so an upgrade that
+    # changes the pool is caught here.
+    pool = llmbroker.curated_pool(home=tmp_path)
+    pool_refs = {config.api_key_ref for config in pool.configs}
+    expected = pool_refs | {"OPENAI_API_KEY"}
+    # The help is prose around one markdown link, the signup page.
+    links = {ref: re.findall(r"\]\((https://[^\s)]+)\)", pool.keys[ref].help) for ref in pool_refs}
+    assert {ref: len(found) for ref, found in links.items()} == dict.fromkeys(pool_refs, 1)
+    signup_links = {link for found in links.values() for link in found}
     root = Path(__file__).parents[1]
     example = (root / ".deploy.example" / ".env").read_text()
     assert set(re.findall(r"^(\w+_API_KEY)=", example, re.MULTILINE)) == expected

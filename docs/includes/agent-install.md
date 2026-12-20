@@ -330,8 +330,8 @@ path. Tell them what goes where:
 - `OPENAI_API_KEY` — optional and paid. It adds a deeper article about a word on
   request; on the author's own use it costs about half a dollar a month. Leave it
   empty to stay at $0.
-- `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `ZAI_API_KEY` — optional and free. Each adds
-  models that take over when Gemini is busy. They can be added later.
+- `GROQ_API_KEY`, `OPENROUTER_API_KEY` — optional and free. Each adds to the models
+  that take over when Gemini is busy. They can be added later.
 
 When they say it is saved, check that the required values are filled, without
 printing them:

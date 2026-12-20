@@ -42,7 +42,6 @@ import re
 import statistics
 import sys
 import time
-import tomllib
 import unicodedata
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -53,13 +52,11 @@ import llmbroker  # noqa: E402
 from bench_items import COLLOCATIONS, ITEMS, SENTENCES  # noqa: E402
 from llmbroker import AsyncBroker  # noqa: E402
 from llmbroker.direct import AsyncDirectClient  # noqa: E402
-from llmbroker.standalone.registry import config_from_entry  # noqa: E402
 from llmbroker.standalone.secrets import parse_env_file  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 PROMPT_SOURCE = REPO / "src" / "echo_words" / "prompt.py"
 ENV_FILE = REPO / ".deploy" / ".env"
-PRESETS = Path(llmbroker.__file__).parent / "presets"
 
 CARD_DELIM = "===CARD==="
 MAX_ANALYSIS = 3500
@@ -145,9 +142,17 @@ def load_keys() -> dict[str, str]:
 
 
 def free_models() -> list[dict]:
-    preset = tomllib.loads((PRESETS / "freetier.toml").read_text(encoding="utf-8"))
-    # A pool row names its API only when it is not the default; llmbroker fills the rest in.
-    return [{**entry, "api": config_from_entry(entry).api} for entry in preset["llms"]]
+    # The view a call that names no preset is routed over, which is what the app asks.
+    return [
+        {
+            "name": config.name,
+            "model": config.model,
+            "base_url": config.base_url,
+            "api_key_ref": config.api_key_ref,
+            "api": config.api,
+        }
+        for config in llmbroker.curated_pool().configs
+    ]
 
 
 def _spec(provider: llmbroker.CuratedProvider, model: str) -> dict:

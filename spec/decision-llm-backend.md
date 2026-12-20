@@ -153,12 +153,13 @@ answering model:
 | `openrouter-laguna-s-2.1` | 43 s | one sample |
 | `zai-glm-4.7-flash` | 34 s, of which 31 s before the first token | a reasoning model on an oversubscribed free tier: 1 answer in 8 attempts |
 
-The two slowest models carry the highest curated weights after the
-primary, so the *first* fallback is the worst possible choice for an
-interactive tool: when the primary cools down, the answer arrives 20–60
-times slower and breaks the latency NFR. This is invisible at a couple
-of dozen requests a day — the primary never cooled once in the paced
-run — and it is the whole story under any burst.
+In the list measured, the two slowest models carry the highest curated
+weights after the primary, so the *first* fallback is the worst
+possible choice for an interactive tool: when the primary cools down,
+the answer arrives 20–60 times slower and breaks the latency NFR. This
+is invisible at a couple of dozen requests a day — the primary never
+cooled once in the paced run — and it is the whole story under any
+burst.
 
 Two consequences, both recorded here rather than acted on in v0.1:
 
@@ -745,7 +746,7 @@ while the answer itself is *shorter* than the pool's, 1265 characters against 13
 Asked a one-line question the same model answers in 1.6 s against 0.88, so the paid
 path carries no large fixed overhead; the cost appears where a long answer follows a
 thinking phase. That is a property of reasoning models rather than of paying for one:
-the pool's own `glm-4.7-flash` is a reasoning model and takes 34 s. The request that
+the free `glm-4.7-flash` is a reasoning model and takes 34 s. The request that
 buys this is a bare one — llmbroker's direct client sends `model`, `messages` and the
 streaming options and no reasoning budget — so the measurement is of the model's
 default effort, and llmbroker is ours to change if a lower one is worth testing.

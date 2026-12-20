@@ -17,23 +17,22 @@ it where it is.
 GEMINI_API_KEY=...
 ```
 
-Create it free at [Google AI Studio](https://aistudio.google.com/apikey). Gemini
-is the main model of the free pool and does most of the work: in measured runs
-with every key filled, it wrote about four answers in five. With this key alone
-the app works.
+Create it free at [Google AI Studio](https://aistudio.google.com/apikey). It
+brings the free pool's main model, Gemini 3.5 Flash Lite, which does most of the
+work: in measured runs with every key filled, it wrote about four answers in
+five. With this key alone the app works.
 
 ## More free keys: optional failover
 
 ```
 GROQ_API_KEY=...
 OPENROUTER_API_KEY=...
-ZAI_API_KEY=...
 ```
 
-Each is free: [Groq](https://console.groq.com/keys),
-[OpenRouter](https://openrouter.ai/keys), [Z.AI](https://z.ai/manage-apikey/apikey-list).
-Every key you add puts more models into the pool. They race Gemini for each
-answer and take over when Gemini is slow, out of its free quota or down.
+Both are free: [Groq](https://console.groq.com/keys) and
+[OpenRouter](https://openrouter.ai/keys). Every key you add brings another
+provider into the pool. Its models race Gemini for each answer and take over when
+Gemini is slow, out of its free quota or down.
 
 ## OpenAI: optional, paid
 
@@ -43,10 +42,10 @@ OPENAI_API_KEY=...
 
 Create it at [OpenAI](https://platform.openai.com/api-keys). It pays for three
 things: the deeper article you ask for with one tap, a card the free pool failed
-to answer, and the lookup of a word you typed in your own language when Gemini
-did not answer it. Without it, the deeper article says it is unavailable, a card
-the pool failed shows the failure, and a lookup keeps the answer of whichever
-free model gave one.
+to answer, and the lookup of a word you typed in your own language when the
+pool's main model did not answer it. Without it, the deeper article says it is
+unavailable, a card the pool failed shows the failure, and a lookup keeps the
+answer of whichever free model gave one.
 
 It costs little. A deeper article costs about $0.015, so a dollar buys about 65
 of them, and a paid card or lookup costs a fraction of a cent. A card goes to
@@ -54,12 +53,12 @@ the paid model only when the free pool fails to answer it, or when you ask for
 the paid model on a failed card. A word or sentence typed in your own language —
 after `!`, or in letters the language you are learning does not use — goes to it
 when the free pool fails to answer, and also when one of the pool's other models
-answered in Gemini's place: they pick the wrong word far more often than Gemini
-does, and on the author's server they write about one answer in seven. On the
-author's own use over the 30 days to 2 October 2026, 14 deeper articles and 12
-paid cards came to about $0.53 in all. The app also stops after 100 paid calls a
-day, which `ECHOWORDS_API_DAILY_CAP` changes. `ECHOWORDS_API_MODEL=` switches
-paid calls off entirely, even with the key set.
+answered in its main model's place: the ones measured pick the wrong word far
+more often than the main one does, and on the author's server they write about
+one answer in seven. On the author's own use over the 30 days to 2 October 2026,
+14 deeper articles and 12 paid cards came to about $0.53 in all. The app also
+stops after 100 paid calls a day, which `ECHOWORDS_API_DAILY_CAP` changes.
+`ECHOWORDS_API_MODEL=` switches paid calls off entirely, even with the key set.
 
 ## AnkiWeb login
 

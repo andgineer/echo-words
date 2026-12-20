@@ -81,7 +81,9 @@ class Sent:
 class Curated:
     """What the installed llmbroker ships: the models echo-words' calls can land on."""
 
-    # Pool entries whose key pays for no other entry, so one key admits exactly one lane.
+    # What a call that names no preset is routed over.
+    balanced: tuple[LLMConfig, ...]
+    # Those of them whose key pays for no other, so one key admits exactly one lane.
     pool: tuple[LLMConfig, ...]
     pool_refs: frozenset[str]
     alias: str
@@ -205,6 +207,7 @@ def curated(settings: Settings, languages: dict[str, Language], tmp_path: Path) 
     paid = next(row for row in llmbroker.curated_paid(home=home) if row.alias == alias)
     providers = llmbroker.curated_providers(home=home)
     return Curated(
+        balanced=tuple(pool),
         pool=tuple(entry for entry in pool if per_ref[entry.api_key_ref] == 1),
         pool_refs=frozenset(per_ref),
         alias=alias,
@@ -282,6 +285,19 @@ async def ask_the_pool(
 def paid_refusal(paid: CuratedModel) -> str:
     assert paid.provider.key_help, "the paid catalog lost the help for its key"
     return f"the paid model is missing {paid.provider.api_key_ref}: {paid.provider.key_help}"
+
+
+def two_lanes(curated: Curated) -> tuple[LLMConfig, LLMConfig]:
+    """Two pool models of different providers, each with a key of its own."""
+    first = curated.balanced[0]
+    second = next(entry for entry in curated.balanced if entry.api_key_ref != first.api_key_ref)
+    return first, second
+
+
+async def leave_only(broker: AsyncBroker, curated: Curated, *kept: LLMConfig) -> None:
+    for entry in curated.balanced:
+        if entry not in kept:
+            await broker.disable_llm(entry.name)
 
 
 def other(holds: dict[str, asyncio.Event], name: str) -> str:
@@ -645,7 +661,7 @@ async def test_an_answer_the_caller_cannot_read_is_rated_down_and_the_same_call_
     wire: Wire,
     pay: Callable[..., None],
 ):
-    first, second = curated.pool[:2]
+    first, second = two_lanes(curated)
     pay(first.api_key_ref, second.api_key_ref)
     holds = {entry.name: asyncio.Event() for entry in (first, second)}
     for entry in (first, second):
@@ -663,6 +679,7 @@ async def test_an_answer_the_caller_cannot_read_is_rated_down_and_the_same_call_
         return answer != f"{streamed[0]} answers"
 
     async with running(settings, languages) as broker:
+        await leave_only(broker, curated, first, second)
         cascade = Cascade(broker, settings)
         completion = cascade.stream_completion(
             "prompt",
@@ -699,7 +716,7 @@ async def test_a_stream_overtaken_by_a_whole_answer_gives_the_page_that_answer_a
     wire: Wire,
     pay: Callable[..., None],
 ):
-    first, second = curated.pool[:2]
+    first, second = two_lanes(curated)
     pay(first.api_key_ref, second.api_key_ref)
     holds = {entry.name: asyncio.Event() for entry in (first, second)}
     for entry in (first, second):
@@ -713,6 +730,7 @@ async def test_a_stream_overtaken_by_a_whole_answer_gives_the_page_that_answer_a
         page.clear()
 
     async with running(settings, languages) as broker:
+        await leave_only(broker, curated, first, second)
         cascade = Cascade(broker, settings)
         completion = cascade.stream_completion(
             "prompt",

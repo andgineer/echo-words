@@ -630,8 +630,8 @@ one tap. The rating a lookup gives the pool model that answered it is unchanged,
 the rating is per language and shared with the article, where these models' answers are
 not what was measured here.
 
-Which pool models are main is a setting of the app's, gemini-flash-lite alone by
-default, and an empty one keeps every pool model's answer. The model names are
+Which pool models are main is a setting of the app's, `google-gemini-3.5-flash-lite`
+alone by default, and an empty one keeps every pool model's answer. The model names are
 llmbroker's and change with its catalog; which of them may answer this task is the
 app's choice, so it does not live in llmbroker's catalog.
 
