@@ -1,6 +1,8 @@
 <script setup>
 import { nextTick, ref, watch } from "vue";
+import { isRunning } from "../composables/useEntries.js";
 import { useI18n } from "../i18n/index.js";
+import EntryFinder from "./EntryFinder.vue";
 
 const { t } = useI18n();
 
@@ -31,41 +33,45 @@ function centreActive() {
     behavior: "smooth",
   });
 }
-
-// A pending answer and a running paid call are the same thing to the reader: work
-// is happening on that word, and they are free to swipe away from it.
-function running(entry) {
-  return entry.status === "pending" || !!entry.detail_pending;
-}
 </script>
 
 <template>
-  <div
-    v-if="entries.length"
-    ref="rail"
-    class="chips"
-    role="tablist"
-    :aria-label="t('add.railLabel')"
-  >
-    <button
-      v-for="entry in entries"
-      :key="entry.entry_id"
-      type="button"
-      class="chip"
-      :class="{ active: entry.entry_id === selectedId, running: running(entry) }"
-      role="tab"
-      :aria-selected="entry.entry_id === selectedId"
-      :title="entry.word"
-      :data-testid="`chip-${entry.entry_id}`"
-      @click="emit('select', entry.entry_id)"
+  <div v-if="entries.length" class="rail">
+    <div
+      ref="rail"
+      class="chips"
+      role="tablist"
+      :aria-label="t('add.railLabel')"
     >
-      {{ entry.word }}
-    </button>
+      <button
+        v-for="entry in entries"
+        :key="entry.entry_id"
+        type="button"
+        class="chip"
+        :class="{ active: entry.entry_id === selectedId, running: isRunning(entry) }"
+        role="tab"
+        :aria-selected="entry.entry_id === selectedId"
+        :title="entry.word"
+        :data-testid="`chip-${entry.entry_id}`"
+        @click="emit('select', entry.entry_id)"
+      >
+        {{ entry.word }}
+      </button>
+    </div>
+    <EntryFinder :entries="entries" :selected-id="selectedId" @select="emit('select', $event)" />
   </div>
 </template>
 
 <style scoped>
+.rail {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
 .chips {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   gap: 6px;
   overflow-x: auto;

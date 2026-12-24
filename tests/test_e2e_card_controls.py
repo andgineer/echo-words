@@ -4,8 +4,8 @@ What is asserted here is what only a laid-out page can answer: where the row sit
 relative to the analysis it acts on, that no browser player is taking the room the
 row replaced, that taking an entry off the rail really empties the rail, where the
 deeper article is when it starts to arrive, what the controls of an entry the
-server has forgotten since do, and that the text can be selected on a card that
-also moves under a drag.
+server has forgotten since do, that the text can be selected on a card that also
+moves under a drag, and that the list searched over the whole screen covers it.
 """
 
 import re
@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 import pytest
 from e2e_app import WORD, Gate, answer, live_app, submit
 from fakes import FakeDirectClient, FakeHandle
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, ViewportSize, expect
 
 from echo_words.config import Settings
 
@@ -303,3 +303,93 @@ def test_the_text_gives_up_a_word_and_only_the_margin_swipes(
         page.mouse.up()
 
         expect(title).to_have_text(WORD)
+
+
+LATE_MATCH = (
+    "Ich habe gestern den ganzen Abend vergeblich versucht, die alte Haustür leise zu "
+    "öffnen, aber sie klemmte und quietschte so laut, dass am Ende alle Nachbarn wach "
+    "waren und jemand mir seinen Schlüssel lieh."
+)
+PHONE: ViewportSize = {"width": 390, "height": 664}
+
+# The browser's own history copy, read when its database holds none.
+_SEED_HISTORY = """entries => {
+  const now = Date.now();
+  localStorage.setItem("echo-words.cache.v1:history", JSON.stringify(
+    { key: "history", data: entries, fetchedAt: now, attemptedAt: now, updatedAt: now },
+  ));
+}"""
+
+
+def test_a_long_list_is_searched_over_the_whole_screen(
+    each_engine_page: Page,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The strip shows a few entries and cuts a sentence short, so an entry known only
+    by a fragment is looked for in a list that takes the whole phone, and a match late in
+    a sentence has to be on screen to be recognised."""
+    page = each_engine_page
+    page.set_viewport_size(PHONE)
+    words = [f"Wort {n}" for n in range(1, 41)]
+    words[24:24] = [LATE_MATCH, "schließen"]
+    history = [
+        {
+            "entry_id": f"seed-{n}",
+            "word": word,
+            "lang": "en",
+            "language": "English",
+            "status": "done",
+            "shape": "unit",
+            "text": f"article {n}",
+        }
+        for n, word in enumerate(words)
+    ]
+    with live_app(settings, monkeypatch) as app:
+        page.goto(app.url)
+        page.evaluate(_SEED_HISTORY, history)
+        page.reload()
+        title = page.locator(".entry-title")
+        expect(title).to_have_text("Wort 1")
+        opener = page.get_by_role("button", name="Search the list")
+        expect(opener).to_be_in_viewport(ratio=1)
+
+        opener.click()
+
+        overlay = page.get_by_role("dialog", name="Search the list")
+        field = overlay.get_by_role("textbox")
+        rows = overlay.locator(".found-row")
+        expect(field).to_be_focused()
+        assert overlay.bounding_box() == {"x": 0, "y": 0, **PHONE}
+        assert page.evaluate(
+            "() => !!document.elementFromPoint(innerWidth / 2, 5).closest('dialog')"
+        )
+        expect(rows).to_have_count(len(words))
+        expect(rows.nth(10)).to_be_in_viewport(ratio=1)
+        assert len({rows.nth(n).bounding_box()["height"] for n in range(len(words))}) == 1
+        rows.last.scroll_into_view_if_needed()
+        expect(rows.last).to_be_in_viewport(ratio=1)
+        assert page.evaluate("() => scrollY") == 0
+
+        page.keyboard.press("Escape")
+        expect(overlay).to_have_count(0)
+        expect(opener).to_be_focused()
+        expect(title).to_have_text("Wort 1")
+
+        opener.click()
+        page.keyboard.type("SCHLUSSEL")
+
+        expect(rows).to_have_text([LATE_MATCH])
+        end = rows.first.evaluate(_DRAWN, "Schlüssel")
+        row = rows.first.bounding_box()
+        assert row["x"] <= end["x"]
+        assert end["x"] + end["width"] <= row["x"] + row["width"]
+        assert row["y"] <= end["y"]
+        assert end["y"] + end["height"] <= row["y"] + row["height"] <= PHONE["height"]
+
+        rows.first.click()
+
+        expect(overlay).to_have_count(0)
+        expect(title).to_have_text(LATE_MATCH)
+        expect(page.locator(".entry-text")).to_contain_text("article 24")
+        expect(page.locator(".chip.active")).to_be_in_viewport(ratio=1)

@@ -797,6 +797,15 @@ Kept minimal — everything beyond typing a word:
   whose entry is still being answered, or whose paid call is running, carries a
   live dot, so the reader can move away and still see the work continuing.
   There is no page counter and no arrows: position is which chip is centred.
+  A search button beside the strip, always in reach however far the strip is
+  scrolled, opens the same entries as a vertical list over the whole screen,
+  with a field that is ready to type in. Every keystroke keeps only the
+  entries whose word or sentence contains the typed text, ignoring case and
+  diacritics; an empty field keeps them all. Rows are one line each until
+  something is typed and show their whole text from then on, so a match late
+  in a sentence can be read. Tapping a row opens that entry and closes the
+  list; closing it any other way leaves the selection alone, and it always
+  opens unfiltered. It follows the entries while open, like the strip.
   The card's reading text can be selected and copied, so a word from an
   example can be asked about in turn; a drag that starts on the text selects
   it and never switches the card, which is swiped from its margins instead.

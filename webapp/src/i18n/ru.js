@@ -73,6 +73,11 @@ export default {
   "add.foreign": "Перевод с {language}",
   "add.foreignUnknown": "Перевод с другого языка",
 
+  "find.open": "Поиск по списку",
+  "find.placeholder": "Часть слова или предложения",
+  "find.close": "Закрыть",
+  "find.nothing": "В списке ничего не нашлось.",
+
   "ask.label": "Спросить об этой записи",
   "ask.send": "Отправить",
   "ask.retry": "Повторить",

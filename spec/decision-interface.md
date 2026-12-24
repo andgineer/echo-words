@@ -188,6 +188,18 @@ them. There is no page counter and no arrows: position is which chip is
 centred and highlighted, which says more than a number and does not duplicate
 the swipe.
 
+**Looking for one entry is a separate, full-screen mode.** The strip suits
+going back to a recent word and costs one line of the screen, but it shows only
+a few entries at once, and a sentence is cut to the width of a chip, so finding
+one by a fragment means scrolling past all the others. A search button beside
+the strip therefore lays the same entries out as a dense vertical list over the
+whole app, filtered as the reader types. It is a mode rather than a permanent
+list or a field above the strip because it is needed rarely and the card needs
+the room the rest of the time. Case and diacritics are ignored, since a phone
+keyboard often has no quick way to type the letters of the language being
+studied. The text searched is the one shown on the row, never the translation,
+so every match is explained by what the reader sees.
+
 **Selecting text outranks the swipe.** A word met in an example is asked about
 by copying it into a new request, and the reader cannot do without that; the
 swipe is a convenience the rail already covers. On a card that moves under a

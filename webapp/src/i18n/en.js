@@ -73,6 +73,11 @@ export default {
   "add.foreign": "Translated from {language}",
   "add.foreignUnknown": "Translated from another language",
 
+  "find.open": "Search the list",
+  "find.placeholder": "Part of a word or sentence",
+  "find.close": "Close",
+  "find.nothing": "Nothing in the list matches.",
+
   "ask.label": "Ask about this entry",
   "ask.send": "Send",
   "ask.retry": "Retry",

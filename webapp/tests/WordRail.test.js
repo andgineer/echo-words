@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mount } from "@vue/test-utils";
 
 import WordRail from "../src/components/WordRail.vue";
@@ -102,5 +102,131 @@ describe("WordRail", () => {
     await wrapper.vm.$nextTick();
 
     expect(scrolled).toEqual([{ left: 290, behavior: "smooth" }]);
+  });
+});
+
+describe("searching the list", () => {
+  const ENTRIES = [
+    { entry_id: "entry-1", word: "kuća", status: "done" },
+    { entry_id: "entry-2", word: "Das ist aber SCHÖN geworden.", status: "done" },
+    { entry_id: "entry-3", word: "đak", status: "pending" },
+    { entry_id: "entry-4", word: "кућа", status: "done", detail_pending: true },
+  ];
+  let wrapper;
+
+  const words = () => wrapper.findAll(".found-row").map((row) => row.text());
+  const dialog = () => wrapper.get("dialog").element;
+  const opener = () => wrapper.get('[data-testid="find-open"]');
+  const field = () => wrapper.get('[data-testid="find-field"]');
+
+  async function openList(entries = ENTRIES, selectedId = "entry-1") {
+    wrapper = mount(WordRail, { props: { entries, selectedId }, attachTo: document.body });
+    await opener().trigger("click");
+  }
+
+  afterEach(() => wrapper.unmount());
+
+  it("opens every entry in the strip's order with the field ready to type in", async () => {
+    await openList();
+
+    expect(opener().attributes("aria-label")).toBe("Search the list");
+    expect(dialog().open).toBe(true);
+    expect(document.activeElement).toBe(field().element);
+    expect(words()).toEqual(ENTRIES.map((entry) => entry.word));
+  });
+
+  it.each([
+    ["kuca", ["kuća"]],
+    ["KUĆ", ["kuća"]],
+    ["  schon ", ["Das ist aber SCHÖN geworden."]],
+    ["dak", ["đak"]],
+    ["кућ", ["кућа"]],
+    ["   ", ENTRIES.map((entry) => entry.word)],
+  ])("filters by %j", async (typed, expected) => {
+    await openList();
+
+    await field().setValue(typed);
+
+    expect(words()).toEqual(expected);
+  });
+
+  it("finds an unaccented word by an accented query", async () => {
+    await openList([{ entry_id: "entry-1", word: "kuca", status: "done" }]);
+
+    await field().setValue("kuća");
+
+    expect(words()).toEqual(["kuca"]);
+  });
+
+  it("says so when nothing matches", async () => {
+    await openList();
+
+    await field().setValue("zzz");
+
+    expect(words()).toEqual([]);
+    expect(wrapper.get(".nothing").text()).toBe("Nothing in the list matches.");
+  });
+
+  it("selects the tapped entry, closes, and gives focus back to the button", async () => {
+    await openList();
+
+    await wrapper.get('[data-testid="found-entry-2"]').trigger("click");
+
+    expect(wrapper.emitted("select")).toEqual([["entry-2"]]);
+    expect(dialog().open).toBe(false);
+    expect(document.activeElement).toBe(opener().element);
+  });
+
+  it("closes without touching the selection and opens unfiltered the next time", async () => {
+    await openList();
+    await field().setValue("kuca");
+
+    await wrapper.get('[data-testid="find-close"]').trigger("click");
+
+    expect(dialog().open).toBe(false);
+    expect(wrapper.emitted("select")).toBeUndefined();
+
+    await opener().trigger("click");
+
+    expect(field().element.value).toBe("");
+    expect(words()).toHaveLength(ENTRIES.length);
+  });
+
+  // On a phone the keyboard covers the last rows, and nothing else takes it away.
+  it("lets go of the field when the list is dragged", async () => {
+    await openList();
+
+    await wrapper.get(".found").trigger("touchmove");
+
+    expect(document.activeElement).not.toBe(field().element);
+    expect(dialog().open).toBe(true);
+  });
+
+  it("marks the selected entry and the running ones", async () => {
+    await openList();
+
+    const marked = (name) =>
+      wrapper
+        .findAll(".found-row")
+        .filter((row) => row.classes(name))
+        .map((row) => row.text());
+    expect(marked("active")).toEqual(["kuća"]);
+    expect(wrapper.findAll('[aria-current="true"]').map((row) => row.text())).toEqual(["kuća"]);
+    expect(marked("running")).toEqual(["đak", "кућа"]);
+  });
+
+  it("follows entries that arrive or are renamed while it is open and filtered", async () => {
+    await openList();
+    await field().setValue("kuc");
+
+    await wrapper.setProps({
+      entries: [
+        { entry_id: "entry-5", word: "kućica", status: "pending" },
+        ...ENTRIES.slice(0, 3),
+        { ...ENTRIES[3], word: "iza kuće" },
+      ],
+    });
+
+    expect(words()).toEqual(["kućica", "kuća", "iza kuće"]);
   });
 });

@@ -65,6 +65,12 @@ function trim() {
   }
 }
 
+// A pending answer and a running paid call are the same thing to the reader: work
+// is happening on that word, and they are free to move away from it.
+export function isRunning(entry) {
+  return entry.status === "pending" || !!entry.detail_pending;
+}
+
 export function useEntries() {
   return { entries, replaceEntries, upsertEntry };
 }
