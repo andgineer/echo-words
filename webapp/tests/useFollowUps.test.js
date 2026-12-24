@@ -465,7 +465,7 @@ describe("follow-up questions", () => {
     expect(entries.value[0].follow_up_draft).toBe("Cut one? Half typed");
   });
 
-  it("marks a pool that cannot answer as no reply, with the question kept", async () => {
+  it("keeps a retryable refusal with the question", async () => {
     upsertEntry(entry());
     fetchMock.mockResolvedValueOnce(refused(503, "No model could answer."));
     setDraft("e-1", "Anyone?");
@@ -474,6 +474,7 @@ describe("follow-up questions", () => {
 
     expect(entries.value[0].follow_ups[0]).toMatchObject({
       question: "Anyone?",
+      reason: "No model could answer.",
       answer: "",
       state: "cut",
       unsent: false,

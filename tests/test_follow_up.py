@@ -4,9 +4,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from fakes import FakeBroker, FakeHandle, fake_cascade, lost_the_race
+from fakes import FakeBroker, FakeDirectClient, FakeHandle, fake_cascade
 from fastapi.testclient import TestClient
-from llmbroker import InvalidProviderResponseError, NoLLMAvailableError
+from llmbroker import InvalidProviderResponseError
 
 from echo_words.api import create_app
 from echo_words.config import Settings
@@ -203,12 +203,16 @@ def test_an_oversized_entry_is_refused_with_its_size_and_the_limit():
     assert f"не больше {MAX_FOLLOW_UP_PROMPT_CHARS}" in str(refused.value)
 
 
-def test_the_endpoint_asks_the_pool_the_prompt_built_from_what_the_page_sent(
+def test_the_endpoint_asks_the_detail_model_the_prompt_built_from_what_the_page_sent(
     monkeypatch: pytest.MonkeyPatch,
     settings: Settings,
     languages: dict[str, Language],
 ):
-    broker = FakeBroker(handles=[FakeHandle(["Во втором ", "примере…"], llm_name="pool-a")])
+    settings = settings.model_copy(
+        update={"detail_model": "other-detail", "detail_params": {"temperature": 0.5}},
+    )
+    direct = FakeDirectClient(["Во втором ", "примере…"])
+    broker = FakeBroker(client=direct)
     _app_with(monkeypatch, broker)
     earlier = [{"question": "Что значит aufheben?", "answer": "Сохранять, поднимать, отменять."}]
     with TestClient(create_app(settings)) as client:
@@ -222,24 +226,25 @@ def test_the_endpoint_asks_the_pool_the_prompt_built_from_what_the_page_sent(
     assert _events(response.text) == [
         ("delta", {"text": "Во втором "}),
         ("delta", {"text": "примере…"}),
-        ("done", {"model": "pool-a", "complete": True}),
+        ("done", {"model": "other-detail", "complete": True}),
     ]
-    (call,) = broker.stream_calls
+    (call,) = direct.calls
     material = _material(
         AUFHEBEN,
         "А четвёртое значение?",
         [Exchange("Что значит aufheben?", "Сохранять, поднимать, отменять.")],
     )
     assert call["prompt"] == follow_up_prompt(languages["de"], "Russian", material, locale="en")
-    assert (call["operation"], call["trace_id"]) == ("vocab-de", "0123abcd-ask")
-    assert broker.handles == []
+    assert call["params"] == {"temperature": 0.5}
+    assert broker.direct_calls == ["other-detail"]
+    assert broker.stream_calls == broker.ask_calls == []
 
 
 def test_a_card_restored_after_a_restart_is_asked_about_without_the_server_knowing_it(
     monkeypatch: pytest.MonkeyPatch,
     settings: Settings,
 ):
-    broker = FakeBroker(handles=[FakeHandle(["Ответ."])])
+    broker = FakeBroker(client=FakeDirectClient(["Ответ."]))
     _app_with(monkeypatch, broker)
     with TestClient(create_app(settings)) as client:
         assert client.get("/api/words/recent").json() == []
@@ -249,48 +254,109 @@ def test_a_card_restored_after_a_restart_is_asked_about_without_the_server_knowi
     assert _events(response.text)[-1][0] == "done"
 
 
-def test_an_exhausted_pool_is_a_retryable_failure_and_never_a_paid_call(
+@pytest.mark.parametrize("disabled", ["api_model", "detail_model", "key"])
+def test_chat_requires_the_detail_model_and_its_key(
     monkeypatch: pytest.MonkeyPatch,
     settings: Settings,
+    disabled: str,
 ):
-    exhausted = NoLLMAvailableError("every provider is out of quota", reason="quota")
-    broker = FakeBroker(handles=[FakeHandle([], error=exhausted)])
+    broker = FakeBroker()
+    if disabled == "key":
+        broker.snapshot_value.direct_missing_keys = (
+            SimpleNamespace(entry_names=(settings.detail_model,), api_key_ref="MISSING_KEY"),
+        )
+    else:
+        settings = settings.model_copy(update={disabled: ""})
     _app_with(monkeypatch, broker)
     with TestClient(create_app(settings)) as client:
-        assert client.app.state.cascade.paid_refusal(client.app.state.languages["en"]) is None
         response = client.post(
             "/api/words/e1/ask",
             json=_body(RELUCTANT),
             headers={"Accept-Language": "ru"},
         )
+        assert client.app.state.cascade.calls_today == 0
 
     assert response.status_code == 503
-    assert response.json()["detail"] == (
-        "Сейчас ни одна модель не ответила. Спросите ещё раз через минуту."
-    )
-    assert broker.direct_calls == []
+    assert response.json()["detail"] == message("question.unavailable", "ru")
+    assert broker.direct_calls == broker.stream_calls == broker.ask_calls == []
 
 
-def test_a_pool_missing_its_budget_is_not_stepped_up_either(
+def test_chat_shares_the_daily_cap_with_other_paid_requests(
     monkeypatch: pytest.MonkeyPatch,
     settings: Settings,
 ):
-    missed = NoLLMAvailableError("nothing answered in time", reason="timeout")
-    broker = FakeBroker(handles=[FakeHandle([], error=missed)])
+    settings = settings.model_copy(update={"api_daily_cap": 2})
+    broker = FakeBroker()
+    _app_with(monkeypatch, broker)
+    with TestClient(create_app(settings)) as client:
+        cascade = client.app.state.cascade
+        language = client.app.state.languages["en"]
+        cascade.spend_paid_call(language)
+        assert client.post("/api/words/e1/ask", json=_body(RELUCTANT)).status_code == 200
+        response = client.post("/api/words/e1/ask", json=_body(RELUCTANT))
+        assert cascade.calls_today == 2
+        assert cascade.paid_refusal(language) is not None
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == message("question.cap")
+    assert broker.direct_calls == [settings.detail_model]
+    assert broker.stream_calls == broker.ask_calls == []
+
+
+def test_the_last_paid_call_can_go_elsewhere_while_the_chat_model_resolves(
+    monkeypatch: pytest.MonkeyPatch,
+    settings: Settings,
+):
+    settings = settings.model_copy(update={"api_daily_cap": 1})
+    direct = FakeDirectClient()
+    broker = FakeBroker(client=direct)
+    _app_with(monkeypatch, broker)
+    with TestClient(create_app(settings)) as client:
+        cascade = client.app.state.cascade
+
+        async def resolve(_alias: str):
+            cascade.spend_paid_call(client.app.state.languages["de"])
+            return direct
+
+        monkeypatch.setattr(broker, "direct", resolve)
+        response = client.post("/api/words/e1/ask", json=_body(RELUCTANT))
+        assert cascade.calls_today == 1
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == message("question.cap")
+    assert direct.calls == broker.stream_calls == broker.ask_calls == []
+
+
+@pytest.mark.parametrize("resolved", [False, True])
+def test_a_failed_paid_reply_never_switches_models_or_exposes_provider_errors(
+    monkeypatch: pytest.MonkeyPatch,
+    settings: Settings,
+    resolved: bool,
+):
+    error = InvalidProviderResponseError("private provider details", model="direct")
+    broker = (
+        FakeBroker(client=FakeDirectClient([], error=error))
+        if resolved
+        else FakeBroker(direct_error=error)
+    )
     _app_with(monkeypatch, broker)
     with TestClient(create_app(settings)) as client:
         response = client.post("/api/words/e1/ask", json=_body(RELUCTANT))
+        assert client.app.state.cascade.calls_today == int(resolved)
+        assert client.app.state.cascade.last_calls == {}
 
     assert response.status_code == 503
-    assert broker.direct_calls == []
+    assert response.json()["detail"] == message("question.no_reply")
+    assert broker.direct_calls == [settings.detail_model]
+    assert broker.stream_calls == broker.ask_calls == []
 
 
 def test_a_reply_that_breaks_off_keeps_its_text_and_ends_in_a_retryable_error(
     monkeypatch: pytest.MonkeyPatch,
     settings: Settings,
 ):
-    cut = InvalidProviderResponseError("the stream ended mid-answer", model="pool-a")
-    broker = FakeBroker(handles=[FakeHandle(["Во втором примере ", "речь"], error=cut)])
+    cut = InvalidProviderResponseError("the stream ended mid-answer", model="direct")
+    broker = FakeBroker(client=FakeDirectClient(["Во втором примере ", "речь"], error=cut))
     _app_with(monkeypatch, broker)
     with TestClient(create_app(settings)) as client:
         response = client.post("/api/words/e1/ask", json=_body(RELUCTANT))
@@ -307,25 +373,8 @@ def test_a_reply_that_breaks_off_keeps_its_text_and_ends_in_a_retryable_error(
             },
         ),
     ]
-    assert broker.direct_calls == []
-
-
-def test_text_a_whole_answer_beat_is_withdrawn_before_that_answer_arrives(
-    monkeypatch: pytest.MonkeyPatch,
-    settings: Settings,
-):
-    won = lost_the_race("Целый ответ.", winner="pool-b", streamed="pool-a")
-    broker = FakeBroker(handles=[FakeHandle(["Нача"], error=won, llm_name="pool-a")])
-    _app_with(monkeypatch, broker)
-    with TestClient(create_app(settings)) as client:
-        response = client.post("/api/words/e1/ask", json=_body(RELUCTANT))
-
-    assert _events(response.text) == [
-        ("delta", {"text": "Нача"}),
-        ("reset", {}),
-        ("delta", {"text": "Целый ответ."}),
-        ("done", {"model": "pool-b", "complete": True}),
-    ]
+    assert broker.direct_calls == [settings.detail_model]
+    assert broker.stream_calls == broker.ask_calls == []
 
 
 @pytest.mark.parametrize(
@@ -348,7 +397,7 @@ def test_a_question_that_cannot_be_asked_is_refused_before_any_model_is(
 
     assert response.status_code == 400
     assert detail in response.json()["detail"]
-    assert broker.stream_calls == []
+    assert broker.direct_calls == broker.stream_calls == broker.ask_calls == []
 
 
 @pytest.mark.parametrize("locale", ["en", "ru"])
@@ -372,7 +421,7 @@ def test_a_question_of_any_length_over_the_limit_gets_the_localized_refusal(
         locale,
         limit=MAX_QUESTION_CHARS,
     )
-    assert broker.stream_calls == []
+    assert broker.direct_calls == broker.stream_calls == broker.ask_calls == []
 
 
 def test_an_entry_too_long_to_ask_about_is_explained_before_any_model_is_asked(
@@ -388,7 +437,7 @@ def test_an_entry_too_long_to_ask_about_is_explained_before_any_model_is_asked(
     assert response.status_code == 413
     assert response.json()["detail"].startswith("This entry and its conversation are too long")
     assert f"no more than {MAX_FOLLOW_UP_PROMPT_CHARS}" in response.json()["detail"]
-    assert broker.stream_calls == []
+    assert broker.direct_calls == broker.stream_calls == broker.ask_calls == []
 
 
 def test_a_language_the_server_does_not_have_is_refused(client: TestClient):
@@ -412,11 +461,11 @@ def test_without_a_backend_the_question_is_a_retryable_failure(
     assert response.status_code == 503
 
 
-def test_asking_touches_no_history_card_audio_article_or_status(
+def test_asking_touches_no_history_card_audio_article_or_last_call(
     monkeypatch: pytest.MonkeyPatch,
     settings: Settings,
 ):
-    broker = FakeBroker(handles=[FakeHandle(["Ответ."])])
+    broker = FakeBroker(client=FakeDirectClient(["Ответ."]))
     _app_with(monkeypatch, broker)
     touched: list[str] = []
 
@@ -442,32 +491,9 @@ def test_asking_touches_no_history_card_audio_article_or_status(
     assert events == []
     assert recent == []
     assert cascade.last_calls == {}
-    assert cascade.calls_today == 0
-    assert broker.direct_calls == []
+    assert cascade.calls_today == 1
+    assert broker.direct_calls == [settings.detail_model]
     assert broker.attestation_calls == []
-
-
-@pytest.mark.anyio
-async def test_a_finished_reply_rates_the_pool_call_that_wrote_it(
-    settings: Settings,
-    languages: dict[str, Language],
-):
-    handle = FakeHandle(["Ответ."])
-    cascade = fake_cascade(settings, handles=[handle])
-
-    events = [
-        event
-        async for event in reply_events(
-            cascade,
-            "prompt",
-            languages["en"],
-            trace_id="e1-ask",
-            locale="en",
-        )
-    ]
-
-    assert [event.name for event in events] == ["delta", "done"]
-    assert handle.scores == [1.0]
 
 
 @pytest.mark.anyio
@@ -475,8 +501,8 @@ async def test_an_oversized_reply_is_cut_at_the_bound_and_said_to_be_incomplete(
     settings: Settings,
     languages: dict[str, Language],
 ):
-    handle = FakeHandle(["а" * (MAX_COMPLETE_ANSWER_CHARS + 10)])
-    cascade = fake_cascade(settings, handles=[handle])
+    direct = FakeDirectClient(["а" * (MAX_COMPLETE_ANSWER_CHARS + 10)])
+    cascade = fake_cascade(settings, client=direct)
 
     events = [
         event
@@ -492,18 +518,18 @@ async def test_an_oversized_reply_is_cut_at_the_bound_and_said_to_be_incomplete(
     assert sum(len(str(event.data.get("text", ""))) for event in events) == (
         MAX_COMPLETE_ANSWER_CHARS
     )
-    assert events[-1].data == {"model": "pool-model", "complete": False}
-    assert handle.scores == [0.0]
+    assert events[-1].data == {"model": settings.detail_model, "complete": False}
+    assert cascade.calls_today == 1
 
 
 @pytest.mark.anyio
-async def test_a_reader_who_leaves_mid_reply_frees_the_pool_stream(
+async def test_a_reader_who_leaves_mid_reply_frees_the_paid_stream(
     settings: Settings,
     languages: dict[str, Language],
 ):
     never = asyncio.Event()
     handle = FakeHandle(["Начало"], hold=never.wait)
-    cascade = fake_cascade(settings, handles=[handle])
+    cascade = fake_cascade(settings, client=FakeDirectClient(replies=[handle]))
     pump = ReplyPump(
         reply_events(cascade, "prompt", languages["en"], trace_id="e1-ask", locale="en"),
     )
@@ -533,13 +559,13 @@ def _deltas(text: str, size: int = 37) -> list[str]:
         "follow-up-base-en-reluctant@run2",
     ],
 )
-def test_a_recorded_reply_reaches_the_page_exactly_as_the_pool_wrote_it(
+def test_a_recorded_reply_reaches_the_page_exactly_as_written(
     monkeypatch: pytest.MonkeyPatch,
     settings: Settings,
     fixture: str,
 ):
     recorded = REPLIES[fixture]
-    broker = FakeBroker(handles=[FakeHandle(_deltas(recorded["reply"]), llm_name="pool-a")])
+    broker = FakeBroker(client=FakeDirectClient(_deltas(recorded["reply"])))
     _app_with(monkeypatch, broker)
     entry = RECORDED["entries"][recorded["entry"]]
     with TestClient(create_app(settings)) as client:
@@ -550,7 +576,7 @@ def test_a_recorded_reply_reaches_the_page_exactly_as_the_pool_wrote_it(
         "".join(str(data["text"]) for name, data in events if name == "delta")
         == (recorded["reply"])
     )
-    assert events[-1] == ("done", {"model": "pool-a", "complete": True})
+    assert events[-1] == ("done", {"model": settings.detail_model, "complete": True})
 
 
 @pytest.mark.parametrize("run", ["", "@run2"])
@@ -562,7 +588,8 @@ def test_a_second_turn_is_asked_with_the_recorded_first_reply_verbatim(
     first = REPLIES[f"follow-up-turn1-sr-drzati-rec{run}"]
     second = REPLIES[f"follow-up-turn2-sr-drzati-rec{run}"]
     assert second["earlier_turns"] == [{"question": first["question"], "answer": first["reply"]}]
-    broker = FakeBroker(handles=[FakeHandle(_deltas(second["reply"]))])
+    direct = FakeDirectClient(_deltas(second["reply"]))
+    broker = FakeBroker(client=direct)
     _app_with(monkeypatch, broker)
     with TestClient(create_app(settings)) as client:
         response = client.post(
@@ -571,6 +598,6 @@ def test_a_second_turn_is_asked_with_the_recorded_first_reply_verbatim(
         )
 
     assert _events(response.text)[-1][0] == "done"
-    (call,) = broker.stream_calls
+    (call,) = direct.calls
     assert f"Question 1: {first['question']}\nYour answer 1: {first['reply']}\n" in call["prompt"]
     assert call["prompt"].index("Your answer 1:") < call["prompt"].index(second["question"])

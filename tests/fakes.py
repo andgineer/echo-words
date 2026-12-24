@@ -1,6 +1,7 @@
 """Fakes for the LLM boundary: no pool, no provider, no network."""
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
+from contextlib import aclosing
 from types import SimpleNamespace
 
 from llmbroker import InvalidProviderResponseError, StreamReplacementError
@@ -124,11 +125,13 @@ class FakeDirectClient:
         deltas: Iterable[str] = ("paid ", "answer"),
         *,
         error=None,
+        replies: Iterable[FakeHandle] | None = None,
         hold: "Callable[[], Awaitable[None]] | None" = None,
     ) -> None:
         self.deltas = list(deltas)
         self.error = error
         self.hold = hold
+        self.replies = list(replies) if replies is not None else None
         self.closed = False
         self.calls: list[dict] = []
 
@@ -140,6 +143,11 @@ class FakeDirectClient:
         params: Mapping[str, object] | None = None,
     ) -> AsyncIterator[str]:
         self.calls.append({"prompt": prompt, "timeout": timeout, "params": params})
+        if self.replies is not None:
+            async with aclosing(self.replies.pop(0)) as reply:
+                async for delta in reply:
+                    yield delta
+            return
         produced = False
         for delta in self.deltas:
             produced = True

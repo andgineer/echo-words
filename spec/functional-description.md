@@ -35,10 +35,10 @@ The four requirements every design decision is weighed against:
    each language needs is settled by experiment
    (`spec/decision-llm-backend.md`), not by assumption.
 4. **LLM access goes through the author's own `llmbroker`** — its
-   free-tier model pool for every answer, its paid direct client behind
-   it for the times the pool is too slow and for what the user
-   explicitly asks the better model to do. No metered API is ever
-   required.
+   free-tier model pool for ordinary lookups, its paid direct client for
+   recovery and explicit paid requests. Everyday study works without a
+   metered API. Deeper articles, Deep translation and chat use the same
+   paid model.
 
 ## System context
 
@@ -68,15 +68,15 @@ The four requirements every design decision is weighed against:
 - **LLM** — one cascade, not a per-language choice. Both steps are plain
   text→text calls through the author's `llmbroker`: the **free-tier model
   pool** streams (many free, rate-limited models with automatic
-  failover) and takes every request, while a **paid frontier model**
+  failover) and takes ordinary lookups, while a **paid frontier model**
   streams through llmbroker's *direct client* behind it. The paid step is
   reached on latency (the pool did not finish the answer inside its
   attempt budget), on a reverse lookup asked before anything else that the
-  pool's main model did not answer, and on the two things the user asks the
-  better model for by name: a deeper analysis, and rebuilding a card. The free pool is un-metered
-  and the paid step is capped and optional, so **no metered API is ever
-  required**. How good each step is per language was settled by a
-  benchmark that ran *before* the build (`spec/decision-llm-backend.md`).
+  pool's main model did not answer, and on explicit requests for deeper
+  analysis, deep translation, chat or a card rebuild. The free pool is
+  un-metered. Paid calls are capped and optional for ordinary lookups.
+  The per-language benchmarks for lookups are recorded in
+  `spec/decision-llm-backend.md`.
 - **Anki** — a server-side Anki collection maintained by the backend
   itself through the headless Anki Python library (pylib) — no Anki
   application and no AnkiConnect run next to the backend. The backend
@@ -283,7 +283,7 @@ The four requirements every design decision is weighed against:
 3. The word immediately appears in the answer area as a pending entry
    ("⏳ *word* …"), so the user sees the request was accepted.
 4. The entry fills in as the free-pool answer arrives over the server-sent
-   event stream. Every answer is asked of two distinct models in the **free
+   event stream. Ordinary lookups go to two distinct models in the **free
    pool first**, and the first *complete* answer wins. What is on the page
    until then is provisional: it comes from whichever of the two started
    talking, and when the other one finishes the whole answer first the page is
@@ -292,8 +292,7 @@ The four requirements every design decision is weighed against:
    the **paid model** when the pool does not deliver a *complete* answer
    within the latency budget — whether it never started or started at
    once and then kept going — and the user sees a slower answer, not an
-   error; the pool being busy is the one thing the paid path exists to
-   absorb. An answer that arrives in time but carries no usable hidden
+   error. An answer that arrives in time but carries no usable hidden
    payload — an unusable unit or text branch, including a text verdict for
    an explicit unit-intent request — is not complete either: a free model
    that writes a good analysis and then botches the payload costs the user
@@ -886,11 +885,14 @@ Kept minimal — everything beyond typing a word:
   before the field existed opens with none. One question is answered at a time per
   entry, and a reply keeps to the entry that asked it while the reader is on another
   card. A reply cut off by a lost connection, a reload or the reply's size bound, a
-  question sent with no connection, and a pool that could not answer all leave the question in place,
-  marked as such, with a Retry beside it that fills that same place; only finished
-  replies are given to the next question. Only the free pool answers: explaining what
-  is already on the card is not worth a paid call, and quoting a deeper article already
-  bought buys nothing new. Asking never touches the card, its audio, the deeper article
+  question sent with no connection and a failed request all leave the question in
+  place, marked as such. Retry fills that same place. Only finished replies
+  are given to the next question.
+  Every question and retry goes directly to the same paid model with the same
+  settings as Deep translation, even without a deeper article. Each call counts
+  against the shared daily cap. If the model is disabled, its key is missing or the
+  cap is spent, the question shows the reason beside Retry. Chat never falls back
+  to another model. Asking never touches the card, its audio, the deeper article
   or the analysis. A question too long, or an entry and conversation too long for a
   model to be given, is refused with its limit before any model is asked; the refusal
   shows under the field and the question goes back into it, ahead of anything typed
@@ -994,20 +996,20 @@ same prompt is not how a weak answer gets fixed.
   bounding it would prefer, among the pool's racing models, one that
   trickles for a minute over one that thinks briefly and then answers at
   once.
-- **Cost**: **no metered API is ever required.** Every answer starts on
-  the free-tier `llmbroker` model pool, which is un-metered. A paid
+- **Cost**: ordinary lookups start on the free-tier `llmbroker` model
+  pool and can run without a metered API. A paid
   per-token model is reached in these situations, all bounded by a
   daily cap (`ECHOWORDS_API_DAILY_CAP`): when the pool delivers no
   complete answer within its attempt budget; when a reverse
   lookup asked before anything else was not answered by the pool's main
   model; when the pool's answer declares the submission a misspelling;
   when the user takes the paid answer offered on a failed card; when the
-  user explicitly asks for deeper analysis or deep translation; and when a card is rebuilt,
-  which no control offers. With no
+  user explicitly asks for deeper analysis or deep translation, sends a chat
+  question or retries one, and when a card is rebuilt, which no control offers. With no
   paid key configured, or with the cap spent, none of them happens — the
   pool timing out then reports a failure instead, a reverse lookup another
-  pool model answered keeps that answer, and the deeper analysis says it is
-  unavailable. The design must run fully on the un-metered pool.
+  pool model answered keeps that answer, and deeper analysis, deep translation
+  and chat explain why they are unavailable.
 - **Safety**: both LLM backends are plain text→text API calls — no
   shell, no filesystem, and no arbitrary network reach — so a prompt
   hijacked by malicious input has nothing to exfiltrate with: the

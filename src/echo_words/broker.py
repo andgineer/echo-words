@@ -45,7 +45,7 @@ def paid_alias(language: Language, settings: Settings) -> str:
 
 
 def detail_alias(settings: Settings) -> str:
-    """The paid model the deeper article asks for, or empty when the paid step is switched off."""
+    """The model for detail and chat, or empty when the paid step is switched off."""
     if not settings.api_model:
         return ""
     return settings.detail_model

@@ -1024,12 +1024,16 @@ async def test_a_pool_miss_past_the_cap_fails_instead_of_paying(settings, langua
     assert reset.calls == 0
 
 
-async def test_an_unlimited_cap_never_refuses(settings: Settings, languages):
+async def test_an_unlimited_cap_never_refuses(settings: Settings, languages, monkeypatch):
+    monkeypatch.setattr("echo_words.backend.utc_today", lambda: date(2026, 8, 19))
     unlimited = settings.model_copy(update={"api_daily_cap": 0})
     cascade = fake_cascade(unlimited, client=FakeDirectClient())
     for _ in range(3):
         await drain(cascade.stream_paid("prompt", languages["en"]))
     assert cascade.calls_today == 3
+    monkeypatch.setattr("echo_words.backend.utc_today", lambda: date(2026, 8, 20))
+    await drain(cascade.stream_paid("prompt", languages["en"], detail=True, reported=False))
+    assert cascade.calls_today == 1
 
 
 async def test_a_language_with_its_own_model_cannot_pay_past_the_off_switch(settings, languages):

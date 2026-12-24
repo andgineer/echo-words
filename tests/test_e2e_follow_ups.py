@@ -1,7 +1,7 @@
 """Questions asked under an entry, driven through a real browser.
 
 What only the running app can show: that a reply keeps to the entry that asked while
-the reader is on another card, what the model is given at the pool's door, that a
+the reader is on another card, what the model is given at the paid provider, that a
 reply a reload interrupted comes back cut off in its place and one retry fills that
 place once, and that an entry the server has forgotten can still be asked about.
 """
@@ -30,7 +30,7 @@ REPLY_FINISHED = "(entry) => (entry.follow_ups ?? []).some((turn) => turn.state 
 
 
 def _questions(app) -> list[str]:
-    return [call["prompt"] for call in app.broker.stream_calls if TUTOR in call["prompt"]]
+    return [call["prompt"] for call in app.broker.client.calls if TUTOR in call["prompt"]]
 
 
 def _section(prompt: str, name: str) -> str | None:
@@ -44,7 +44,7 @@ def _asked(app, count: int) -> list[str]:
     deadline = time.monotonic() + 10
     while len(_questions(app)) < count:
         if time.monotonic() > deadline:
-            raise TimeoutError("the question never reached the pool")
+            raise TimeoutError("the question never reached the detail model")
         time.sleep(0.05)
     return _questions(app)
 
@@ -78,16 +78,20 @@ def test_a_conversation_keeps_to_its_entry_through_a_card_change_a_reload_and_a_
         handles=[
             FakeHandle([answer(ARTICLE)]),
             FakeHandle([answer("<b>Schloss</b> — замок", SECOND)]),
-            FakeHandle(
-                [first_start, "ein Schlüssel für alle Schlösser."],
-                hold=first_gate.wait,
-                hold_before=1,
-            ),
-            FakeHandle(["Teil"], hold=second_gate.wait),
-            FakeHandle(["Zum Beispiel: Ich habe den Generalschlüssel verloren."]),
-            FakeHandle(["Ja."]),
         ],
-        client=FakeDirectClient([DEEPER], hold=article_gate.wait),
+        client=FakeDirectClient(
+            replies=[
+                FakeHandle([DEEPER], hold=article_gate.wait),
+                FakeHandle(
+                    [first_start, "ein Schlüssel für alle Schlösser."],
+                    hold=first_gate.wait,
+                    hold_before=1,
+                ),
+                FakeHandle(["Teil"], hold=second_gate.wait),
+                FakeHandle(["Zum Beispiel: Ich habe den Generalschlüssel verloren."]),
+                FakeHandle(["Ja."]),
+            ],
+        ),
     ) as app:
         submit(page, app.url)
         expect(page.locator(".delete-card")).to_be_visible()
@@ -166,6 +170,9 @@ def test_a_conversation_keeps_to_its_entry_through_a_card_change_a_reload_and_a_
         page.context.set_offline(False)
         page.locator(".turn-retry").click()
         expect(page.locator(".turn-answer").nth(2)).to_have_text("Ja.")
+        assert app.broker.direct_calls == [settings.detail_model] * 5
+        assert all(call["params"] == settings.detail_params for call in app.broker.client.calls)
+        assert not any(TUTOR in call["prompt"] for call in app.broker.stream_calls)
 
         page.reload()
         _open(page, WORD)
@@ -214,7 +221,7 @@ def test_a_word_with_no_deeper_article_is_asked_about_after_the_server_forgot_it
         settings,
         monkeypatch,
         port=port,
-        handles=[FakeHandle(["Ein Schlüssel öffnet ein Schloss."])],
+        client=FakeDirectClient(["Ein Schlüssel öffnet ein Schloss."]),
     ) as second:
         page.reload()
         expect(page.locator(".entry-text")).to_contain_text("ключ")
@@ -227,6 +234,51 @@ def test_a_word_with_no_deeper_article_is_asked_about_after_the_server_forgot_it
         assert "ключ" in _section(prompt, "The analysis")
         assert _section(prompt, "The full entry") is None
         assert "Wozu dient er?" in prompt
+
+
+@pytest.mark.parametrize("refusal", ["disabled", "cap"])
+def test_paid_refusal_stays_with_the_question_for_a_retry_after_restart(
+    page: Page,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    refusal: str,
+) -> None:
+    question = "Warum?"
+    limit = {"detail_model": ""} if refusal == "disabled" else {"api_daily_cap": 1}
+    with live_app(
+        settings.model_copy(update=limit),
+        monkeypatch,
+        handles=[FakeHandle([answer(ARTICLE)])],
+        client=FakeDirectClient([DEEPER]),
+    ) as first:
+        submit(page, first.url)
+        expect(page.locator(".delete-card")).to_be_visible()
+        if refusal == "cap":
+            page.locator(".detail").click()
+            expect(page.locator(".entry-detail")).to_contain_text("Generalschlüssel")
+        _ask(page, question)
+        expect(page.locator(".turn-question")).to_have_text(question)
+        reason = "configure the paid detail model" if refusal == "disabled" else "midnight UTC"
+        expect(page.locator(".turn-cut-note")).to_contain_text(reason)
+        expect(page.locator(".turn-retry")).to_be_enabled()
+        assert _questions(first) == []
+        assert not any(TUTOR in call["prompt"] for call in first.broker.stream_calls)
+        _stored_once(page, "(entry) => entry.follow_ups?.[0]?.state === 'cut'")
+
+    with live_app(
+        settings,
+        monkeypatch,
+        port=urlsplit(first.url).port,
+        client=FakeDirectClient(["Darum."]),
+    ) as second:
+        page.reload()
+        page.locator(".turn-retry").click()
+        expect(page.locator(".turn-answer")).to_have_text("Darum.")
+        expect(page.locator(".turn-cut-note")).to_have_count(0)
+        expect(page.locator(".turn-question")).to_have_count(1)
+        assert second.broker.direct_calls == [settings.detail_model]
+        [prompt] = _asked(second, 1)
+        assert question in prompt
 
 
 def test_sentence_deep_translation_and_chat_from_an_older_entry_after_restart(
@@ -270,13 +322,17 @@ def test_sentence_deep_translation_and_chat_from_an_older_entry_after_restart(
     port = urlsplit(first.url).port
     gate = Gate()
     deep_text = f"{translation} <b>um sechs</b> означает, что Uhr опущено."
-    client = FakeDirectClient([deep_text], hold=gate.wait)
+    client = FakeDirectClient(
+        replies=[
+            FakeHandle([deep_text], hold=gate.wait),
+            FakeHandle(["Можно сказать um sechs Uhr."]),
+        ],
+    )
     question = "Где здесь можно поставить Uhr?"
     with live_app(
         settings,
         monkeypatch,
         port=port,
-        handles=[FakeHandle(["Можно сказать um sechs Uhr."])],
         client=client,
     ) as restarted:
         page.reload()
@@ -296,7 +352,9 @@ def test_sentence_deep_translation_and_chat_from_an_older_entry_after_restart(
         assert _section(prompt, "The analysis") == translation
         assert "aufstehen — отделяемая приставка" in _section(prompt, "Buttons under the analysis")
         assert "Uhr опущено" in _section(prompt, "Deep translation")
-        [paid] = client.calls
+        [paid, chat] = client.calls
+        assert restarted.broker.direct_calls == [settings.detail_model] * 2
+        assert chat["params"] == paid["params"] == settings.detail_params
         assert f"\n{sentence}\n" in paid["prompt"]
         assert "main and dependent clauses" in paid["prompt"]
 
@@ -308,7 +366,7 @@ def test_sentence_deep_translation_and_chat_from_an_older_entry_after_restart(
         detail = page.get_by_role("button", name="Deep translation")
         expect(detail).to_have_attribute("title", "Go to the deep translation")
         detail.click()
-        assert len(client.calls) == 1
+        assert len(client.calls) == 2
 
 
 def test_provisional_deep_translation_is_removed_when_the_server_restarts(
@@ -349,12 +407,13 @@ def test_provisional_deep_translation_is_removed_when_the_server_restarts(
         )
         page.goto("about:blank")
 
-    client = FakeDirectClient([finished])
+    client = FakeDirectClient(
+        replies=[FakeHandle(["Он встаёт в шесть утра."]), FakeHandle([finished])],
+    )
     with live_app(
         settings,
         monkeypatch,
         port=urlsplit(first.url).port,
-        handles=[FakeHandle(["Он встаёт в шесть утра."])],
         client=client,
     ) as restarted:
         with page.expect_response(
@@ -385,5 +444,6 @@ def test_provisional_deep_translation_is_removed_when_the_server_restarts(
         expect(page.locator(".entry-detail-block .working")).to_have_count(0)
         expect(page.locator(".entry-error")).to_have_count(0)
         expect(detail).to_have_attribute("title", "Go to the deep translation")
-        [paid] = client.calls
+        [chat, paid] = client.calls
+        assert chat["prompt"] == prompt
         assert f"\n{sentence}\n" in paid["prompt"]

@@ -1,4 +1,4 @@
-"""The dispatcher: every answer starts on the pool and steps up to the paid model."""
+"""The dispatcher for ordinary lookups and explicit paid requests."""
 
 import logging
 import time
@@ -51,8 +51,7 @@ class CallRequest:
     # Whether `/api/status` reports this call as the language's last one. A judgement
     # asked beside the answer is not the answer, and settles after it as often as not.
     reported: bool = True
-    # The deeper article: its own paid model, called with its own request parameters,
-    # rather than the language's step-up model at that model's defaults.
+    # Articles and follow-ups share a paid model and parameters across languages.
     detail: bool = False
 
 
@@ -65,6 +64,10 @@ class CallRecord:
     ok: bool
     at: datetime
     error: str | None = None
+
+
+class PaidRefusedError(BackendError):
+    """A local refusal before the provider is asked, even if another call spent the last slot."""
 
 
 class Completion:
@@ -534,12 +537,13 @@ class Cascade:
         *,
         trace_id: str | None = None,
         detail: bool = False,
+        reported: bool = True,
     ) -> Completion:
-        """The paid model asked for by name — the deeper analysis and the card rebuild."""
+        """The paid model asked for by name — detail, follow-up or card rebuild."""
         refusal = self.paid_refusal(language, detail=detail)
         if refusal is not None:
-            raise BackendError(refusal)
-        request = CallRequest(prompt, language, trace_id=trace_id, detail=detail)
+            raise PaidRefusedError(refusal)
+        request = CallRequest(prompt, language, trace_id=trace_id, detail=detail, reported=reported)
         return Completion(self, request, paid_only=True)
 
     def paid_alias(self, language: Language) -> str:
@@ -555,11 +559,15 @@ class Cascade:
             return "no paid model is configured"
         if refusal := self._direct_refusals.get(alias):
             return refusal
-        self._roll_over()
-        cap = self.settings.api_daily_cap
-        if cap and self.calls_today >= cap:
-            return f"the daily paid-call cap ({cap}) is spent"
+        if self.paid_cap_spent:
+            return f"the daily paid-call cap ({self.settings.api_daily_cap}) is spent"
         return None
+
+    @property
+    def paid_cap_spent(self) -> bool:
+        today = self.calls_today
+        cap = self.settings.api_daily_cap
+        return bool(cap and today >= cap)
 
     async def refresh_paid_availability(
         self,
@@ -594,7 +602,7 @@ class Cascade:
     def spend_paid_call(self, language: Language, *, detail: bool = False) -> None:
         refusal = self.paid_refusal(language, detail=detail)
         if refusal is not None:
-            raise BackendError(refusal)
+            raise PaidRefusedError(refusal)
         self._paid_calls += 1
 
     def record_call(

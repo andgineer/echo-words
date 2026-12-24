@@ -123,11 +123,11 @@ the work again. **Do not re-open any of it.**
 - Stats and status ARE in v0.1.
 - v0.1 ships **two LLM backend kinds** behind one seam, both through
   llmbroker: the free-tier model pool (fast, un-metered; the
-  default) and `api` — a paid, **opt-in, never-required** single frontier
-  model called through llmbroker's *direct client*, declared in code by a
-  curated catalog alias. Metered spend is bounded by
-  `ECHOWORDS_API_DAILY_CAP` with automatic fallback to the free pool, so
-  no metered API is ever required. Which backend is the default, and
+  default) and optional paid models called through llmbroker's *direct
+  client* by curated catalog alias. Ordinary lookups work with the free
+  pool alone. Deeper analysis, Deep translation and chat require the same
+  paid detail model and share the daily cap with other paid calls. They
+  never fall back to the free pool. Which backend is the default, and
   which languages route to which, was fixed by the **backend benchmark**
   (`spec/decision-llm-backend.md`): every v0.1 language starts on the free
   pool — measured, not guessed. A CLI coding agent is not one of the

@@ -1228,15 +1228,23 @@ correction named, and devuška on девојка, where as typed город, д�
 refused and offered the reverse lookup, and книга is accepted as Old Church Slavonic and
 carded књига without a word. Whether the app converts is open with the operator.
 
-## Follow-up questions: the free pool, with a minimal prompt — 2026-11-25
+## Follow-up questions use the paid detail model with a minimal prompt
 
-A question the reader asks about an entry goes to the free pool only, never the paid
-tier. The model gets one line saying it is a language tutor and the learner is reading
+Every question and retry about a word, expression or sentence uses the model and
+provider settings of Deep translation, even when the reader has requested no deeper
+article. Each request spends from the shared paid allowance. If the model cannot
+answer, the question stays available for a retry without switching models.
+Paid chat quality is unmeasured. The operator waived a model run for this routing
+decision. The free-pool measurements below describe only the models tested.
+
+The model gets one line saying it is a language tutor and the learner is reading
 the entry below, the entry's material with each part named as the page names it, the
 earlier questions and answers on that entry, the question, and two instructions: answer
 in the target language, in plain text. Nothing else — no rule about which passage an
 ambiguous reference means, about scope, accuracy or length. That is the operator's
 choice: a reference that fits two passages is answered about one of them.
+
+### Free-pool comparison — 2026-11-25
 
 Measured on six questions about four recorded entries (English, German, Serbian) whose
 referent can be checked — a detail found only in the analysis, one found only in the
@@ -1247,7 +1255,7 @@ Russian, as plain text, with no internal label shown; the sixth stopped after tw
 put up with / tolerate contrast were taken from the full article and explained
 correctly; the Serbian turn 2 resolved "the first sentence of your answer" from turn 1.
 
-What the reader can still meet:
+Issues observed in these free-pool replies:
 
 - A wrong grammatical claim now and then: the Serbian turn 2 named a non-existent
   auxiliary "јети" while splitting није correctly into не and је.
@@ -1260,7 +1268,7 @@ What the reader can still meet:
   as succeeded: one after "Привет! От" (3 completion tokens), one mid-reply at a colon
   before the sentences it announced. The pool does not read the
   provider's stop reason, so such a stub is neither retried on another model nor marked
-  as cut off. This is a defect, not an accepted limitation; it is with the operator.
+  as cut off. This free-pool defect remains open with the operator.
 
 Rules on ambiguous references, scope and accuracy were measured too and are left out
 for what they bought: on eight questions the model asked back on an ambiguous reference
@@ -1269,7 +1277,7 @@ and wrote Markdown once.
 
 ### Running-text questions and deep translation
 
-Follow-up questions about running text use the same free-pool tutor and carry the
+Follow-up questions about running text use the same tutor prompt and carry the
 sentence analysis, chips, finished Deep translation and previous exchanges when
 present. Deep translation itself uses the paid detail model. A natural translation
 in the target language comes first, followed by an explanation in source order of
@@ -1284,9 +1292,10 @@ English accounts passed semantic review. The Serbian account explained the struc
 and reflexive construction, but incorrectly claimed its Russian lead translation
 «вчера вечером» left open whether the event took place after midnight.
 
-`google-gemini-3.5-flash-lite` returned all five sentence follow-up replies. Two met
-the semantic expectations. The English reply explained the emphasis of `even though`,
-and the German reply grounded in Deep translation correctly restored `um sechs Uhr`.
+In the free-pool comparison, `google-gemini-3.5-flash-lite` returned all five sentence
+follow-up replies. Two met the semantic expectations. The English reply explained
+the emphasis of `even though`, and the German reply grounded in Deep translation
+correctly restored `um sechs Uhr`.
 One German reply overgeneralized verb-second order even though it gave a correct
 example. Its follow-up used the weaker referent from the preceding exchange,
 misidentified the original tense and called participial `ge-` a suffix. The Serbian
@@ -1294,7 +1303,7 @@ reply identified the second-position clitic but confused the lexical past partic
 with an auxiliary and misstated the conditions for clitic placement.
 
 A fresh agent read all eleven replies across the initial and final packets. The
-remaining accuracy defects are open for the operator's release decision.
+accuracy defects in these measurements are open for the operator's release decision.
 
 ## One citation rule for every language: the free pool, on the smoke tier — 2026-11-28
 

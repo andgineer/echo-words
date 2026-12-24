@@ -298,7 +298,8 @@ def test_a_corrected_noun_is_named_as_its_card_prints_it_with_its_article(
     handle = FakeHandle(
         [answer(FIRST, word=corrected, relation="typo", citation=f"der {corrected}")]
     )
-    with live_app(settings, monkeypatch, handles=[handle, FakeHandle(["Ja."])]) as app:
+    client = FakeDirectClient(["Ja."])
+    with live_app(settings, monkeypatch, handles=[handle], client=client) as app:
         page.goto(app.url)
         page.get_by_test_id("lang-de").click()
         page.locator("#word").fill("Schlussel")
@@ -308,9 +309,7 @@ def test_a_corrected_noun_is_named_as_its_card_prints_it_with_its_article(
         page.locator(".ask-field").fill("Warum?")
         page.locator(".ask-field").press("Enter")
         expect(page.locator(".turn-answer")).to_have_text("Ja.")
-        (asked,) = [
-            call["prompt"] for call in app.broker.stream_calls if "Warum?" in call["prompt"]
-        ]
+        (asked,) = [call["prompt"] for call in client.calls if "Warum?" in call["prompt"]]
         assert f'The entry is about: "{corrected}"\n' in asked
         written = collection_path(app.settings)
 

@@ -25,6 +25,7 @@ const asking = computed(() => isAsking(props.entry));
 const refusal = computed(() => refusals[props.entry.entry_id] ?? "");
 
 function cutNote(turn) {
+  if (turn.reason) return turn.reason;
   if (turn.unsent) return t("ask.unsent");
   return turn.answer ? t("ask.cutOff") : t("ask.noReply");
 }

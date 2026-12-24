@@ -128,7 +128,13 @@ async function run(entryId, turnId) {
     if (!ended) update(entryId, turnId, { state: "cut" });
   } catch (error) {
     if (REFUSED.has(error.status)) refuse(entryId, turnId, error.message);
-    else update(entryId, turnId, { state: "cut", unsent: error instanceof ServerUnreachable });
+    else {
+      update(entryId, turnId, {
+        state: "cut",
+        unsent: error instanceof ServerUnreachable,
+        reason: error.status === 503 ? error.message : "",
+      });
+    }
   } finally {
     live.delete(turnId);
   }
@@ -154,7 +160,7 @@ export async function retry(entryId, turnId) {
   if (!entry?.follow_ups?.some((turn) => turn.id === turnId) || isAsking(entry)) return;
   delete refusals[entryId];
   live.add(turnId);
-  update(entryId, turnId, { state: "asking", answer: "", unsent: false });
+  update(entryId, turnId, { state: "asking", answer: "", unsent: false, reason: "" });
   await run(entryId, turnId);
 }
 

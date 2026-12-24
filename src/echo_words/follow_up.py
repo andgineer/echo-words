@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from html import unescape
 from typing import Literal
 
-from echo_words.backend import Cascade
+from echo_words.backend import Cascade, PaidRefusedError
 from echo_words.broker import BackendError
 from echo_words.card import AnswerKind
 from echo_words.i18n import message
@@ -18,8 +18,7 @@ from echo_words.languages import Language, sanitize_context
 from echo_words.prompt import Chip, Exchange, FollowUpMaterial, build_follow_up_prompt
 
 MAX_QUESTION_CHARS = 1_000
-# Several times a card, its deeper article and a long conversation (under 10 000), yet
-# inside the context and per-minute token allowance of the pool's smaller models.
+# Several times a card, its deeper article and a long conversation (under 10 000).
 MAX_FOLLOW_UP_PROMPT_CHARS = 32_000
 
 _CELL_BREAK = re.compile(r"\s*</td>\s*<td>\s*", re.IGNORECASE)
@@ -30,7 +29,7 @@ _BLANK_LINES = re.compile(r"\n{3,}")
 
 logger = logging.getLogger(__name__)
 
-type ReplyEventName = Literal["delta", "reset", "done", "error"]
+type ReplyEventName = Literal["delta", "done", "error"]
 
 
 class FollowUpRefusedError(ValueError):
@@ -121,41 +120,34 @@ async def reply_events(
     trace_id: str,
     locale: str,
 ) -> AsyncIterator[ReplyEvent]:
-    replaced = False
-
-    async def reset() -> None:
-        nonlocal replaced
-        replaced = True
-
-    completion = cascade.stream_completion(
-        prompt,
-        language,
-        trace_id=trace_id,
-        on_reset=reset,
-        pool_only=True,
-        reported=False,
-    )
     written = False
     try:
+        await cascade.refresh_paid_availability(language, detail=True)
+        completion = cascade.stream_paid(
+            prompt,
+            language,
+            trace_id=trace_id,
+            detail=True,
+            reported=False,
+        )
         async with aclosing(completion):
             async for delta in completion:
-                if replaced:
-                    # The text shown so far lost the race to a whole answer from another model.
-                    replaced = False
-                    yield ReplyEvent("reset")
                 written = True
                 yield ReplyEvent("delta", {"text": delta})
+    except PaidRefusedError:
+        key = "question.cap" if cascade.paid_cap_spent else "question.unavailable"
+        yield ReplyEvent("error", {"detail": message(key, locale), "retryable": True})
+        return
     except BackendError:
         key = "question.broken_off" if written else "question.no_reply"
         yield ReplyEvent("error", {"detail": message(key, locale), "retryable": True})
         return
-    await completion.record_quality(0.0 if completion.oversized else 1.0)
     yield ReplyEvent("done", {"model": completion.llm_name, "complete": not completion.oversized})
 
 
 class ReplyPump:
     """Runs a reply in a task of its own, so the request can wait for its first event
-    and the response can stream the rest: the pool's stream stays in one task."""
+    and the response can stream the rest without moving the stream across tasks."""
 
     def __init__(self, events: AsyncIterator[ReplyEvent]) -> None:
         self._queue: asyncio.Queue[ReplyEvent | None] = asyncio.Queue()

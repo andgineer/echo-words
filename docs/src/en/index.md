@@ -83,15 +83,15 @@ and a free Gemini key.
   a lexicographer's article: every sense including the rare ones, etymology in
   depth, near-synonyms, the mistakes learners make. **Deep translation** gives
   the full translation of a sentence, then explains its structure and the role
-  of each part. Ask follow-up questions under either kind of entry
+  of each part. Chat under either kind of entry uses the same paid model,
+  even if you skip the deeper explanation
 - **two shortcuts in the input field** — `?` before a word shows its analysis
   without making a card; `!` before a word or a sentence in your own language
   finds how to say it in the language you are learning, and makes the card for
   that. Where the two alphabets differ — English or German for a Russian
   speaker — the `!` is not needed: just type it in your own language
-- **nothing to pay** — a pool of free LLM providers answers; a paid model is
-  optional and capped, and on the author's own use it costs about half a dollar a
-  month
+- **free everyday lookups** — a pool of free LLM providers handles ordinary
+  lookups. Optional paid calls share a daily cap
 
 It keeps **no database**: your Anki collection is the only thing it stores.
 

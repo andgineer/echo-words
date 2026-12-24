@@ -91,8 +91,8 @@ documents them one by one; these are the ones you are likely to change.
 | `ECHOWORDS_LLMBROKER_HOME` | where llmbroker keeps its curated model list and call journal | `<data dir>/llmbroker` |
 | `ECHOWORDS_API_MODEL` | paid-catalog alias the cascade steps up to; empty disables paid calls entirely | `gpt-fast` |
 | `ECHOWORDS_API_DAILY_CAP` | paid calls per day, `0` for unlimited | `100` |
-| `ECHOWORDS_DETAIL_MODEL` | paid-catalog alias the deeper article asks; empty disables it | `gpt-mini` |
-| `ECHOWORDS_DETAIL_PARAMS` | request parameters sent with the deeper article, as one JSON object in the provider's own vocabulary | `{"reasoning_effort": "low", "service_tier": "priority"}` |
+| `ECHOWORDS_DETAIL_MODEL` | paid model for deeper articles, Deep translation and chat. Empty disables all three | `gpt-mini` |
+| `ECHOWORDS_DETAIL_PARAMS` | shared parameters for detail and chat as one provider-specific JSON object | `{"reasoning_effort": "low", "service_tier": "priority"}` |
 | `ECHOWORDS_REVERSE_POOL_MODELS` | the free-pool models, comma-separated and spelled as llmbroker names them, whose answer is kept when a word typed in your own language is looked up. When you ask for the lookup (`!`, or letters the language you are learning does not use), any other pool model's answer is set aside and the paid model is asked instead; when the app tries the lookup on its own, such an answer is dropped and the tab's own answer stands. A name llmbroker no longer uses matches no model: every lookup you ask for is then bought from the paid model, inside the daily cap, and the app no longer finds one on its own; empty keeps every pool model's answer | `google-gemini-3.5-flash-lite` |
 | `ECHOWORDS_ANKI_SYNC` | sync the collection to AnkiWeb after additions | `true` |
 | `ECHOWORDS_ANKIWEB_USER` / `_PASSWORD` | AnkiWeb credentials | required when sync is on |
@@ -114,8 +114,13 @@ not change `ECHOWORDS_TARGET_LANG` — the language your cards are written in.
 
 Which keys to get, and where to write them, is on [Your keys](keys.md).
 
-The deeper article's model and its parameters are one choice. The defaults ask
-OpenAI for the lowest reasoning effort its model accepts and priority processing.
+Every chat question and retry uses the same paid model and parameters as Deep
+translation, even if you have only opened the original analysis. These requests
+share the daily cap with other paid calls. When the model is unavailable or the cap
+is spent, chat explains why beside Retry and never switches models.
+
+The defaults request priority processing from OpenAI and the lowest reasoning
+effort the model accepts.
 With the default model that makes the article start within a second and finish
 in under ten; a larger model on the same parameters can take longer. Pointing
 `ECHOWORDS_DETAIL_MODEL` at another provider means

@@ -327,9 +327,9 @@ path. Tell them what goes where:
   they sign that app in to AnkiWeb and sync it **before** step 7. Otherwise their
   phone and the server each hold a collection AnkiWeb has never seen, Anki asks
   them to choose Upload or Download, and either choice discards one side.
-- `OPENAI_API_KEY` — optional and paid. It adds a deeper article about a word on
-  request; on the author's own use it costs about half a dollar a month. Leave it
-  empty to stay at $0.
+- `OPENAI_API_KEY` — optional and paid. It enables deeper articles, Deep translation
+  and chat. Each question and retry uses the same paid model as Deep translation.
+  Leave it empty to stay at $0.
 - `GROQ_API_KEY`, `OPENROUTER_API_KEY` — optional and free. Each adds to the models
   that take over when Gemini is busy. They can be added later.
 

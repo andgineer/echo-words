@@ -37,6 +37,8 @@ MESSAGES: dict[str, dict[str, str]] = {
             "This entry and its conversation are too long to ask about: {length} characters,"
             " and a question can carry no more than {limit}."
         ),
+        "question.cap": "The daily paid-call limit is spent. Retry after midnight UTC.",
+        "question.unavailable": "To use chat, configure the paid detail model and its API key.",
         "question.no_reply": "No model answered just now. Ask again in a minute.",
         "question.broken_off": "The reply broke off before it was finished. Ask again.",
     },
@@ -76,6 +78,8 @@ MESSAGES: dict[str, dict[str, str]] = {
             "Запись вместе с разговором слишком длинная для вопроса: {length} символов,"
             " а вопрос может нести не больше {limit}."
         ),
+        "question.cap": "Суточный лимит платных запросов исчерпан. Повторите после 00:00 UTC.",
+        "question.unavailable": "Для чата настройте платную модель разбора и её API-ключ.",
         "question.no_reply": "Сейчас ни одна модель не ответила. Спросите ещё раз через минуту.",
         "question.broken_off": "Ответ оборвался на полуслове. Спросите ещё раз.",
     },

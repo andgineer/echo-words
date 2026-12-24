@@ -20,7 +20,7 @@ GEMINI_API_KEY=...
 Create it free at [Google AI Studio](https://aistudio.google.com/apikey). It
 brings the free pool's main model, Gemini 3.5 Flash Lite, which does most of the
 work: in measured runs with every key filled, it wrote about four answers in
-five. With this key alone the app works.
+five. This key alone covers ordinary lookups.
 
 ## More free keys: optional failover
 
@@ -40,12 +40,14 @@ Gemini is slow, out of its free quota or down.
 OPENAI_API_KEY=...
 ```
 
-Create it at [OpenAI](https://platform.openai.com/api-keys). It pays for three
-things: the deeper article you ask for with one tap, a card the free pool failed
-to answer, and the lookup of a word you typed in your own language when the
-pool's main model did not answer it. Without it, the deeper article says it is
-unavailable, a card the pool failed shows the failure, and a lookup keeps the
-answer of whichever free model gave one.
+Create it at [OpenAI](https://platform.openai.com/api-keys). By default this
+key enables deeper articles, Deep translation and chat. Every question and retry
+sent to the model counts against the same daily limit. Without the key, these
+features explain why they are unavailable.
+
+The key also covers paid cards and reverse lookups. Without it, a card the pool
+failed shows the failure, and a lookup keeps the answer of whichever free model
+gave one.
 
 It costs little. A deeper article costs about $0.015, so a dollar buys about 65
 of them, and a paid card or lookup costs a fraction of a cent. A card goes to
