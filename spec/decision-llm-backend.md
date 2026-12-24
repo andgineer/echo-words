@@ -1267,6 +1267,35 @@ for what they bought: on eight questions the model asked back on an ambiguous re
 in neither of two fixtures built for it, quoted an internal section label to the reader,
 and wrote Markdown once.
 
+### Running-text questions and deep translation
+
+Follow-up questions about running text use the same free-pool tutor and carry the
+sentence analysis, chips, finished Deep translation and previous exchanges when
+present. Deep translation itself uses the paid detail model. A natural translation
+in the target language comes first, followed by an explanation in source order of
+the clause or phrase structure, word order and role of each meaningful component.
+
+The final Deep translation tier asked `gpt-mini` for three recorded English, German
+and Serbian passages with the app's paid detail settings. All three completed in
+5.6–6.4 seconds and passed the format screen. The first three paid answers, measured
+with a brief focused on translation choices, left out parts of the sentence analysis.
+The final brief elicited a structured walkthrough in each answer. The German and
+English accounts passed semantic review. The Serbian account explained the structure
+and reflexive construction, but incorrectly claimed its Russian lead translation
+«вчера вечером» left open whether the event took place after midnight.
+
+`google-gemini-3.5-flash-lite` returned all five sentence follow-up replies. Two met
+the semantic expectations. The English reply explained the emphasis of `even though`,
+and the German reply grounded in Deep translation correctly restored `um sechs Uhr`.
+One German reply overgeneralized verb-second order even though it gave a correct
+example. Its follow-up used the weaker referent from the preceding exchange,
+misidentified the original tense and called participial `ge-` a suffix. The Serbian
+reply identified the second-position clitic but confused the lexical past participle
+with an auxiliary and misstated the conditions for clitic placement.
+
+A fresh agent read all eleven replies across the initial and final packets. The
+remaining accuracy defects are open for the operator's release decision.
+
 ## One citation rule for every language: the free pool, on the smoke tier — 2026-11-28
 
 Every meaning of a unit answer carries its citation, the form a learner memorises,
