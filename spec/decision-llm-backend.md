@@ -142,6 +142,11 @@ free model answers everything, and when it is cooling the request goes
 down the list instead of failing" is already the behaviour, with no
 work on echo-words' side beyond rating its calls.
 
+A rating is best effort and never decides whether an answer is shown: it only
+steers which model the pool prefers later. When the pool's journal cannot take
+a rating, the answer stands unrated and the reader gets it, card included, as
+usual.
+
 What the curated order does not know is **latency**. Measured per
 answering model:
 

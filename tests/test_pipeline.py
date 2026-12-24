@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from fakes import FakeDirectClient, FakeHandle, fake_cascade
-from llmbroker import NoLLMAvailableError
+from llmbroker import NoLLMAvailableError, UnknownCallError
 
 from echo_words import pipeline as pipeline_module
 from echo_words.anki import Added, MisconfiguredNoteTypeError
@@ -1931,6 +1931,32 @@ async def test_an_added_note_becomes_the_done_status(languages):
         assert entry.no_audio is True
         assert events[-1].data["card_status"] == ADDED_STATUS
         assert events[-1].data["no_audio"] is True
+    finally:
+        await pipeline.close()
+
+
+async def test_a_word_whose_rating_is_refused_finishes_with_its_answer_and_its_card(
+    settings,
+    languages,
+):
+    anki = RecordingAnki(Added(10, None))
+    handle = FakeHandle(
+        [valid_card("word")],
+        rating_error=UnknownCallError("the record was never acknowledged"),
+    )
+    pipeline = WordPipeline(
+        fake_cascade(settings, handles=[handle]),
+        target_lang="ru",
+        anki=anki,
+    )
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["en"], "word", False)
+        await pipeline.join()
+        assert entry.status == "done"
+        assert entry.text == "analysis"
+        assert entry.card_status == ADDED_STATUS
+        assert len(anki.calls) == 1
     finally:
         await pipeline.close()
 

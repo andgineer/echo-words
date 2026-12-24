@@ -395,7 +395,6 @@ async def test_a_pool_provider_that_never_answers_is_a_budget_miss(
 
 @pytest.mark.parametrize("adapter", ["whole", "streamed"])
 async def test_a_rate_limited_pool_is_a_budget_miss_on_both_adapters(
-    monkeypatch: pytest.MonkeyPatch,
     settings: Settings,
     languages: dict[str, Language],
     curated: Curated,
@@ -403,15 +402,14 @@ async def test_a_rate_limited_pool_is_a_budget_miss_on_both_adapters(
     pay: Callable[..., None],
     adapter: str,
 ):
-    # A budget miss is the step-up trigger, so both adapters have to reach it: the
-    # whole-answer call after waiting out a short budget, the stream without waiting.
-    monkeypatch.setattr("echo_words.llm_backend.POOL_WAIT_SECONDS", 0.5)
     pool = curated.pool[0]
     pay(pool.api_key_ref)
     wire.reply(pool.model, Refusal(429, {"Retry-After": "3600"}))
     async with running(settings, languages) as broker:
+        # No model returns within the budget, so the step-up must not wait it out.
         with pytest.raises(BudgetMissError):
-            await ask_the_pool(adapter, broker, languages["sr"], settings)
+            async with asyncio.timeout(5):
+                await ask_the_pool(adapter, broker, languages["sr"], settings)
 
 
 @pytest.mark.parametrize("adapter", ["whole", "streamed"])
@@ -758,6 +756,37 @@ async def test_a_stream_overtaken_by_a_whole_answer_gives_the_page_that_answer_a
     assert "".join(page) == f"{winner} answers"
     assert completion.llm_name == winner
     assert {row.llm_name: row.score for row in rows if row.score is not None} == {winner: 1.0}
+
+
+@pytest.mark.parametrize("failing", ["record", "record_quality"])
+async def test_an_answer_the_journal_cannot_record_or_rate_still_reaches_the_reader(
+    monkeypatch: pytest.MonkeyPatch,
+    settings: Settings,
+    languages: dict[str, Language],
+    curated: Curated,
+    wire: Wire,
+    pay: Callable[..., None],
+    failing: str,
+):
+    async def refuse(*_args: object, **_kwargs: object) -> None:
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(llmbroker.FileStore, failing, refuse)
+    pool = curated.pool[0]
+    pay(pool.api_key_ref)
+    wire.reply(pool.model, Answer(("free ", "answer")))
+    async with running(settings, languages) as broker:
+        async with open_pool_stream(broker, "prompt", languages["sr"], settings) as stream:
+            await drain(stream)
+        with pytest.raises(llmbroker.UnknownCallError if failing == "record" else OSError):
+            await stream.record_quality(1.0)
+
+        completion = Cascade(broker, settings).stream_completion("prompt", languages["sr"])
+        answer = "".join(await drain(completion))
+        await completion.record_quality(1.0)
+
+    assert answer == "free answer"
+    assert completion.llm_name == pool.name
 
 
 def test_the_app_runs_on_the_real_broker_reports_it_and_closes_it_on_shutdown(

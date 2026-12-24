@@ -22,6 +22,7 @@ class FakeHandle:
         hold: "Callable[[], Awaitable[None]] | None" = None,
         hold_before: int | None = None,
         others: "Iterable[FakeResult | Exception]" = (),
+        rating_error: BaseException | None = None,
     ) -> None:
         self.deltas = list(deltas)
         self.error = error
@@ -31,6 +32,7 @@ class FakeHandle:
         self.llm_name = llm_name
         self.closed = False
         self.scores: list[float] = []
+        self.rating_error = rating_error
         self.delivered: list[str] = []
         self.settled = False
         # What this call can still answer with once the first answer is refused: the
@@ -77,6 +79,8 @@ class FakeHandle:
     async def record_quality(self, score: float) -> None:
         if not self.settled:
             raise ValueError("a streamed call becomes rateable only after its answer ends")
+        if self.rating_error is not None:
+            raise self.rating_error
         self.scores.append(score)
 
 
@@ -96,18 +100,29 @@ class FakeResult:
         await self._handle.record_quality(score)
 
 
-def another_answer(text: str, *, llm_name: str = "pool-other") -> FakeResult:
+def another_answer(
+    text: str,
+    *,
+    llm_name: str = "pool-other",
+    rating_error: BaseException | None = None,
+) -> FakeResult:
     """A complete answer ``another()`` hands back: a lane of this same call that lost
     the race and kept what it had written."""
-    handle = FakeHandle([text], llm_name=llm_name)
+    handle = FakeHandle([text], llm_name=llm_name, rating_error=rating_error)
     # It answered in full, which is what makes it rateable.
     handle.settled = True
     return FakeResult(text, handle)
 
 
-def lost_the_race(text: str, *, winner: str, streamed: str) -> StreamReplacementError:
+def lost_the_race(
+    text: str,
+    *,
+    winner: str,
+    streamed: str,
+    rating_error: BaseException | None = None,
+) -> StreamReplacementError:
     """What a raced stream raises when another lane finished the whole answer first."""
-    handle = FakeHandle([text], llm_name=winner)
+    handle = FakeHandle([text], llm_name=winner, rating_error=rating_error)
     # The lane that won has answered, which is what makes the replacement rateable.
     handle.settled = True
     return StreamReplacementError(

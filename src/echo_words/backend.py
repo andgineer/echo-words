@@ -9,7 +9,13 @@ from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Literal
 
 from echo_words.api_backend import stream_api
-from echo_words.broker import BackendError, BudgetMissError, detail_alias, paid_alias
+from echo_words.broker import (
+    BackendError,
+    BudgetMissError,
+    detail_alias,
+    llmbroker,
+    paid_alias,
+)
 from echo_words.config import Settings
 from echo_words.languages import Language
 from echo_words.llm_backend import (
@@ -116,7 +122,27 @@ class Completion:
         if self._rated or self._pool is None or not self._pool_answered:
             return
         self._rated = True
-        await self._pool.record_quality(score)
+        errors = llmbroker()
+        try:
+            await self._pool.record_quality(score)
+        except ValueError:
+            # An answer rated before it ended is this app's defect, not the journal's.
+            raise
+        except errors.UnknownCallError as exc:
+            logger.info(
+                "the answer from %s for %s stands unrated (trace %s): %s",
+                self.llm_name or "unnamed",
+                self._request.language.code,
+                self._request.trace_id or "none",
+                exc,
+            )
+        except Exception:
+            logger.exception(
+                "rating the answer from %s for %s failed (trace %s); the answer stands",
+                self.llm_name or "unnamed",
+                self._request.language.code,
+                self._request.trace_id or "none",
+            )
 
     async def _recorded(self) -> AsyncGenerator[str]:
         # Every nested generator is closed through ``aclosing``: an ``async for``
