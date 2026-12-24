@@ -21,6 +21,7 @@ export async function refusal(resp) {
     : detail || `HTTP ${resp.status}`;
   const error = new Error(message);
   error.status = resp.status;
+  error.reason = err.reason;
   return error;
 }
 

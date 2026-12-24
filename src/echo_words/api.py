@@ -14,7 +14,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import FastAPI, HTTPException, Path, Query, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -522,7 +522,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:  # noqa: C901, PLR0
         request: Request,
         asked: FollowUpQuestion,
         entry_id: str = Path(max_length=64),
-    ) -> StreamingResponse:
+    ) -> Response:
         locale = pick_locale(request.headers.get("accept-language"))
         language = _resolve_language(request.app.state.languages, asked.lang, locale)
         material = follow_up_material(
@@ -553,10 +553,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:  # noqa: C901, PLR0
             raise
         if first is None or first.name == "error":
             await reply.aclose()
-            detail = (
-                first.data["detail"] if first is not None else message("question.no_reply", locale)
-            )
-            raise HTTPException(status_code=503, detail=detail)
+            if first is None:
+                raise HTTPException(status_code=503, detail=message("question.no_reply", locale))
+            return JSONResponse(status_code=503, content=first.data)
         return StreamingResponse(
             _reply_messages(first, reply),
             media_type="text/event-stream",

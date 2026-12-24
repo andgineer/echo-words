@@ -260,6 +260,9 @@ def test_paid_refusal_stays_with_the_question_for_a_retry_after_restart(
         expect(page.locator(".turn-question")).to_have_text(question)
         reason = "configure the paid detail model" if refusal == "disabled" else "midnight UTC"
         expect(page.locator(".turn-cut-note")).to_contain_text(reason)
+        page.locator("select.locale").select_option("ru")
+        translated = "настройте платную модель" if refusal == "disabled" else "после 00:00 UTC"
+        expect(page.locator(".turn-cut-note")).to_contain_text(translated)
         expect(page.locator(".turn-retry")).to_be_enabled()
         assert _questions(first) == []
         assert not any(TUTOR in call["prompt"] for call in first.broker.stream_calls)
@@ -272,6 +275,7 @@ def test_paid_refusal_stays_with_the_question_for_a_retry_after_restart(
         client=FakeDirectClient(["Darum."]),
     ) as second:
         page.reload()
+        expect(page.locator(".turn-cut-note")).to_contain_text(translated)
         page.locator(".turn-retry").click()
         expect(page.locator(".turn-answer")).to_have_text("Darum.")
         expect(page.locator(".turn-cut-note")).to_have_count(0)

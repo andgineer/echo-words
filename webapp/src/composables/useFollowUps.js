@@ -132,7 +132,7 @@ async function run(entryId, turnId) {
       update(entryId, turnId, {
         state: "cut",
         unsent: error instanceof ServerUnreachable,
-        reason: error.status === 503 ? error.message : "",
+        reason: error.status === 503 ? error.reason ?? "" : "",
       });
     }
   } finally {

@@ -134,9 +134,15 @@ async def reply_events(
             async for delta in completion:
                 written = True
                 yield ReplyEvent("delta", {"text": delta})
-    except PaidRefusedError:
-        key = "question.cap" if cascade.paid_cap_spent else "question.unavailable"
-        yield ReplyEvent("error", {"detail": message(key, locale), "retryable": True})
+    except PaidRefusedError as exc:
+        yield ReplyEvent(
+            "error",
+            {
+                "reason": exc.reason,
+                "detail": message(f"question.{exc.reason}", locale),
+                "retryable": True,
+            },
+        )
         return
     except BackendError:
         key = "question.broken_off" if written else "question.no_reply"

@@ -254,12 +254,17 @@ def test_a_card_restored_after_a_restart_is_asked_about_without_the_server_knowi
     assert _events(response.text)[-1][0] == "done"
 
 
-@pytest.mark.parametrize("disabled", ["api_model", "detail_model", "key"])
+@pytest.mark.parametrize(
+    ("disabled", "spent"),
+    [("api_model", 0), ("detail_model", 0), ("key", 0), ("detail_model", 1), ("key", 1)],
+)
 def test_chat_requires_the_detail_model_and_its_key(
     monkeypatch: pytest.MonkeyPatch,
     settings: Settings,
     disabled: str,
+    spent: int,
 ):
+    settings = settings.model_copy(update={"api_daily_cap": 1})
     broker = FakeBroker()
     if disabled == "key":
         broker.snapshot_value.direct_missing_keys = (
@@ -269,15 +274,18 @@ def test_chat_requires_the_detail_model_and_its_key(
         settings = settings.model_copy(update={disabled: ""})
     _app_with(monkeypatch, broker)
     with TestClient(create_app(settings)) as client:
+        if spent:
+            client.app.state.cascade.spend_paid_call(client.app.state.languages["en"])
         response = client.post(
             "/api/words/e1/ask",
             json=_body(RELUCTANT),
             headers={"Accept-Language": "ru"},
         )
-        assert client.app.state.cascade.calls_today == 0
+        assert client.app.state.cascade.calls_today == spent
 
     assert response.status_code == 503
     assert response.json()["detail"] == message("question.unavailable", "ru")
+    assert response.json()["reason"] == "unavailable"
     assert broker.direct_calls == broker.stream_calls == broker.ask_calls == []
 
 
@@ -299,6 +307,7 @@ def test_chat_shares_the_daily_cap_with_other_paid_requests(
 
     assert response.status_code == 503
     assert response.json()["detail"] == message("question.cap")
+    assert response.json()["reason"] == "cap"
     assert broker.direct_calls == [settings.detail_model]
     assert broker.stream_calls == broker.ask_calls == []
 
@@ -324,6 +333,7 @@ def test_the_last_paid_call_can_go_elsewhere_while_the_chat_model_resolves(
 
     assert response.status_code == 503
     assert response.json()["detail"] == message("question.cap")
+    assert response.json()["reason"] == "cap"
     assert direct.calls == broker.stream_calls == broker.ask_calls == []
 
 
@@ -347,6 +357,7 @@ def test_a_failed_paid_reply_never_switches_models_or_exposes_provider_errors(
 
     assert response.status_code == 503
     assert response.json()["detail"] == message("question.no_reply")
+    assert "reason" not in response.json()
     assert broker.direct_calls == [settings.detail_model]
     assert broker.stream_calls == broker.ask_calls == []
 

@@ -6,7 +6,7 @@ from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from contextlib import aclosing, asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from echo_words.api_backend import stream_api
 from echo_words.broker import BackendError, BudgetMissError, detail_alias, paid_alias
@@ -68,6 +68,10 @@ class CallRecord:
 
 class PaidRefusedError(BackendError):
     """A local refusal before the provider is asked, even if another call spent the last slot."""
+
+    def __init__(self, reason: Literal["unavailable", "cap"], detail: str) -> None:
+        super().__init__(detail)
+        self.reason = reason
 
 
 class Completion:
@@ -540,9 +544,7 @@ class Cascade:
         reported: bool = True,
     ) -> Completion:
         """The paid model asked for by name — detail, follow-up or card rebuild."""
-        refusal = self.paid_refusal(language, detail=detail)
-        if refusal is not None:
-            raise PaidRefusedError(refusal)
+        self._check_paid(language, detail=detail)
         request = CallRequest(prompt, language, trace_id=trace_id, detail=detail, reported=reported)
         return Completion(self, request, paid_only=True)
 
@@ -554,20 +556,22 @@ class Cascade:
 
     def paid_refusal(self, language: Language, *, detail: bool = False) -> str | None:
         """Why the paid step cannot happen, or ``None`` when it can."""
-        alias = self.alias_for(language, detail=detail)
-        if not alias:
-            return "no paid model is configured"
-        if refusal := self._direct_refusals.get(alias):
-            return refusal
-        if self.paid_cap_spent:
-            return f"the daily paid-call cap ({self.settings.api_daily_cap}) is spent"
+        try:
+            self._check_paid(language, detail=detail)
+        except PaidRefusedError as exc:
+            return str(exc)
         return None
 
-    @property
-    def paid_cap_spent(self) -> bool:
+    def _check_paid(self, language: Language, *, detail: bool) -> None:
+        alias = self.alias_for(language, detail=detail)
+        if not alias:
+            raise PaidRefusedError("unavailable", "no paid model is configured")
+        if refusal := self._direct_refusals.get(alias):
+            raise PaidRefusedError("unavailable", refusal)
         today = self.calls_today
         cap = self.settings.api_daily_cap
-        return bool(cap and today >= cap)
+        if cap and today >= cap:
+            raise PaidRefusedError("cap", f"the daily paid-call cap ({cap}) is spent")
 
     async def refresh_paid_availability(
         self,
@@ -600,9 +604,7 @@ class Cascade:
         self._direct_refusals = refusals
 
     def spend_paid_call(self, language: Language, *, detail: bool = False) -> None:
-        refusal = self.paid_refusal(language, detail=detail)
-        if refusal is not None:
-            raise PaidRefusedError(refusal)
+        self._check_paid(language, detail=detail)
         self._paid_calls += 1
 
     def record_call(

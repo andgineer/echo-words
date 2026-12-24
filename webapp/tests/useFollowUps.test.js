@@ -39,8 +39,8 @@ function reply() {
   };
 }
 
-function refused(status, detail) {
-  return { ok: false, status, json: async () => ({ detail }) };
+function refused(status, detail, reason) {
+  return { ok: false, status, json: async () => ({ detail, reason }) };
 }
 
 function entry(fields = {}) {
@@ -465,20 +465,21 @@ describe("follow-up questions", () => {
     expect(entries.value[0].follow_up_draft).toBe("Cut one? Half typed");
   });
 
-  it("keeps a retryable refusal with the question", async () => {
+  it.each(["cap", "unavailable", undefined])("stores only a retryable refusal code (%s)", async (reason) => {
     upsertEntry(entry());
-    fetchMock.mockResolvedValueOnce(refused(503, "No model could answer."));
+    fetchMock.mockResolvedValueOnce(refused(503, "No model could answer.", reason));
     setDraft("e-1", "Anyone?");
 
     await ask("e-1");
 
-    expect(entries.value[0].follow_ups[0]).toMatchObject({
+    expect(stored().follow_ups[0]).toMatchObject({
       question: "Anyone?",
-      reason: "No model could answer.",
+      reason: reason ?? "",
       answer: "",
       state: "cut",
       unsent: false,
     });
+    expect(JSON.stringify(stored())).not.toContain("No model could answer.");
   });
 
   it("drops the conversation with its entry when the history evicts it", () => {

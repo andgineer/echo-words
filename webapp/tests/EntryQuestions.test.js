@@ -152,6 +152,18 @@ describe("the question field on an entry", () => {
     expect(wrapper.findAll(".turn-answer").map((item) => item.text())).toEqual(["Whole."]);
   });
 
+  it("uses a localized note for an older turn stored with a server message", () => {
+    locale.value = "ru";
+    const wrapper = shown({
+      follow_ups: [
+        { id: "t-1", question: "Why?", answer: "", state: "cut", reason: "No model answered." },
+      ],
+    });
+
+    expect(wrapper.get(".turn-cut-note").text()).toBe("Ответ не пришёл.");
+    expect(wrapper.get(".turn-retry").text()).toBe("Повторить");
+  });
+
   it("shows a refusal under the field and puts the question back in it", async () => {
     fetchMock.mockResolvedValueOnce({
       ok: false,
