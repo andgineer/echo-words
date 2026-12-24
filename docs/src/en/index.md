@@ -81,7 +81,9 @@ and a free Gemini key.
   chips; tapping one creates its own four-card note
 - **a deeper entry when you want one** — one tap re-asks the strongest model for
   a lexicographer's article: every sense including the rare ones, etymology in
-  depth, near-synonyms, the mistakes learners make
+  depth, near-synonyms, the mistakes learners make. **Deep translation** gives
+  the full translation of a sentence, then explains its structure and the role
+  of each part. Ask follow-up questions under either kind of entry
 - **two shortcuts in the input field** — `?` before a word shows its analysis
   without making a card; `!` before a word or a sentence in your own language
   finds how to say it in the language you are learning, and makes the card for

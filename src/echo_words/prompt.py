@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from echo_words.card import (
+    AnswerKind,
     CardParseError,
     ParsedAnswer,
     context_sentence_forms,
@@ -452,6 +453,38 @@ def build_extended_prompt(
     )
 
 
+_DEEP_TRANSLATION_PROMPT = """You are a translator and language tutor. Translate
+this complete {source_lang} passage into {target_lang}:
+
+{source_text}
+
+Start with one natural translation of the entire passage, preserving its meaning,
+tone and ambiguity. Then give a full explanation in {target_lang} of how the
+passage is built and what each component contributes.
+
+Identify the main and dependent clauses or phrase structure as they actually
+appear, the relationship between them, and what determines their word order.
+Walk through every meaningful component in the order it appears: the subject,
+predicate, objects, complements, modifiers, and the function words that connect
+or mark them, wherever present. Explain their roles, relevant inflections and
+idioms, and how the parts work together to convey the whole meaning. Group words
+that function together. Quote the wording in {source_lang} exactly as given.
+
+Where an alternative reading or phrasing changes meaning or tone, explain when
+it fits. Do not invent missing context. Use only <b> and <i>, no Markdown, JSON
+or delimiters. Keep the article within {bound} characters.
+"""
+
+
+def build_deep_translation_prompt(language: Language, text: str, target_lang: str) -> str:
+    return _DEEP_TRANSLATION_PROMPT.format(
+        source_lang=language.name,
+        target_lang=target_lang,
+        source_text=text,
+        bound=MAX_DETAIL_CHARS,
+    )
+
+
 _FOLLOW_UP_PROMPT = """You are a language tutor. A learner of {source_lang} is reading an
 entry this app wrote about a wording in {source_lang}, and asks a question about it.
 Everything the learner can see on the entry is below.
@@ -490,6 +523,7 @@ class FollowUpMaterial:
     chips: tuple[Chip, ...] = ()
     detail: str = ""
     exchanges: tuple[Exchange, ...] = ()
+    shape: AnswerKind = "unit"
 
 
 def build_follow_up_prompt(
@@ -522,7 +556,8 @@ def _follow_up_sections(material: FollowUpMaterial, locale: str) -> str:
         )
         sections.append(_section(message("entry.chips", locale), chips))
     if material.detail:
-        sections.append(_section(message("entry.detail", locale), material.detail))
+        key = "entry.deep_translation" if material.shape == "text" else "entry.detail"
+        sections.append(_section(message(key, locale), material.detail))
     if material.exchanges:
         turns = "\n\n".join(
             f"Question {number}: {exchange.question}\nYour answer {number}: {exchange.answer}"

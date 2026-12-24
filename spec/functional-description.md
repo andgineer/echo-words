@@ -854,18 +854,25 @@ Kept minimal — everything beyond typing a word:
   with the history entry and shown again. When no paid model is
   configured or the daily cap is spent, the control says so instead of
   quietly answering from the pool: the user asked for the better model.
-  It does not apply to running text, which has no single word to go
-  deeper on. The article starts appearing within about a second and is
+  A finished running-text answer has **Deep translation**, which uses the same
+  paid detail model, daily cap and cache. It translates the complete submitted
+  text naturally into the target language first, then explains its structure:
+  the clauses or phrases and how they fit together, word order, and the role
+  of each meaningful component in source order, including relevant inflection
+  and idioms. It quotes the original wording and explains alternative readings
+  when they change the meaning or tone. The result is appended to that entry
+  and does not create a note. A browser history entry can request its detail
+  after a server restart. The article starts appearing within about a second and is
   complete in under ten; pressing it changes the card at once: a progress
   strip, a live dot on that word's chip in the rail, and the article's own
   section opened under the analysis with a line saying roughly how long it
   takes. The page scrolls that section into view, so the reader watches the
   article being written rather than a spinner at the top of a long card.
-- **Follow-up questions** — under every finished word or expression entry, lookups
-  and entries whose Anki save failed included, stands a question field with a Send
-  button, as in any chat; running text has none. A question is about anything on that
+- **Follow-up questions** — under every finished word, expression or running-text
+  entry, lookups and entries whose Anki save failed included, stands a question
+  field with a Send button. A question is about anything on that
   entry, answered in the target language from what the reader is looking at: the
-  analysis, the chips under it, the deeper article when there is one, and the
+  analysis, the chips under it, the deeper article or deep translation when present, and the
   questions already answered on that entry, in order. The page sends all of it with
   each question, so an entry kept in the browser can still be asked about after a
   restart has emptied the server. A question sent while the deeper article is still
@@ -995,7 +1002,7 @@ same prompt is not how a weak answer gets fixed.
   lookup asked before anything else was not answered by the pool's main
   model; when the pool's answer declares the submission a misspelling;
   when the user takes the paid answer offered on a failed card; when the
-  user explicitly asks for a deeper analysis; and when a card is rebuilt,
+  user explicitly asks for deeper analysis or deep translation; and when a card is rebuilt,
   which no control offers. With no
   paid key configured, or with the cap spent, none of them happens — the
   pool timing out then reports a failure instead, a reverse lookup another

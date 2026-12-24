@@ -2381,3 +2381,44 @@ def test_a_pool_model_is_asked_through_the_api_llmbroker_gives_its_row(monkeypat
     )
     asyncio.run(backend_bench.run_free(args, tmp_path))
     assert asked == {f"{c.base_url} {c.model}": c.api for c in pool}
+
+
+def test_sentence_follow_up_can_ask_about_a_passage_unique_to_recorded_deep_translation():
+    cases = bench.SENTENCE_FOLLOW_UP_CASES
+    case = next(case for case in cases if case.requirement == bench.DEEPER_ONLY)
+    entry = bench.sentence_entries()[case.entry]
+    analysis = reading_text(entry["analysis"])
+    detail = reading_text(entry["detail"])
+
+    assert all(passage in detail and passage not in analysis for passage in case.passages)
+    [shot] = [shot for shot in bench.follow_up_first_turns(cases) if shot.shot_id == case.shot_id]
+    prompt = bench.prompt_for(shot)
+    assert shot.kind == bench.SENTENCE_FOLLOW_UP_KIND
+    assert entry["word"] in prompt
+    assert f"=== Подробный перевод ===\n{detail}\n" in prompt
+
+
+def test_sentence_deep_translation_report_screens_the_recorded_article(tmp_path, capsys):
+    out = tmp_path / "bench"
+    [shot] = [shot for shot in bench.deep_translation_shots() if shot.lang == "de"]
+    entry = bench.sentence_entries()["de-deep"]
+    shot.text = entry["detail"]
+    shot.answered_by = "gpt-mini"
+    _record(out, shot)
+
+    bench.report(out, "smoke")
+
+    assert "DEEP TRANSLATION" in capsys.readouterr().out
+    packet = json.loads((out / "review-packet-deep-translation.json").read_text(encoding="utf-8"))
+    assert packet["semantic_review_required"] is True
+    assert packet["prompt_status"] == "unmeasured"
+    item = next(item for item in packet["items"] if item["fixture_id"] == shot.shot_id)
+    assert item["input"]["submitted"] == entry["word"]
+    assert f"\n{entry['word']}\n" in item["material"]["prompt"]
+    assert item["actual"]["rendered"] == entry["detail"]
+    assert item["actual"]["screen"] == {
+        "answered": True,
+        "rendered_article": True,
+        "within_bound": True,
+        "no_card_block": True,
+    }

@@ -46,7 +46,7 @@ const busyLabel = computed(() => {
   if (isReversing.value) return reversing(props.entry);
   return isPending.value
     ? t("add.analysing", { word: props.entry.word })
-    : t("add.buildingEntry");
+    : t(isText.value ? "add.buildingTranslation" : "add.buildingEntry");
 });
 
 // What the reader typed in the target language, the word it was read as where that is
@@ -55,21 +55,26 @@ const headline = computed(() =>
   [props.entry.typed_word, props.entry.read_as, props.entry.word].filter(Boolean).join(" → "),
 );
 
-// The deeper analysis is offered on any finished word answer; a running text has no
-// single word to go deeper on.
-const showsDetail = computed(() => props.entry.status === "done" && props.entry.shape === "unit");
+const showsDetail = computed(
+  () => props.entry.status === "done" && (props.entry.shape === "unit" || isText.value),
+);
 // Nothing in the row can be acted on while the first answer is still coming: there is
 // no recording, no card and nothing to go deeper into.
 const showsRow = computed(() => !isPending.value);
 
 const detailReady = computed(() => !!props.entry.detail_html);
+// A sentence stays actionable in history so the server can explain the current paid refusal.
+const canRequestDetail = computed(() => isText.value || props.entry.detail_available);
 const detailDisabled = computed(
   () =>
     !detailReady.value &&
-    (!props.entry.detail_available || !!props.entry.detail_pending || props.busy),
+    (!canRequestDetail.value || !!props.entry.detail_pending || props.busy),
 );
+const detailLabel = computed(() => t(isText.value ? "add.deepTranslation" : "add.detail"));
 const detailTitle = computed(() =>
-  detailReady.value ? t("add.detailGoto") : t("add.detail"),
+  detailReady.value
+    ? t(isText.value ? "add.deepTranslationGoto" : "add.detailGoto")
+    : detailLabel.value,
 );
 
 // The server answered that it no longer has this entry, so the controls that change
@@ -326,7 +331,7 @@ const errorText = computed(() =>
 
 const detailErrorText = computed(() =>
   props.entry.detail_error === "detail_failed"
-    ? t("add.detailFailed")
+    ? t(isText.value ? "add.deepTranslationFailed" : "add.detailFailed")
     : props.entry.detail_error,
 );
 
@@ -445,7 +450,7 @@ function confirmDelete() {
             <path d="m7.5 9.5 4.5 4.5 4.5-4.5" />
             <path d="M5.5 19.5h13" />
           </svg>
-          {{ t("add.detail") }}
+          {{ detailLabel }}
         </button>
 
         <span v-if="sounding" class="act-progress" :style="{ width: `${progress}%` }"></span>
@@ -525,7 +530,7 @@ function confirmDelete() {
       class="entry-detail-block"
     >
       <div class="detail-head">
-        <span class="detail-title">{{ t("add.detailSection") }}</span>
+        <span class="detail-title">{{ isText ? detailLabel : t("add.detailSection") }}</span>
         <span v-if="entry.detail_model" class="entry-model">{{ entry.detail_model }}</span>
       </div>
       <div v-if="entry.detail_html" class="entry-detail selectable" v-html="entry.detail_html"></div>

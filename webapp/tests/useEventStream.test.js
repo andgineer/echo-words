@@ -224,10 +224,15 @@ it("ends a spinner when the server no longer has the pending entry", async () =>
   expect(entries.value[0]).toMatchObject({ status: "error", error: "analysis_failed" });
 });
 
-it("keeps a finished analysis when a restart lost only the article it was waiting on", async () => {
-  replaceEntries([
-    { entry_id: "read", status: "done", text: "the analysis", detail_pending: true },
-  ]);
+it("keeps a finished analysis when a restart interrupted its detail stream", async () => {
+  replaceEntries([{
+    entry_id: "read",
+    status: "done",
+    text: "the analysis",
+    detail_html: "unfinished article",
+    detail_model: "gpt",
+    detail_pending: true,
+  }]);
   const fetchEntry = vi.fn().mockRejectedValue(Object.assign(new Error("expired"), { status: 410 }));
   await useEventStream({ fetchEntry }).refresh();
   // The analysis was never in doubt; the article can simply be asked for again.
@@ -236,6 +241,8 @@ it("keeps a finished analysis when a restart lost only the article it was waitin
     text: "the analysis",
     detail_pending: false,
     detail_error: "detail_failed",
+    detail_html: "",
+    detail_model: null,
   });
   expect(entries.value[0].error).toBeUndefined();
 });

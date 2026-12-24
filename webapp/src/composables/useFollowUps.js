@@ -60,7 +60,7 @@ function refuse(entryId, turnId, reason) {
 }
 
 function finished(entry) {
-  return entry.status === "done" && entry.shape === "unit";
+  return entry.status === "done" && (entry.shape === "unit" || entry.shape === "text");
 }
 
 // The question is asked about what the reader is looking at, so an article still being
@@ -85,6 +85,7 @@ export function material(entry, turnId) {
   const at = turns.findIndex((turn) => turn.id === turnId);
   return {
     lang: entry.lang,
+    shape: entry.shape,
     word: entry.word,
     analysed_as: entry.analysed_as || "",
     context: entry.context || "",

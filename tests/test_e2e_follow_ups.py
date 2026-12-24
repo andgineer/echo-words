@@ -226,3 +226,85 @@ def test_a_word_with_no_deeper_article_is_asked_about_after_the_server_forgot_it
         assert "ключ" in _section(prompt, "The analysis")
         assert _section(prompt, "The full entry") is None
         assert "Wozu dient er?" in prompt
+
+
+def test_sentence_deep_translation_and_chat_from_an_older_entry_after_restart(
+    page: Page,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sentence = "Er steht jeden Morgen um sechs auf."
+    translation = "Он встаёт каждое утро в шесть."
+    initial = translation + (
+        '===CARD==={"kind":"text","combinations":['
+        '{"label":"aufstehen","surface":"steht … auf","why":"отделяемая приставка"}]}'
+    )
+    without_detail = Settings(**{**settings.model_dump(), "detail_model": ""})
+    with live_app(without_detail, monkeypatch, handles=[FakeHandle([initial])]) as first:
+        submit(page, first.url, sentence)
+        detail = page.get_by_role("button", name="Deep translation")
+        expect(detail).to_be_enabled()
+        detail.click()
+        expect(page.locator(".entry-error")).to_contain_text("no paid model is configured")
+        expect(detail).to_be_enabled()
+        expect(page.locator(".delete-card")).to_have_count(0)
+        _stored_once(page, ANSWER_FINISHED)
+        page.evaluate("""async () => {
+          const open = indexedDB.open("echo-words", 1);
+          const db = await new Promise((resolve) => { open.onsuccess = () => resolve(open.result); });
+          const transaction = db.transaction("cache", "readwrite");
+          const store = transaction.objectStore("cache");
+          const read = store.get("history");
+          read.onsuccess = () => {
+            const history = read.result;
+            for (const entry of history.data) {
+              entry.detail_available = false;
+              delete entry.detail_word;
+            }
+            store.put(history);
+          };
+          await new Promise((resolve) => { transaction.oncomplete = resolve; });
+          db.close();
+        }""")
+    port = urlsplit(first.url).port
+    gate = Gate()
+    deep_text = f"{translation} <b>um sechs</b> означает, что Uhr опущено."
+    client = FakeDirectClient([deep_text], hold=gate.wait)
+    question = "Где здесь можно поставить Uhr?"
+    with live_app(
+        settings,
+        monkeypatch,
+        port=port,
+        handles=[FakeHandle(["Можно сказать um sechs Uhr."])],
+        client=client,
+    ) as restarted:
+        page.reload()
+        expect(page.locator(".entry-text")).to_have_text(translation)
+        page.get_by_role("button", name="Deep translation").click()
+        expect(page.locator(".detail-title")).to_have_text("Deep translation")
+        expect(page.locator(".entry-detail")).to_contain_text("Uhr опущено")
+        expect(page.locator(".detail .spinner")).to_be_visible()
+        _ask(page, question)
+        expect(page.locator(".turn-question")).to_have_text(question)
+        assert _questions(restarted) == []
+        gate.open()
+
+        expect(page.locator(".turn-answer")).to_have_text("Можно сказать um sechs Uhr.")
+        [prompt] = _asked(restarted, 1)
+        assert f'The wording the learner submitted: "{sentence}"' in prompt
+        assert _section(prompt, "The analysis") == translation
+        assert "aufstehen — отделяемая приставка" in _section(prompt, "Buttons under the analysis")
+        assert "Uhr опущено" in _section(prompt, "Deep translation")
+        [paid] = client.calls
+        assert f"\n{sentence}\n" in paid["prompt"]
+        assert "main and dependent clauses" in paid["prompt"]
+
+        _stored_once(page, REPLY_FINISHED)
+        page.reload()
+        expect(page.locator(".entry-detail")).to_contain_text("Uhr опущено")
+        expect(page.locator(".turn-answer")).to_have_text("Можно сказать um sechs Uhr.")
+        expect(page.locator(".delete-card")).to_have_count(0)
+        detail = page.get_by_role("button", name="Deep translation")
+        expect(detail).to_have_attribute("title", "Go to the deep translation")
+        detail.click()
+        assert len(client.calls) == 1

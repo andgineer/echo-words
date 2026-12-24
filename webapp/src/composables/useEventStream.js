@@ -83,7 +83,13 @@ export function useEventStream({
         } catch (error) {
           if (error.status !== 410) throw error;
           return answered
-            ? { entry_id: entry.entry_id, detail_pending: false, detail_error: "detail_failed" }
+            ? {
+                entry_id: entry.entry_id,
+                detail_html: "",
+                detail_model: null,
+                detail_pending: false,
+                detail_error: "detail_failed",
+              }
             : { ...entry, status: "error", error: "analysis_failed", detail_pending: false };
         }
       }));

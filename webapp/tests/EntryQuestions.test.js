@@ -65,6 +65,7 @@ afterEach(() => {
 describe("the question field on an entry", () => {
   it.each([
     ["a carded word", {}],
+    ["running text", { shape: "text", card_status: "text" }],
     ["a lookup", { lookup_only: true, card_status: "lookup_only" }],
     ["a word whose card failed", { card_status: "failed" }],
   ])("stands under %s with nothing asked yet", (_name, fields) => {
@@ -77,7 +78,6 @@ describe("the question field on an entry", () => {
   });
 
   it.each([
-    ["running text", { shape: "text" }],
     ["an answer still coming", { status: "pending", shape: null }],
     ["a failed analysis", { status: "error", shape: null }],
   ])("is not offered on %s", (_name, fields) => {

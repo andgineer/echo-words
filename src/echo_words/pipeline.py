@@ -15,6 +15,7 @@ from echo_words.anki import Added
 from echo_words.backend import Cascade, Completion
 from echo_words.broker import BackendError
 from echo_words.card import (
+    AnswerKind,
     Meaning,
     Note,
     ParsedAnswer,
@@ -41,6 +42,7 @@ from echo_words.prompt import (
     ReverseAnswer,
     Verdict,
     build_attestation_prompt,
+    build_deep_translation_prompt,
     build_extended_prompt,
     build_prompt,
     build_reverse_prompt,
@@ -183,6 +185,7 @@ class DetailJob:
     language: Language
     word: str
     context: str
+    shape: AnswerKind
 
 
 @dataclass(frozen=True)
@@ -193,6 +196,7 @@ class DetailSubject:
     language: Language
     word: str
     context: str
+    shape: AnswerKind = "unit"
 
 
 @dataclass
@@ -464,24 +468,26 @@ class WordPipeline:
         locale: str = DEFAULT_LOCALE,
         restored: DetailSubject | None = None,
     ) -> dict[str, object]:
-        entry, subject = self._detail_target(entry_id, restored)
-        if entry.shape != "unit":
-            raise BackendError(message("text.no_detail", locale))
-        if entry.detail_html:
-            return {"entry_id": entry_id, "detail_html": entry.detail_html, "cached": True}
+        entry, subject = self._detail_target(entry_id, restored, locale)
         if entry_id in self._details_pending:
             return {"entry_id": entry_id, "queued": True}
+        if entry.detail_html:
+            return {"entry_id": entry_id, "detail_html": entry.detail_html, "cached": True}
+        revision = self._detail_revisions[entry_id]
         refusal = await self._paid_refusal_fresh(subject.language, detail=True)
+        # Availability refresh yields, so another request may have queued or finished it.
+        if self._detail_revisions.get(entry_id) != revision:
+            raise KeyError(REQUEST_EXPIRED)
+        if entry_id in self._details_pending:
+            return {"entry_id": entry_id, "queued": True}
+        if entry.detail_html:
+            return {"entry_id": entry_id, "detail_html": entry.detail_html, "cached": True}
         if refusal is not None:
             raise BackendError(refusal)
         self._details_pending.add(entry_id)
         await self._queue.put(
             DetailJob(
-                entry_id,
-                self._detail_revisions[entry_id],
-                subject.language,
-                subject.word,
-                subject.context,
+                entry_id, revision, subject.language, subject.word, subject.context, subject.shape
             ),
         )
         return {"entry_id": entry_id, "queued": True}
@@ -490,6 +496,7 @@ class WordPipeline:
         self,
         entry_id: str,
         restored: DetailSubject | None,
+        locale: str,
     ) -> tuple[Entry, DetailSubject]:
         # What this process holds wins, being what the card was made from; the page's
         # copy stands in only for an entry the process no longer has.
@@ -498,7 +505,10 @@ class WordPipeline:
         if restored is not None and entry_id not in self._entries:
             return self._restore_for_detail(entry_id, restored), restored
         entry, state = self._active_control(entry_id)
-        return entry, DetailSubject(state.language, _detail_word(state), state.context)
+        if entry.shape is None:
+            raise BackendError(message("entry.no_detail", locale))
+        word = entry.word if entry.shape == "text" else _detail_word(state)
+        return entry, DetailSubject(state.language, word, state.context, entry.shape)
 
     def _restore_for_detail(self, entry_id: str, subject: DetailSubject) -> Entry:
         # It carries the article and nothing else: with no control state behind it,
@@ -510,7 +520,7 @@ class WordPipeline:
             action=RESTORED_ACTION,
             context=subject.context,
             language=subject.language.name,
-            shape="unit",
+            shape=subject.shape,
         )
         self.history.add(entry)
         self._revisions[entry_id] = 0
@@ -1077,8 +1087,10 @@ class WordPipeline:
             )
             entry.shape = parsed.kind if parsed is not None else None
             entry.model = getattr(completion, "llm_name", None)
-            paid_ready = await self._paid_refusal_fresh(job.language) is None
-            entry.detail_available = isinstance(parsed, ParsedUnit) and paid_ready
+            paid_ready = (
+                await self._paid_refusal_fresh(job.language, detail=entry.shape == "text") is None
+            )
+            entry.detail_available = entry.shape is not None and paid_ready
             # The payload failed where the article did not. The paid answer is offered
             # rather than taken, because the analysis in front of the reader is usually
             # a good one and only they can say it is worth replacing.
@@ -1097,9 +1109,10 @@ class WordPipeline:
                 context_audio_path,
                 card_audio_path,
             )
-            entry.detail_word = (
-                _detail_word(self._controls[job.entry_id]) if entry.shape == "unit" else None
-            )
+            if entry.shape == "unit":
+                entry.detail_word = _detail_word(self._controls[job.entry_id])
+            elif entry.shape == "text":
+                entry.detail_word = entry.word
             await self._finish_entry(entry, raw, last_published, suggestion, stored)
         finally:
             for pending in (audio_task, context_audio_task):
@@ -1183,12 +1196,15 @@ class WordPipeline:
             self._details_pending.discard(job.entry_id)
             return
         raw = ""
-        prompt = build_extended_prompt(
-            job.language,
-            job.word,
-            self.target_lang,
-            context=job.context,
-        )
+        if job.shape == "text":
+            prompt = build_deep_translation_prompt(job.language, job.word, self.target_lang)
+        else:
+            prompt = build_extended_prompt(
+                job.language,
+                job.word,
+                self.target_lang,
+                context=job.context,
+            )
         try:
             completion = self.cascade.stream_paid(
                 prompt,

@@ -27,6 +27,7 @@ from echo_words.audio import (
 )
 from echo_words.backend import Cascade
 from echo_words.broker import BackendError, create_broker
+from echo_words.card import AnswerKind
 from echo_words.config import Settings
 from echo_words.config import settings as default_settings
 from echo_words.events import EventHub
@@ -254,6 +255,7 @@ class DetailRequest(BaseModel):
     lang: str = Field(max_length=_MAX_LANG_INPUT)
     word: str = Field(max_length=_MAX_WORD_INPUT)
     context: str = Field(default="", max_length=_MAX_CONTEXT_INPUT)
+    shape: AnswerKind = "unit"
 
 
 class FollowUpChip(BaseModel):
@@ -267,6 +269,7 @@ class FollowUpExchange(BaseModel):
 
 
 class FollowUpQuestion(BaseModel):
+    shape: AnswerKind = "unit"
     lang: str = Field(max_length=_MAX_LANG_INPUT)
     word: str = Field(max_length=_MAX_WORD_INPUT)
     analysed_as: str = Field(default="", max_length=_MAX_WORD_INPUT)
@@ -501,6 +504,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:  # noqa: C901, PLR0
                 _resolve_language(request.app.state.languages, subject.lang, locale),
                 subject.word.strip(),
                 sanitize_context(subject.context),
+                subject.shape,
             )
         try:
             return await request.app.state.pipeline.request_detail(
@@ -529,6 +533,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:  # noqa: C901, PLR0
             context=asked.context,
             chips=[Chip(chip.label, chip.note) for chip in asked.chips],
             detail_html=asked.detail,
+            shape=asked.shape,
             exchanges=[Exchange(turn.question, turn.answer) for turn in asked.exchanges],
         )
         try:

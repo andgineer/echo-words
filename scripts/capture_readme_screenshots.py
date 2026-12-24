@@ -102,9 +102,10 @@ TEXT_ENTRY = {
         {"label": "Buch", "reason": "", "context": SENTENCE},
     ],
     "segment_kind": "text",
-    "card_status": None,
+    "card_status": "text",
     "card_kinds": [],
-    "detail_available": False,
+    "detail_available": True,
+    "detail_word": SENTENCE,
 }
 
 SERBIAN_ENTRY = {

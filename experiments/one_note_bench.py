@@ -62,6 +62,16 @@ Follow-up questions about a recorded entry are measured on their own too, in the
     uv run python experiments/one_note_bench.py run-follow-up --resume --pace 2 \
       --concurrency 1 --out experiments/.bench-follow-up
     uv run python experiments/one_note_bench.py report --out experiments/.bench-follow-up
+
+Sentence follow-up uses three recorded translations and five free calls, including a question about the paid article
+and one following the reply that was actually received. Deep translation asks
+the same three passages through the configured paid detail model and its parameters.
+    uv run python experiments/one_note_bench.py run-sentence-follow-up --resume \
+      --pace 2 --concurrency 1 --out experiments/.bench-sentence-follow-up
+    uv run python experiments/one_note_bench.py report --out experiments/.bench-sentence-follow-up
+    uv run python experiments/one_note_bench.py run-deep-translation --paid gpt-mini --resume \
+      --pace 2 --concurrency 1 --out experiments/.bench-sentence-deep-translation-v2
+    uv run python experiments/one_note_bench.py report --out experiments/.bench-sentence-deep-translation-v2
 """
 
 import argparse
@@ -102,7 +112,12 @@ from echo_words.card import (  # noqa: E402
     ParsedUnit,
     parse_answer_payload,
 )
-from echo_words.follow_up import follow_up_material, follow_up_prompt  # noqa: E402
+from echo_words.config import settings  # noqa: E402
+from echo_words.follow_up import (  # noqa: E402
+    follow_up_material,
+    follow_up_prompt,
+    reading_text,
+)
 from echo_words.language_catalog import catalog_language  # noqa: E402
 from echo_words.languages import (  # noqa: E402
     Language,
@@ -118,12 +133,15 @@ from echo_words.languages import (  # noqa: E402
     without_word_commas,
 )
 from echo_words.llm_backend import POOL_FASTEST_OF  # noqa: E402
+from echo_words.pipeline import visible_analysis  # noqa: E402
 from echo_words.prompt import (  # noqa: E402
     CARD_DELIMITER,
     MAX_COMPLETE_ANSWER_CHARS,
+    MAX_DETAIL_CHARS,
     Chip,
     Exchange,
     build_attestation_prompt,
+    build_deep_translation_prompt,
     build_prompt,
     build_reverse_prompt,
     extract_answer,
@@ -246,6 +264,9 @@ REVERSE_BENCH_KINDS = frozenset({REVERSE_KIND, OFFER_KIND, OFFER_ARTICLE_KIND, O
 # The judgement production asks in parallel with a whole-text chip's article.
 WHOLE_CHIP_JUDGEMENT_KIND = "whole-chip-judgement"
 FOLLOW_UP_KIND = "follow-up"
+SENTENCE_FOLLOW_UP_KIND = "sentence-follow-up"
+DEEP_TRANSLATION_KIND = "deep-translation"
+FOLLOW_UP_KINDS = {FOLLOW_UP_KIND, SENTENCE_FOLLOW_UP_KIND}
 JUDGEMENT_KINDS = frozenset(
     {"attestation", "correction", OFFER_KIND, OFFER_CORRECTION_KIND, WHOLE_CHIP_JUDGEMENT_KIND},
 )
@@ -1063,6 +1084,10 @@ def _unit_intent(shot: Shot) -> bool:
 def prompt_for(shot: Shot) -> str:
     if shot.kind == FOLLOW_UP_KIND:
         return follow_up_prompt_for(shot)
+    if shot.kind == SENTENCE_FOLLOW_UP_KIND:
+        return follow_up_prompt_for(shot, SENTENCE_FOLLOW_UP_BY_ID, sentence_entries())
+    if shot.kind == DEEP_TRANSLATION_KIND:
+        return build_deep_translation_prompt(LANGUAGES[shot.lang], shot.source, TARGET_NAME)
     if shot.kind in JUDGEMENT_KINDS:
         return build_attestation_prompt(LANGUAGES[shot.lang], shot.source)
     if shot.kind == REVERSE_KIND:
@@ -2282,8 +2307,17 @@ def _wordlist_chips(shot: Shot, parsed: ParsedAnswer | None) -> int:
 
 
 def score(shot: Shot) -> Shot:
-    if shot.kind == FOLLOW_UP_KIND:
+    if shot.kind in FOLLOW_UP_KINDS:
         shot.metrics = {"answered": bool(shot.text.strip()) and not shot.error}
+        return shot
+    if shot.kind == DEEP_TRANSLATION_KIND:
+        rendered = reading_text(sanitize_html(visible_analysis(shot.text)))
+        shot.metrics = {
+            "answered": bool(shot.text.strip()) and not shot.error,
+            "rendered_article": bool(rendered),
+            "within_bound": len(shot.text) <= MAX_DETAIL_CHARS,
+            "no_card_block": CARD_DELIMITER not in shot.text,
+        }
         return shot
     if shot.kind == REVERSE_KIND:
         return score_reverse(shot)
@@ -2590,7 +2624,8 @@ async def run_batch(args, out: Path, broker: AsyncBroker, jobs: list[Shot]) -> N
         )
         shot.answered_by = args.paid
         try:
-            await drain(client.stream(prompt_for(shot), timeout=args.wait), shot)
+            params = settings.detail_params if shot.kind == DEEP_TRANSLATION_KIND else None
+            await drain(client.stream(prompt_for(shot), timeout=args.wait, params=params), shot)
         finally:
             await client.aclose()
 
@@ -2620,7 +2655,7 @@ def complete(shot: Shot) -> bool:
         return parse_attestation(shot.text) is not None
     if shot.kind == REVERSE_KIND:
         return parse_reverse(shot.text, LANGUAGES[shot.lang], TARGET_NAME) is not None
-    if shot.kind == FOLLOW_UP_KIND:
+    if shot.kind in {*FOLLOW_UP_KINDS, DEEP_TRANSLATION_KIND}:
         return bool(shot.metrics.get("answered"))
     if shot.kind == LANGUAGE_KIND:
         return bool(shot.metrics.get("card_block"))
@@ -3271,7 +3306,95 @@ FOLLOW_UP_CASES = (
     ),
 )
 FOLLOW_UP_BY_ID = {case.shot_id: case for case in FOLLOW_UP_CASES}
-FOLLOW_UP_IDS = frozenset(FOLLOW_UP_BY_ID)
+SENTENCE_ITEMS = Path(__file__).parent / "sentence_detail_items.json"
+SENTENCE_FOLLOW_UP_CASES = (
+    FollowUpCase(
+        "sentence-follow-up-de-first", "de", BASE_ONLY,
+        "В разборе сказано Akkusativ. Покажи на другом примере, почему jeden Morgen, "
+        "и как поставить это обстоятельство в начало предложения.",
+        "the analysis labels jeden Morgen as a prepositionless temporal accusative",
+        "Explain accusative masculine jeden Morgen as a recurring time expression, "
+        "with a new example, put the time first and keep the finite verb in position two.",
+        passages=("Akkusativ", "jeden Morgen"),
+    ),
+    FollowUpCase(
+        "sentence-follow-up-sr-chip", "sr", BASE_ONLY,
+        "Почему на кнопке вратити се, а в предложении се стоит раньше вратио?",
+        "the вратити се chip and the word order in Он се синоћ вратио кући веома касно.",
+        "Explain infinitive vs past participle, and how the unstressed clitic се takes "
+        "second position after Он, without inventing a use of the missing auxiliary је.",
+        passages=("вратити се",),
+    ),
+    FollowUpCase(
+        "sentence-follow-up-en", "en", NEW_SENTENCE,
+        "Как передать это предложение с even though, и что меняется в оттенке?",
+        "the complete submitted sentence and the analysis's explanation of concession",
+        "Give Even though it was raining, we went outside. Explain that even though "
+        "emphasizes the contrast more strongly than although while retaining the events.",
+        passages=("Even though it was raining, we went outside.",),
+    ),
+    FollowUpCase(
+        "sentence-follow-up-de-deep", "de-deep", DEEPER_ONLY,
+        "В подробном переводе сказано, что Uhr не выражено. Если его вернуть, "
+        "где оно будет стоять и изменится ли смысл?",
+        "only the deep translation explicitly calls out that Uhr is left unexpressed",
+        "Give um sechs Uhr, optionally in the full source sentence, and explain that "
+        "it makes the clock-hour unit explicit without changing the time or sense.",
+        passages=("Uhr не выражено",),
+    ),
+    FollowUpCase(
+        "sentence-follow-up-de-second", "de", SECOND_TURN,
+        "В твоём новом примере поставь глагол в прошедшее время и объясни, что изменилось.",
+        "the new German example in the actual preceding answer",
+        "Transform the example from the earlier answer while retaining its meaning, "
+        "and accurately explain the change in the verb form in Russian.",
+        follows="sentence-follow-up-de-first",
+    ),
+)
+SENTENCE_FOLLOW_UP_BY_ID = {case.shot_id: case for case in SENTENCE_FOLLOW_UP_CASES}
+DEEP_TRANSLATION_EXPECTATIONS = {
+    "de": "Translate the habit of getting up at six every morning. Walk through Er as "
+    "the subject, steht and auf as the predicate bracketing the main clause, jeden Morgen "
+    "as the temporal accusative and um sechs as a clock time introduced by um.",
+    "sr": "Keep both last night and very late, and the destination home. Walk through "
+    "Он, the clitic се, синоћ, the past participle вратио, the destination кући, and the "
+    "degree modifier веома with касно in order. Explain the single-clause structure, "
+    "clitic position and omission of је without attributing the omission to Он.",
+    "en": "Preserve both the rain and the decision to go outside. Explain the fronted "
+    "concessive clause introduced by Although, the weather subject it and was raining, "
+    "then we as subject, went as the past predicate, and outside as a direction adverb.",
+}
+
+
+def sentence_entries() -> dict[str, dict]:
+    records = json.loads(SENTENCE_ITEMS.read_text(encoding="utf-8"))
+    entries = {}
+    for record in records:
+        word = record["word"]
+        lang = record["lang"]
+        answer = record["answer"]
+        parsed = extract_answer(answer, word, LANGUAGES[lang], target=TARGET_NAME)
+        if not isinstance(parsed, ParsedText):
+            raise ValueError(f"The recorded sentence answer for {lang} does not yield running text.")
+        entries[lang] = {
+            "lang": lang,
+            "word": word,
+            "analysis": sanitize_html(visible_analysis(answer)),
+            "analysed_as": "",
+            "context": "",
+            "chips": [{"label": segment.label, "note": segment.reason} for segment in parsed.segments],
+            "detail": "",
+            "shape": "text",
+            "analysis_source": record["recorded_in"],
+            "detail_source": None,
+        }
+        if "deep_answer" in record:
+            entries[f"{lang}-deep"] = {
+                **entries[lang],
+                "detail": sanitize_html(visible_analysis(record["deep_answer"])),
+                "detail_source": record["deep_recorded_in"],
+            }
+    return entries
 
 
 def follow_up_entries() -> dict[str, dict]:
@@ -3279,9 +3402,13 @@ def follow_up_entries() -> dict[str, dict]:
     return {entry["id"]: entry for entry in items["entries"]}
 
 
-def follow_up_prompt_for(shot: Shot) -> str:
+def follow_up_prompt_for(
+    shot: Shot,
+    cases: dict[str, FollowUpCase] = FOLLOW_UP_BY_ID,
+    entries: dict[str, dict] | None = None,
+) -> str:
     """The prompt production builds for this question, from the entry's own markup."""
-    entry = follow_up_entries()[FOLLOW_UP_BY_ID[shot.shot_id].entry]
+    entry = (entries if entries is not None else follow_up_entries())[cases[shot.shot_id].entry]
     material = follow_up_material(
         submitted=entry["word"],
         question=shot.source,
@@ -3290,6 +3417,7 @@ def follow_up_prompt_for(shot: Shot) -> str:
         context=entry["context"],
         chips=[Chip(chip["label"], chip["note"]) for chip in entry["chips"]],
         detail_html=entry["detail"],
+        shape=entry.get("shape", "unit"),
         exchanges=[Exchange(turn["question"], turn["answer"]) for turn in shot.exchanges],
     )
     # The fixtures ask in Russian, so the page that sends them is the Russian one.
@@ -3297,18 +3425,24 @@ def follow_up_prompt_for(shot: Shot) -> str:
 
 
 def _follow_up_shot(case: FollowUpCase, exchanges: list[dict]) -> Shot:
-    lang = follow_up_entries()[case.entry]["lang"]
-    return Shot(case.shot_id, FOLLOW_UP_KIND, lang, case.question, exchanges=exchanges)
+    sentence = case.shot_id in SENTENCE_FOLLOW_UP_BY_ID
+    kind = SENTENCE_FOLLOW_UP_KIND if sentence else FOLLOW_UP_KIND
+    entries = sentence_entries() if sentence else follow_up_entries()
+    lang = entries[case.entry]["lang"]
+    return Shot(case.shot_id, kind, lang, case.question, exchanges=exchanges)
 
 
-def follow_up_first_turns() -> list[Shot]:
-    return [_follow_up_shot(case, []) for case in FOLLOW_UP_CASES if not case.follows]
+def follow_up_first_turns(cases: tuple[FollowUpCase, ...] = FOLLOW_UP_CASES) -> list[Shot]:
+    return [_follow_up_shot(case, []) for case in cases if not case.follows]
 
 
-def follow_up_next_turns(recorded: dict[str, Shot]) -> list[Shot]:
+def follow_up_next_turns(
+    recorded: dict[str, Shot],
+    cases: tuple[FollowUpCase, ...] = FOLLOW_UP_CASES,
+) -> list[Shot]:
     """Each later turn, asked after the reply its earlier turn actually got."""
     rows = []
-    for case in FOLLOW_UP_CASES:
+    for case in cases:
         earlier = recorded.get(case.follows) if case.follows else None
         if earlier is None or not complete(earlier):
             continue
@@ -3317,33 +3451,48 @@ def follow_up_next_turns(recorded: dict[str, Shot]) -> list[Shot]:
     return rows
 
 
-def read_follow_up(out: Path, attempts: list[Shot] | None = None) -> dict[str, Shot]:
+def read_follow_up(
+    out: Path,
+    attempts: list[Shot] | None = None,
+    *,
+    cases: tuple[FollowUpCase, ...] = FOLLOW_UP_CASES,
+) -> dict[str, Shot]:
     recorded = attempts if attempts is not None else read_attempts(out)
-    rows = _select_canonical(recorded, {shot.shot_id: shot for shot in follow_up_first_turns()})
-    later = {shot.shot_id: shot for shot in follow_up_next_turns(rows)}
+    rows = _select_canonical(recorded, {shot.shot_id: shot for shot in follow_up_first_turns(cases)})
+    later = {shot.shot_id: shot for shot in follow_up_next_turns(rows, cases)}
     rows.update(_select_canonical(recorded, later))
     return rows
 
 
 async def run_follow_up(args, out: Path) -> None:
+    sentence = args.action == "run-sentence-follow-up"
+    if sentence and args.paid:
+        raise SystemExit("sentence follow-up uses the free pool")
+    cases = SENTENCE_FOLLOW_UP_CASES if sentence else FOLLOW_UP_CASES
     os.environ.update(load_keys())
     broker = AsyncBroker(home=out / "llmbroker")
     try:
-        first = pending(follow_up_first_turns(), read_follow_up(out), args.resume)
+        first = pending(follow_up_first_turns(cases), read_follow_up(out, cases=cases), args.resume)
         log(f"follow-up first turns: {len(first)} calls")
         await run_batch(args, out, broker, first)
-        recorded = read_follow_up(out)
-        later = pending(follow_up_next_turns(recorded), recorded, args.resume)
+        recorded = read_follow_up(out, cases=cases)
+        later = pending(follow_up_next_turns(recorded, cases), recorded, args.resume)
         log(f"follow-up later turns: {len(later)} calls")
         await run_batch(args, out, broker, later)
     finally:
         await broker.aclose()
 
 
-def follow_up_review_packet(rows: dict[str, Shot]) -> dict[str, object]:
-    entries = follow_up_entries()
+def follow_up_review_packet(
+    rows: dict[str, Shot],
+    *,
+    sentence: bool = False,
+) -> dict[str, object]:
+    cases = SENTENCE_FOLLOW_UP_CASES if sentence else FOLLOW_UP_CASES
+    entries = sentence_entries() if sentence else follow_up_entries()
+    kind = SENTENCE_FOLLOW_UP_KIND if sentence else FOLLOW_UP_KIND
     items = []
-    for case in FOLLOW_UP_CASES:
+    for case in cases:
         entry = entries[case.entry]
         row = rows.get(case.shot_id)
         expected = {
@@ -3376,21 +3525,82 @@ def follow_up_review_packet(rows: dict[str, Shot]) -> dict[str, object]:
             item["categories"] = ["follow_up"] if row.metrics.get("answered") else ["provider_miss"]
             item["actual"] = {"answered_by": row.answered_by, "error": row.error, "reply": row.text}
         items.append(item)
-    return _extra_packet("follow-up", rows, FOLLOW_UP_IDS, items)
+    return _extra_packet(kind, rows, frozenset(case.shot_id for case in cases), items)
 
 
-def report_follow_up(out: Path, attempts: list[Shot]) -> None:
+def report_follow_up(out: Path, attempts: list[Shot], *, sentence: bool = False) -> None:
     """Screen the follow-up replies; only reading them says whether they are any good."""
-    rows = read_follow_up(out, attempts)
-    asked = asked_here(FOLLOW_UP_IDS, attempts)
-    print("FOLLOW-UP QUESTIONS — AUTOMATED SCREEN")
+    cases = SENTENCE_FOLLOW_UP_CASES if sentence else FOLLOW_UP_CASES
+    kind = SENTENCE_FOLLOW_UP_KIND if sentence else FOLLOW_UP_KIND
+    ids = frozenset(case.shot_id for case in cases)
+    rows = read_follow_up(out, attempts, cases=cases)
+    asked = asked_here(ids, attempts)
+    title = "SENTENCE FOLLOW-UP QUESTIONS" if sentence else "FOLLOW-UP QUESTIONS"
+    print(f"{title} — AUTOMATED SCREEN")
     print("Fresh-agent semantic review of the concrete review packet is mandatory before acceptance.\n")
-    _print_availability(rows, attempts, FOLLOW_UP_IDS, asked)
-    for case in FOLLOW_UP_CASES:
+    _print_availability(rows, attempts, ids, asked)
+    for case in cases:
         row = rows.get(case.shot_id)
         state = "missing" if row is None else f"{row.answered_by or '?'}, {len(row.text)} chars"
         print(f"  {case.shot_id:<36} {case.requirement:<12} {state}")
-    _write_extra_packet(out, "follow-up", follow_up_review_packet(rows))
+    _write_extra_packet(out, kind, follow_up_review_packet(rows, sentence=sentence))
+
+
+def deep_translation_shots() -> list[Shot]:
+    return [
+        Shot(f"deep-translation-{lang}", DEEP_TRANSLATION_KIND, lang, entry["word"])
+        for lang, entry in sentence_entries().items()
+        if lang in DEEP_TRANSLATION_EXPECTATIONS
+    ]
+
+
+async def run_deep_translation(args, out: Path) -> None:
+    if not args.paid or args.paid != settings.detail_model:
+        raise SystemExit(f"Pass --paid {settings.detail_model} to measure the configured detail model.")
+    jobs = {shot.shot_id: shot for shot in deep_translation_shots()}
+    rows = _select_canonical(read_attempts(out), jobs)
+    first = pending(list(jobs.values()), rows, args.resume)
+    log(f"deep translation: {len(first)} paid calls to {args.paid}, params={settings.detail_params}")
+    broker = AsyncBroker(home=out / "llmbroker")
+    try:
+        await run_batch(args, out, broker, first)
+    finally:
+        await broker.aclose()
+
+
+def report_deep_translation(out: Path, attempts: list[Shot]) -> None:
+    jobs = {shot.shot_id: shot for shot in deep_translation_shots()}
+    rows = _select_canonical(attempts, jobs)
+    ids = frozenset(jobs)
+    print("DEEP TRANSLATION — AUTOMATED SCREEN")
+    _print_availability(rows, attempts, ids, asked_here(ids, attempts))
+    items = []
+    for shot_id, job in jobs.items():
+        row = rows.get(shot_id)
+        categories = []
+        if row is None or not row.metrics["answered"]:
+            categories.append("provider_miss")
+        elif not all(row.metrics.values()):
+            categories.append("format_miss")
+        items.append({
+            "fixture_id": shot_id,
+            "input": {"language": job.lang, "submitted": job.source},
+            "material": {"prompt": prompt_for(job)},
+            "expected": {
+                "target_language": TARGET_NAME,
+                "good_answer": DEEP_TRANSLATION_EXPECTATIONS[job.lang],
+            },
+            "categories": categories or [DEEP_TRANSLATION_KIND],
+            "actual": {
+                "answered_by": row.answered_by,
+                "error": row.error,
+                "rendered": sanitize_html(visible_analysis(row.text)),
+                "raw": row.text,
+                "screen": row.metrics,
+            } if row else {"attempt": "missing"},
+        })
+        print(f"  {shot_id:<30} {', '.join(categories) or 'answered'}")
+    _write_extra_packet(out, DEEP_TRANSLATION_KIND, _extra_packet(DEEP_TRANSLATION_KIND, rows, ids, items))
 
 
 def _whole_text_chips(shot: Shot) -> list[dict[str, object]]:
@@ -4427,17 +4637,23 @@ def report(out: Path, tier: str) -> None:
     chips = [row for row in attempts if row.kind in {WHOLE_CHIP_KIND, WHOLE_CHIP_JUDGEMENT_KIND}]
     typed = [row for row in attempts if row.kind == TYPED_KIND]
     follow_ups = [row for row in attempts if row.kind == FOLLOW_UP_KIND]
+    sentence_follow_ups = [row for row in attempts if row.kind == SENTENCE_FOLLOW_UP_KIND]
+    deep_translations = [row for row in attempts if row.kind == DEEP_TRANSLATION_KIND]
     articles = [row for row in attempts if row.kind == ARTICLE_KIND]
     tiered = [
         row
         for row in attempts
         if row.kind not in REVERSE_BENCH_KINDS
         and row.kind not in WHOLE_TEXT_BENCH_KINDS
-        and row.kind not in {FOLLOW_UP_KIND, ARTICLE_KIND}
+        and row.kind not in {*FOLLOW_UP_KINDS, ARTICLE_KIND, DEEP_TRANSLATION_KIND}
     ]
     failures = report_reverse(out, reverse) if reverse else []
     if follow_ups:
         report_follow_up(out, follow_ups)
+    if sentence_follow_ups:
+        report_follow_up(out, sentence_follow_ups, sentence=True)
+    if deep_translations:
+        report_deep_translation(out, deep_translations)
     if chips:
         report_whole_text(out, chips)
     if typed:
@@ -4829,6 +5045,8 @@ def main() -> None:
             "run-corrections",
             "run-reverse",
             "run-follow-up",
+            "run-sentence-follow-up",
+            "run-deep-translation",
             "report",
             "show",
         ],
@@ -4859,8 +5077,10 @@ def main() -> None:
         asyncio.run(run_corrections(args, out))
     elif args.action == "run-reverse":
         asyncio.run(run_reverse(args, out))
-    elif args.action == "run-follow-up":
+    elif args.action in {"run-follow-up", "run-sentence-follow-up"}:
         asyncio.run(run_follow_up(args, out))
+    elif args.action == "run-deep-translation":
+        asyncio.run(run_deep_translation(args, out))
     elif args.action == "report":
         report(out, args.tier)
     else:

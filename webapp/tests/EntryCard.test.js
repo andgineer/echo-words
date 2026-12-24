@@ -1103,10 +1103,12 @@ describe("EntryCard", () => {
       expect(wrapper.find(".delete-card").exists()).toBe(false);
     });
 
-    it("offers neither on a running-text entry", () => {
-      const wrapper = card(textEntry());
+    it("offers deep translation on running text without a stored paid allowance", () => {
+      const entry = textEntry();
+      const wrapper = card({ ...entry, detail_word: entry.word });
 
-      expect(wrapper.find(".detail").exists()).toBe(false);
+      expect(wrapper.get(".detail").text()).toBe("Deep translation");
+      expect(wrapper.get(".detail").element.disabled).toBe(false);
       expect(wrapper.find(".delete-card").exists()).toBe(false);
     });
 

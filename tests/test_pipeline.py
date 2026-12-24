@@ -32,6 +32,7 @@ from echo_words.pipeline import (
 from echo_words.prompt import (
     MAX_COMPLETE_ANSWER_CHARS,
     build_attestation_prompt,
+    build_deep_translation_prompt,
     build_extended_prompt,
     build_prompt,
 )
@@ -2940,7 +2941,7 @@ async def test_detail_is_refused_when_a_completed_entry_has_no_parsed_shape(lang
         await pipeline.join()
 
         assert entry.shape is None
-        with pytest.raises(BackendError, match="not for running text"):
+        with pytest.raises(BackendError, match="no finished analysis to expand"):
             await pipeline.request_detail(entry.entry_id)
         assert cascade.paid_calls == 0
     finally:
@@ -3764,7 +3765,6 @@ async def test_running_text_is_voiced_whole_and_still_makes_no_card(languages, t
         assert entry.audio_url == f"/api/audio/{spoken.name}"
         assert entry.context_audio_url is None
         assert entry.lookup_only is False
-        assert entry.detail_available is False
         assert entry.suggestion is None
     finally:
         await pipeline.close()
@@ -3980,27 +3980,93 @@ async def test_an_unusable_internal_label_does_not_erase_a_surface_combination(l
         await pipeline.close()
 
 
-async def test_rebuild_and_detail_are_refused_on_a_text_entry(languages, tmp_path):
-    pipeline = WordPipeline(
-        ScriptedCascade([Completion([text_answer(AUFSTEHEN)])]),
-        target_lang="ru",
-        audio=voiced_by(tmp_path),
+async def test_deep_translation_uses_the_exact_live_sentence_without_card_controls(languages):
+    streaming = asyncio.Event()
+    release = asyncio.Event()
+    cascade = ScriptedCascade(
+        [
+            Completion([text_answer(AUFSTEHEN)]),
+            Completion(
+                ["<b>Перевод</b>", " и разбор."], gate=release, gate_after=1, started=streaming
+            ),
+        ]
     )
+    anki = RecordingAnki(Added(1, None))
+    pipeline = WordPipeline(cascade, target_lang="Russian", anki=anki)
     pipeline.start()
     try:
         entry = await pipeline.enqueue(languages["de"], SENTENCE, False)
         await pipeline.join()
+        assert entry.detail_available is True
+        assert entry.detail_word == SENTENCE
+        assert entry.card_status == TEXT_STATUS
 
         with pytest.raises(BackendError, match="nothing to rebuild"):
             await pipeline.request_rebuild(entry.entry_id)
-        with pytest.raises(BackendError, match="not for running text"):
-            await pipeline.request_detail(entry.entry_id)
         with pytest.raises(BackendError, match="пересобирать нечего"):
             await pipeline.request_rebuild(entry.entry_id, locale="ru")
-        with pytest.raises(BackendError, match="а не у текста"):
-            await pipeline.request_detail(entry.entry_id, locale="ru")
+
+        restored = DetailSubject(languages["en"], "house", "")
+        queued = await pipeline.request_detail(entry.entry_id, restored=restored)
+        await streaming.wait()
+        assert entry.detail_html == "<b>Перевод</b>"
+        assert await pipeline.request_detail(entry.entry_id) == queued
+        assert queued == {"entry_id": entry.entry_id, "queued": True}
+        release.set()
+        await pipeline.join()
+
+        assert cascade.paid_jobs == ["detail"]
+        assert cascade.prompts[-1] == build_deep_translation_prompt(
+            languages["de"],
+            SENTENCE,
+            "Russian",
+        )
+        assert await pipeline.request_detail(entry.entry_id) == {
+            "entry_id": entry.entry_id,
+            "detail_html": "<b>Перевод</b> и разбор.",
+            "cached": True,
+        }
         assert entry.card_status == TEXT_STATUS
+        assert entry.text == "Он встаёт каждое утро в шесть."
+        assert anki.calls == []
     finally:
+        release.set()
+        await pipeline.close()
+
+
+async def test_two_requests_while_paid_availability_refreshes_queue_only_one_detail(languages):
+    refreshes_started = asyncio.Event()
+    release = asyncio.Event()
+
+    class DelayedAvailability(ScriptedCascade):
+        waiting = 0
+
+        async def refresh_paid_availability(self, language, *, detail=False):
+            if detail:
+                self.waiting += 1
+                if self.waiting == 2:
+                    refreshes_started.set()
+                await release.wait()
+            return await super().refresh_paid_availability(language, detail=detail)
+
+    cascade = DelayedAvailability([Completion(["Translation"])])
+    pipeline = WordPipeline(cascade, target_lang="Russian")
+    subject = DetailSubject(languages["de"], SENTENCE, "", "text")
+    pipeline.start()
+    try:
+        calls = asyncio.gather(
+            pipeline.request_detail("restored", restored=subject),
+            pipeline.request_detail("restored", restored=subject),
+        )
+        await asyncio.wait_for(refreshes_started.wait(), timeout=5)
+        release.set()
+        first, second = await calls
+        await pipeline.join()
+        assert first["queued"] is True
+        assert second.get("queued") or second.get("cached")
+        assert cascade.paid_calls == 1
+    finally:
+        release.set()
         await pipeline.close()
 
 

@@ -296,11 +296,13 @@ async function requestDetail(entry) {
   try {
     // The server forgets its entries on restart and the browser does not, so the
     // request carries what the article is about.
+    const subject = entry.shape === "text" ? entry.word : entry.detail_word || entry.analysed_as || entry.word;
     const result = await apiRequest(`/api/words/${entry.entry_id}/detail`, {
       method: "POST",
       body: {
         lang: entry.lang,
-        word: entry.detail_word || entry.analysed_as || entry.word,
+        shape: entry.shape,
+        word: subject,
         context: entry.context || "",
       },
     });

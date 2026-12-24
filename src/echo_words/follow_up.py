@@ -12,6 +12,7 @@ from typing import Literal
 
 from echo_words.backend import Cascade
 from echo_words.broker import BackendError
+from echo_words.card import AnswerKind
 from echo_words.i18n import message
 from echo_words.languages import Language, sanitize_context
 from echo_words.prompt import Chip, Exchange, FollowUpMaterial, build_follow_up_prompt
@@ -66,6 +67,7 @@ def follow_up_material(  # noqa: PLR0913 - everything the reader can see on the 
     chips: Iterable[Chip] = (),
     detail_html: str = "",
     exchanges: Iterable[Exchange] = (),
+    shape: AnswerKind = "unit",
 ) -> FollowUpMaterial:
     return FollowUpMaterial(
         submitted=submitted.strip(),
@@ -77,6 +79,7 @@ def follow_up_material(  # noqa: PLR0913 - everything the reader can see on the 
             Chip(chip.label.strip(), chip.note.strip()) for chip in chips if chip.label.strip()
         ),
         detail=reading_text(detail_html),
+        shape=shape,
         exchanges=tuple(
             Exchange(exchange.question.strip(), exchange.answer.strip())
             for exchange in exchanges

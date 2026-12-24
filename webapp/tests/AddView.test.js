@@ -701,7 +701,7 @@ describe("AddView", () => {
 
       expect(apiRequest).toHaveBeenCalledWith("/api/words/entry-1/detail", {
         method: "POST",
-        body: { lang: "en", word: "house", context: "two houses" },
+        body: { lang: "en", shape: "unit", word: "house", context: "two houses" },
       });
     });
 
@@ -720,6 +720,7 @@ describe("AddView", () => {
 
       expect(apiRequest.mock.calls.at(-1)[1].body).toEqual({
         lang: "en",
+        shape: "unit",
         word: "house",
         context: "",
       });

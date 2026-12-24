@@ -10,7 +10,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "text.no_rebuild": "Running text makes no card, so there is nothing to rebuild.",
         "card.no_rebuild": "This entry has no card to rebuild.",
         "card.no_delete": "This entry has no cards in Anki — there is nothing to delete.",
-        "text.no_detail": "A deeper analysis is for a word, not for running text.",
+        "entry.no_detail": "This entry has no finished analysis to expand.",
         "word.non_letter": "Letters, spaces, hyphens and apostrophes only.",
         "word.mixed_scripts": "Do not mix Latin and Cyrillic in one word.",
         "word.script": "“{language}” needs {script}.",
@@ -30,6 +30,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "entry.analysis": "The analysis",
         "entry.chips": "Buttons under the analysis",
         "entry.detail": "The full entry",
+        "entry.deep_translation": "Deep translation",
         "question.empty": "Type a question.",
         "question.too_long": "This question is too long: no more than {limit} characters.",
         "question.too_much": (
@@ -46,7 +47,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "text.no_rebuild": "Текст не создаёт карточку — пересобирать нечего.",
         "card.no_rebuild": "У этой записи нет карточки — пересобирать нечего.",
         "card.no_delete": "У этой записи нет карточек в Anki — удалять нечего.",
-        "text.no_detail": "Подробный разбор бывает у слова, а не у текста.",
+        "entry.no_detail": "У этой записи нет готового разбора, который можно дополнить.",
         "word.non_letter": "Только буквы, пробел, дефис и апостроф.",
         "word.mixed_scripts": "Не смешивайте латиницу и кириллицу в одном слове.",
         "word.script": "Для «{language}» нужна {script}.",
@@ -68,6 +69,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "entry.analysis": "Разбор",
         "entry.chips": "Кнопки под разбором",
         "entry.detail": "Полная статья",
+        "entry.deep_translation": "Подробный перевод",
         "question.empty": "Введите вопрос.",
         "question.too_long": "Вопрос слишком длинный: не больше {limit} символов.",
         "question.too_much": (

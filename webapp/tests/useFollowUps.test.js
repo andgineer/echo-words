@@ -134,6 +134,7 @@ describe("follow-up questions", () => {
     expect(init.headers["Accept-Language"]).toBe("ru");
     expect(sent(0)).toEqual({
       lang: "de",
+      shape: "unit",
       word: "Schlüssel",
       analysed_as: "Schlüssel",
       context: "Wo ist der Schlüssel?",
