@@ -150,6 +150,29 @@ describe("searching the list", () => {
     expect(words()).toEqual(expected);
   });
 
+  // Android keyboards compose ordinary words, so no compositionend comes while typing.
+  it("filters while the keyboard is still composing the word", async () => {
+    await openList();
+
+    await field().trigger("compositionstart");
+    field().element.value = "kuc";
+    await field().trigger("input");
+
+    expect(words()).toEqual(["kuća"]);
+    expect(field().element.value).toBe("kuc");
+  });
+
+  it("goes back to the top of the list when the filter changes", async () => {
+    await openList();
+    const list = wrapper.get(".found").element;
+    list.scrollTop = 120;
+
+    await field().setValue("k");
+
+    expect(wrapper.get(".found").element).toBe(list);
+    expect(list.scrollTop).toBe(0);
+  });
+
   it("finds an unaccented word by an accented query", async () => {
     await openList([{ entry_id: "entry-1", word: "kuca", status: "done" }]);
 

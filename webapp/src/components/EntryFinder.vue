@@ -75,10 +75,11 @@ function closed() {
   </button>
 
   <dialog ref="dialog" class="finder" :aria-label="t('find.open')" @close="closed">
+    <!-- v-model would hold the filter back until the keyboard stops composing the word. -->
     <div class="finder-bar">
       <input
         ref="field"
-        v-model="query"
+        :value="query"
         type="text"
         autocomplete="off"
         autocapitalize="none"
@@ -86,6 +87,7 @@ function closed() {
         :placeholder="t('find.placeholder')"
         :aria-label="t('find.placeholder')"
         data-testid="find-field"
+        @input="query = $event.target.value"
       />
       <button
         type="button"

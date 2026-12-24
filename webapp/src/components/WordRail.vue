@@ -22,6 +22,12 @@ watch(
   },
 );
 
+// A row already selected moves no selection, yet its chip may be scrolled out of sight.
+function pickFound(entryId) {
+  if (entryId === props.selectedId) centreActive();
+  emit("select", entryId);
+}
+
 // The rail is the only way back to a word seen a dozen entries ago, so the chip
 // under the card is pulled into the middle whenever the selection moves.
 function centreActive() {
@@ -58,7 +64,7 @@ function centreActive() {
         {{ entry.word }}
       </button>
     </div>
-    <EntryFinder :entries="entries" :selected-id="selectedId" @select="emit('select', $event)" />
+    <EntryFinder :entries="entries" :selected-id="selectedId" @select="pickFound" />
   </div>
 </template>
 

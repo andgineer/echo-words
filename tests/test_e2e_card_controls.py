@@ -321,6 +321,24 @@ _SEED_HISTORY = """entries => {
 }"""
 
 
+def _open_with_history(page: Page, url: str, words: list[str], filler: str = "") -> None:
+    history = [
+        {
+            "entry_id": f"seed-{n}",
+            "word": word,
+            "lang": "en",
+            "language": "English",
+            "status": "done",
+            "shape": "unit",
+            "text": f"article {n}{filler}",
+        }
+        for n, word in enumerate(words)
+    ]
+    page.goto(url)
+    page.evaluate(_SEED_HISTORY, history)
+    page.reload()
+
+
 def test_a_long_list_is_searched_over_the_whole_screen(
     each_engine_page: Page,
     settings: Settings,
@@ -333,22 +351,8 @@ def test_a_long_list_is_searched_over_the_whole_screen(
     page.set_viewport_size(PHONE)
     words = [f"Wort {n}" for n in range(1, 41)]
     words[24:24] = [LATE_MATCH, "schließen"]
-    history = [
-        {
-            "entry_id": f"seed-{n}",
-            "word": word,
-            "lang": "en",
-            "language": "English",
-            "status": "done",
-            "shape": "unit",
-            "text": f"article {n}",
-        }
-        for n, word in enumerate(words)
-    ]
     with live_app(settings, monkeypatch) as app:
-        page.goto(app.url)
-        page.evaluate(_SEED_HISTORY, history)
-        page.reload()
+        _open_with_history(page, app.url, words)
         title = page.locator(".entry-title")
         expect(title).to_have_text("Wort 1")
         opener = page.get_by_role("button", name="Search the list")
@@ -393,3 +397,77 @@ def test_a_long_list_is_searched_over_the_whole_screen(
         expect(title).to_have_text(LATE_MATCH)
         expect(page.locator(".entry-text")).to_contain_text("article 24")
         expect(page.locator(".chip.active")).to_be_in_viewport(ratio=1)
+
+
+# How far the selected chip's middle is from the strip's, once the strip stops moving.
+_CHIP_OFF_CENTRE = """async () => {
+  const strip = document.querySelector(".chips");
+  const frame = () => new Promise(requestAnimationFrame);
+  for (let still = 0, at = strip.scrollLeft; still < 15; ) {
+    await frame();
+    still = strip.scrollLeft === at ? still + 1 : 0;
+    at = strip.scrollLeft;
+  }
+  const middle = (element) => {
+    const box = element.getBoundingClientRect();
+    return box.x + box.width / 2;
+  };
+  return Math.abs(middle(strip.querySelector(".chip.active")) - middle(strip));
+}"""
+
+
+def test_a_tapped_row_brings_its_chip_to_the_middle_even_when_already_selected(
+    each_engine_page: Page,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Looking up the entry already on the card is a way to find its place in the strip."""
+    page = each_engine_page
+    page.set_viewport_size(PHONE)
+    with live_app(settings, monkeypatch) as app:
+        _open_with_history(page, app.url, [f"Wort {n}" for n in range(1, 41)])
+        opener = page.get_by_role("button", name="Search the list")
+        row = page.get_by_test_id("found-seed-19")
+        chip = page.locator(".chip.active")
+
+        opener.click()
+        row.click()
+
+        expect(chip).to_have_text("Wort 20")
+        near = chip.bounding_box()["width"] / 2
+        assert page.evaluate(_CHIP_OFF_CENTRE) < near
+
+        page.locator(".chips").evaluate("strip => { strip.scrollLeft = 0; }")
+        expect(chip).not_to_be_in_viewport()
+        opener.click()
+        row.click()
+
+        expect(page.locator("dialog[open]")).to_have_count(0)
+        expect(chip).to_have_text("Wort 20")
+        assert page.evaluate(_CHIP_OFF_CENTRE) < near
+
+
+def test_the_page_stays_still_behind_a_list_too_short_to_scroll(
+    each_engine_page: Page,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A list with nothing to scroll hands the gesture on, and WebKit passes it to the
+    page under the dialog."""
+    page = each_engine_page
+    page.set_viewport_size(PHONE)
+    words = [f"Wort {n}" for n in range(1, 6)]
+    with live_app(settings, monkeypatch) as app:
+        _open_with_history(page, app.url, words, filler=" long paragraph" * 900)
+        opener = page.get_by_role("button", name="Search the list")
+        expect(opener).to_be_visible()
+        assert page.evaluate("() => document.documentElement.scrollHeight > 2 * innerHeight")
+
+        opener.click()
+        expect(page.locator(".found-row")).to_have_count(len(words))
+        page.mouse.move(PHONE["width"] / 2, PHONE["height"] - 60)
+        for _ in range(5):
+            page.mouse.wheel(0, 1000)
+            page.wait_for_timeout(100)
+
+        assert page.evaluate("() => scrollY") == 0
