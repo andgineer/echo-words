@@ -6,15 +6,15 @@
 |------------------------------------- | -------: | -------: | ------: | --------: |
 | src/echo\_words/\_\_about\_\_.py     |        2 |        0 |    100% |           |
 | src/echo\_words/anki.py              |      573 |       35 |     94% |128, 144, 229, 236, 243, 259, 405, 430, 453, 531, 572, 723, 759-761, 791, 811, 834, 853, 876, 881, 924, 993, 1068-1069, 1076-1077, 1081-1085, 1103-1105 |
-| src/echo\_words/api.py               |      426 |       22 |     95% |102, 147, 175, 196, 236, 479-481, 490-491, 551-553, 581-584, 658, 662-663, 681-682 |
+| src/echo\_words/api.py               |      427 |       23 |     95% |102, 147, 175, 196, 236, 479-481, 490-491, 551-553, 557, 580-583, 657, 661-662, 680-681 |
 | src/echo\_words/api\_backend.py      |       17 |        0 |    100% |           |
 | src/echo\_words/audio.py             |      262 |       21 |     92% |78, 80-82, 123, 127, 134-137, 147-148, 201-202, 404, 449-453, 459 |
-| src/echo\_words/backend.py           |      309 |        4 |     99% |407, 573-576, 597 |
+| src/echo\_words/backend.py           |      314 |        3 |     99% |414, 585-588 |
 | src/echo\_words/broker.py            |       36 |        0 |    100% |           |
 | src/echo\_words/card.py              |      344 |       19 |     94% |156-157, 211-212, 291-301, 306, 349, 354, 405, 417, 427, 549, 642, 662, 718, 739 |
 | src/echo\_words/config.py            |       52 |        0 |    100% |           |
 | src/echo\_words/events.py            |       34 |        0 |    100% |           |
-| src/echo\_words/follow\_up.py        |       87 |        1 |     99% |       172 |
+| src/echo\_words/follow\_up.py        |       84 |        1 |     99% |       170 |
 | src/echo\_words/history.py           |      118 |        0 |    100% |           |
 | src/echo\_words/i18n.py              |       23 |        0 |    100% |           |
 | src/echo\_words/language\_catalog.py |       22 |        0 |    100% |           |
@@ -28,7 +28,7 @@
 | src/echo\_words/sanitizer.py         |       89 |        0 |    100% |           |
 | src/echo\_words/segments.py          |      108 |        6 |     94% |45, 77, 110, 114, 137, 209 |
 | src/echo\_words/voices.py            |        9 |        0 |    100% |           |
-| **TOTAL**                            | **4153** |  **150** | **96%** |           |
+| **TOTAL**                            | **4156** |  **150** | **96%** |           |
 
 
 ## Setup coverage badge
