@@ -9,6 +9,7 @@ import backend_bench
 import llmbroker
 import one_note_bench as bench
 import pytest
+from fakes import FakeBroker, FakeDirectClient
 
 from echo_words.follow_up import follow_up_material, follow_up_prompt, reading_text
 from echo_words.languages import unit_context
@@ -2403,8 +2404,10 @@ def test_sentence_deep_translation_report_screens_the_recorded_article(tmp_path,
     [shot] = [shot for shot in bench.deep_translation_shots() if shot.lang == "de"]
     entry = bench.sentence_entries()["de-deep"]
     shot.text = entry["detail"]
-    shot.answered_by = "gpt-mini"
-    _record(out, shot)
+    profile = bench._deep_translation_profile(out, [], create=True)
+    shot.prompt_hash = bench.prompt_fingerprint(shot)
+    shot.answered_by = profile["alias"]
+    bench.append(out, bench.score(shot))
 
     bench.report(out, "smoke")
 
@@ -2412,6 +2415,7 @@ def test_sentence_deep_translation_report_screens_the_recorded_article(tmp_path,
     packet = json.loads((out / "review-packet-deep-translation.json").read_text(encoding="utf-8"))
     assert packet["semantic_review_required"] is True
     assert packet["prompt_status"] == "unmeasured"
+    assert packet["profile"] == profile
     item = next(item for item in packet["items"] if item["fixture_id"] == shot.shot_id)
     assert item["input"]["submitted"] == entry["word"]
     assert f"\n{entry['word']}\n" in item["material"]["prompt"]
@@ -2422,3 +2426,55 @@ def test_sentence_deep_translation_report_screens_the_recorded_article(tmp_path,
         "within_bound": True,
         "no_card_block": True,
     }
+
+
+def test_deep_translation_resume_and_report_require_the_recorded_model_profile(
+    tmp_path,
+    monkeypatch,
+):
+    configured = bench.settings.model_copy(
+        update={
+            "detail_model": "gpt-mini",
+            "detail_params": {"service_tier": "priority", "reasoning_effort": "low"},
+        }
+    )
+    client = FakeDirectClient(["<p>Перевод.</p>"])
+    monkeypatch.setattr(bench, "settings", configured)
+    monkeypatch.setattr(bench, "AsyncBroker", FakeBroker)
+    monkeypatch.setattr(bench, "AsyncDirectClient", lambda **_: client)
+    monkeypatch.setattr(bench, "load_keys", dict)
+    args = argparse.Namespace(
+        paid=configured.detail_model, resume=True, concurrency=1, pace=0, wait=1
+    )
+
+    asyncio.run(bench.run_deep_translation(args, tmp_path))
+    count = len(bench.deep_translation_shots())
+    assert len(client.calls) == count
+    assert all(call["params"] == configured.detail_params for call in client.calls)
+    asyncio.run(bench.run_deep_translation(args, tmp_path))
+    assert len(client.calls) == count
+    bench.report(tmp_path, "smoke")
+    packet_path = tmp_path / "review-packet-deep-translation.json"
+    original = packet_path.read_bytes()
+    assert json.loads(original)["profile"]["params"] == configured.detail_params
+
+    for changes in (
+        {"detail_model": "gpt"},
+        {"detail_params": {"reasoning_effort": "medium"}},
+    ):
+        settings = configured.model_copy(update=changes)
+        monkeypatch.setattr(bench, "settings", settings)
+        args.paid = settings.detail_model
+        with pytest.raises(SystemExit, match="Deep translation model profile differs"):
+            asyncio.run(bench.run_deep_translation(args, tmp_path))
+        with pytest.raises(SystemExit, match="Deep translation model profile differs"):
+            bench.report(tmp_path, "smoke")
+        assert len(client.calls) == count
+        assert packet_path.read_bytes() == original
+
+    monkeypatch.setattr(bench, "settings", configured)
+    args.paid = configured.detail_model
+    (tmp_path / "deep-translation-profile.json").unlink()
+    with pytest.raises(SystemExit, match="No Deep translation model profile"):
+        asyncio.run(bench.run_deep_translation(args, tmp_path))
+    assert len(client.calls) == count

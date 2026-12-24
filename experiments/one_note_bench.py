@@ -2589,10 +2589,14 @@ def expression_gate(rows: list[Shot]) -> dict[str, bool]:
     }
 
 
-async def run_batch(args, out: Path, broker: AsyncBroker, jobs: list[Shot]) -> None:
+async def run_batch(
+    args, out: Path, broker: AsyncBroker, jobs: list[Shot], *, detail_profile: dict | None = None,
+) -> None:
     gate = asyncio.Semaphore(args.concurrency)
     pacer = Pacer(args.pace)
-    paid = resolve_paid(args.paid) if args.paid else None
+    paid = detail_profile["endpoint"] if detail_profile else None
+    if paid is None and args.paid:
+        paid = resolve_paid(args.paid)
     keys = load_keys() if paid else {}
 
     async def answer(shot: Shot) -> None:
@@ -2624,7 +2628,7 @@ async def run_batch(args, out: Path, broker: AsyncBroker, jobs: list[Shot]) -> N
         )
         shot.answered_by = args.paid
         try:
-            params = settings.detail_params if shot.kind == DEEP_TRANSLATION_KIND else None
+            params = detail_profile["params"] if detail_profile else None
             await drain(client.stream(prompt_for(shot), timeout=args.wait, params=params), shot)
         finally:
             await client.aclose()
@@ -3554,21 +3558,54 @@ def deep_translation_shots() -> list[Shot]:
     ]
 
 
+def _deep_translation_profile(out: Path, attempts: list[Shot], *, create: bool = False) -> dict:
+    profile = {
+        "alias": settings.detail_model,
+        "endpoint": resolve_paid(settings.detail_model),
+        "params": settings.detail_params.copy(),
+    }
+    path = out / "deep-translation-profile.json"
+    configured = json.dumps(profile, sort_keys=True)
+    if create and not attempts:
+        out.mkdir(parents=True, exist_ok=True)
+        try:
+            with path.open("x", encoding="utf-8") as handle:
+                handle.write(configured + "\n")
+        except FileExistsError:
+            pass
+    try:
+        recorded = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise SystemExit(f"No Deep translation model profile in {out}.") from None
+    except json.JSONDecodeError:
+        raise SystemExit(f"Invalid Deep translation model profile in {out}.") from None
+    if json.dumps(recorded, sort_keys=True) != configured:
+        raise SystemExit(f"Deep translation model profile differs in {out}. Use a fresh --out for another profile.")
+    if any(row.answered_by not in {None, profile["alias"]} for row in attempts):
+        raise SystemExit(f"Deep translation answers use a different model alias in {out}.")
+    return profile
+
+
 async def run_deep_translation(args, out: Path) -> None:
     if not args.paid or args.paid != settings.detail_model:
         raise SystemExit(f"Pass --paid {settings.detail_model} to measure the configured detail model.")
+    attempts = [row for row in read_attempts(out) if row.kind == DEEP_TRANSLATION_KIND]
+    profile = _deep_translation_profile(out, attempts, create=True)
     jobs = {shot.shot_id: shot for shot in deep_translation_shots()}
-    rows = _select_canonical(read_attempts(out), jobs)
+    rows = _select_canonical(attempts, jobs)
     first = pending(list(jobs.values()), rows, args.resume)
-    log(f"deep translation: {len(first)} paid calls to {args.paid}, params={settings.detail_params}")
+    log(f"deep translation: {len(first)} paid calls to {args.paid}, params={profile['params']}")
+    if not first:
+        return
     broker = AsyncBroker(home=out / "llmbroker")
     try:
-        await run_batch(args, out, broker, first)
+        await run_batch(args, out, broker, first, detail_profile=profile)
     finally:
         await broker.aclose()
 
 
 def report_deep_translation(out: Path, attempts: list[Shot]) -> None:
+    profile = _deep_translation_profile(out, attempts)
     jobs = {shot.shot_id: shot for shot in deep_translation_shots()}
     rows = _select_canonical(attempts, jobs)
     ids = frozenset(jobs)
@@ -3600,7 +3637,9 @@ def report_deep_translation(out: Path, attempts: list[Shot]) -> None:
             } if row else {"attempt": "missing"},
         })
         print(f"  {shot_id:<30} {', '.join(categories) or 'answered'}")
-    _write_extra_packet(out, DEEP_TRANSLATION_KIND, _extra_packet(DEEP_TRANSLATION_KIND, rows, ids, items))
+    packet = _extra_packet(DEEP_TRANSLATION_KIND, rows, ids, items)
+    packet["profile"] = profile
+    _write_extra_packet(out, DEEP_TRANSLATION_KIND, packet)
 
 
 def _whole_text_chips(shot: Shot) -> list[dict[str, object]]:

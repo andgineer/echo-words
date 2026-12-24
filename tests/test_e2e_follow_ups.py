@@ -6,6 +6,7 @@ reply a reload interrupted comes back cut off in its place and one retry fills t
 place once, and that an entry the server has forgotten can still be asked about.
 """
 
+import asyncio
 import re
 import time
 from urllib.parse import urlsplit
@@ -308,3 +309,81 @@ def test_sentence_deep_translation_and_chat_from_an_older_entry_after_restart(
         expect(detail).to_have_attribute("title", "Go to the deep translation")
         detail.click()
         assert len(client.calls) == 1
+
+
+def test_provisional_deep_translation_is_removed_when_the_server_restarts(
+    page: Page,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sentence = "Er steht jeden Morgen um sechs auf."
+    translation = "Он встаёт каждое утро в шесть."
+    initial = translation + '===CARD==={"kind":"text","combinations":[]}'
+    partial = "Черновик про полночь."
+    finished = "Время обозначает оборот <b>um sechs</b>."
+    gate = Gate()
+
+    async def hold_until_shutdown() -> None:
+        try:
+            await gate.wait()
+        except asyncio.CancelledError:
+            # The server cancels the stream; release the gate's waiting thread too.
+            gate.open()
+            raise
+
+    with live_app(
+        settings,
+        monkeypatch,
+        handles=[FakeHandle([initial])],
+        client=FakeDirectClient([partial], hold=hold_until_shutdown),
+    ) as first:
+        submit(page, first.url, sentence)
+        page.get_by_role("button", name="Deep translation").click()
+        block = page.locator(".entry-detail-block")
+        expect(block.locator(".entry-detail")).to_have_text(partial)
+        expect(block.locator(".working")).to_be_visible()
+        _stored_once(
+            page,
+            "(entry) => entry.detail_pending && entry.detail_model "
+            f"&& entry.detail_html.includes('{partial}')",
+        )
+        page.goto("about:blank")
+
+    client = FakeDirectClient([finished])
+    with live_app(
+        settings,
+        monkeypatch,
+        port=urlsplit(first.url).port,
+        handles=[FakeHandle(["Он встаёт в шесть утра."])],
+        client=client,
+    ) as restarted:
+        with page.expect_response(
+            lambda response: "/api/words/" in response.url and response.status == 410
+        ):
+            page.goto(restarted.url)
+        expect(page.locator(".entry-error")).to_have_text("Could not finish the deep translation.")
+        expect(page.locator(".entry-source")).to_have_text(sentence)
+        expect(page.locator(".entry-text")).to_have_text(translation)
+        expect(page.locator(".entry-detail-block")).to_have_count(0)
+        _stored_once(
+            page,
+            "(entry) => entry.detail_error === 'detail_failed' && !entry.detail_pending "
+            "&& !entry.detail_html && !entry.detail_model",
+        )
+
+        _ask(page, "Когда он встаёт?")
+        expect(page.locator(".turn-answer")).to_have_text("Он встаёт в шесть утра.")
+        [prompt] = _asked(restarted, 1)
+        assert _section(prompt, "The analysis") == translation
+        assert _section(prompt, "Deep translation") is None
+        assert partial not in prompt
+
+        detail = page.get_by_role("button", name="Deep translation")
+        expect(detail).to_be_enabled()
+        detail.click()
+        expect(page.locator(".entry-detail")).to_have_text("Время обозначает оборот um sechs.")
+        expect(page.locator(".entry-detail-block .working")).to_have_count(0)
+        expect(page.locator(".entry-error")).to_have_count(0)
+        expect(detail).to_have_attribute("title", "Go to the deep translation")
+        [paid] = client.calls
+        assert f"\n{sentence}\n" in paid["prompt"]
