@@ -1,272 +1,216 @@
-# Refactor entry lifecycle and answer delivery
+# Simplify the implementation and split the oversized modules
 
-**Next stage — 01 of 19.** The review at `603458b91` established the
-failure cases with local probes and recorded
-answers. See [evidence, goals and rejected alternatives](../decision-entry-lifecycle.md).
-Read [AGENTS.md](../../AGENTS.md) and the relevant part of the
-[functional description](../functional-description.md) before starting.
+**Next stage: 01 of 10.** Nothing is built yet.
 
-## Handoff for one stage
+The goal is a simpler implementation: one definition for each fact, focused
+modules with one reason to change, no copied logic. Defects a reader can
+plausibly meet are fixed in the stage that touches their code. The lasting
+rules are in [the entry lifecycle decision](../decision-entry-lifecycle.md).
 
-> Implement only the next numbered stage in this file. Follow the repository's
-> implementation, independent review and fix loop for that stage. Report the
-> commit range, checks and review results. Ask for approval for this push.
-> After pushing to main, watch CI for the exact pushed commit. Report the
-> run URL and outcome, then stop. Leave the next stage to a separate session.
+## How to work a stage
 
-1. Work in this checkout on `main`. Record the base SHA. For stage 02 onward,
-   confirm the preceding stage's final commit is on `origin/main` and its CI
-   succeeded using that SHA in the check below. If a stage has local commits
-   or pending CI, finish that handoff
-   first. Never bundle two stages in one push.
-2. Add regression tests with each fix. For a pure extraction, pin existing
-   behavior first. Use controlled fakes and gates for timing, with browser
-   tests for browser behavior. Register new Python test files in the Allure
-   mapping in `tests/conftest.py`. Keep the single FIFO worker, collection
-   lock, existing cache and API compatibility. Update all importers on moves.
-3. Advance the next-stage pointer in the stage commit. Use a subject starting
-   with `Entry lifecycle NN ` on stage and fix commits. Find the preceding tip
-   with `git log -1 --format=%H --grep='^Entry lifecycle NN '` using its number.
-   The pointer names the candidate stage. Only successful CI unlocks it.
-   Update the rationale only where the decision or evidence needs updating.
-4. Complete review and all applicable measurements. Run `uv run inv pre` to
-   convergence, then `uv run inv test` with both suites on the final commit.
-   Until 01 is in place, run `uv run inv build-static` before testing.
-   Verify the outgoing range contains only this stage and its fixes.
-5. Obtain explicit approval for **this push** under AGENTS.md. Push the
-   reviewed tip to `origin/main` without force. No deployment or release.
-   Use the commands below, replacing `RUN_ID` with the matching database ID.
+1. One stage at a time, through the loop in [AGENTS.md](../../AGENTS.md).
+   Record the base commit. The stage before it must be on `origin/main` with
+   CI green for that exact commit.
+2. **Moves and behaviour changes are separate commits.** A move commit changes
+   imports and nothing else in the moved code. Tests move with their subject
+   in the same commit, and no assertion changes in it.
+3. Update every importer, including `experiments/`, `tests/` and `tasks.py`.
+   No forwarding modules, no re-exports. Patch targets written as strings in
+   the tests (`"echo_words.api.…"`) move too.
+4. A new Python test file is registered in `tests/conftest.py`.
+5. Module names below are the intended cut. An implementer may adjust one that
+   turns out wrong and says so in the report. The responsibilities are the
+   requirement, and a line count is not.
+6. Composition only: no mixins, no base class with one subclass, no protocol
+   with one trivial use. A collaborator receives what it needs, never the
+   whole pipeline.
+7. Commit subjects start with `Simplify NN `. The stage commit advances the
+   pointer above. `inv pre`, then `inv test`, then ask for that push. After
+   it, watch CI for the exact commit before the next stage starts.
 
-```sh
-sha=$(git rev-parse HEAD)
-gh run list --workflow ci.yml --event push --branch main --commit "$sha" \
-  --json databaseId,headSha,status,conclusion,url
-gh run watch RUN_ID --exit-status
-gh run view RUN_ID --json headSha,headBranch,event,status,conclusion,url
-```
-
-Wait for the run to appear. Require the recorded SHA, branch `main`, event
-`push`, status `completed` and conclusion `success` for the whole **CI**
-workflow, including Allure. Missing, cancelled or failed runs block progress.
-Inspect failed jobs, fix within the same stage, repeat review and gates, and
-obtain approval for any corrective push. Watch the new SHA. Hand off the
-stage number, base and final SHAs, CI link and next number outside git.
-Do not create a follow-up commit just to record a run URL.
+**Measurement.** No stage is meant to change what a model is asked or how its
+answer is read. Stages 04, 05, 08 and 10 prove it: `prompt_fingerprint` for
+every registered shot is the same before and after, and re-scoring recorded
+runs under `experiments/.bench*/` gives the same metrics. If either differs,
+fix the difference, or treat it as a change to the model path and run the
+bench under the rules in AGENTS.md.
 
 ## Stages
 
-Paths below use `src/echo_words/` for Python modules, `webapp/src/` for Vue
-and `tests/` or `webapp/tests/` for their tests. Each heading is one push
-and CI boundary. Read the measurement rules below before touching model paths.
+### 01 · Protect a saved card
 
-### 01 · Build the current browser bundle before local tests
+- `tasks.py`: `test` builds the browser bundle whenever `webapp/node_modules`
+  exists, not only when `_static/index.html` is missing.
+- `lexicon.py`: reading the response body (`totalhits`, snippets, page map)
+  moves inside the existing error boundary. A missing or null count is
+  unknown, never nought. Zero in one script with a failure in the other is
+  unknown; a positive count stands. Nothing malformed is cached.
+- `pipeline.py`: an exception from the reference lookup after `_store_card`
+  is logged and means "no warning". The entry finishes with its controls.
+- `anki.py`: `_remove_note_blocking` uses the guarded cleanup replacement
+  already has (`_trash_replaced_media`, renamed for both uses), so a trash
+  error neither hides a completed deletion nor skips the sync.
+- Tests: `test_tasks.py` (build order, a failed build stops the run),
+  `test_lexicon.py`, `test_pipeline.py` (lookup raises after one add: done,
+  deletable, one note), `test_anki.py` (trash error: note gone, sync asked).
 
-- In `tasks.py`, call the existing build helper before pytest whenever the
-  frontend dependencies are installed, including when the index exists.
-  Leave CI and deployment alone.
-- In `test_tasks.py` fake the commands. Check build → pytest → frontend with
-  an old index, and that a failed build stops the run.
+### 02 · Remove undo
 
-### 02 · Distinguish an unknown reference result from a miss
+- Delete the endpoint in `api.py`, `WordPipeline.undo`, `UndoState`,
+  `History.undo`, `_latest_submissions`, `_sent_after` and both branches that
+  build undo state in `_update_state`. "Delete this card" is unchanged.
+- The rail's local "Вернуть" (`undoRemove` in `AddView.vue`) restores a hidden
+  entry. It is a different feature and stays.
+- Delete the undo tests. Where a test used undo to observe another rule,
+  assert that rule directly on the entry or the note.
+- Specs to current state: the Undo bullet and the in-memory state list in
+  `functional-description.md`; `decision-product.md` (repeat sends, deleting
+  a card, what resets on restart); `decision-interface.md` (restart, the two
+  removals, the list of controls). User docs: `operations.md` in `en` and
+  `ru`, and `pwa-install.md`.
 
-- In `lexicon.py`, validate counts, snippets and page maps inside the provider
-  error boundary. Never cache a malformed result as a miss. Preserve cancellation.
-- In `test_lexicon.py` cover HTTP 200 with missing and null counts, malformed
-  pages, valid zero, and alternate-script failure. Zero plus failure is
-  unknown. A positive count plus failure keeps the positive evidence.
+### 03 · One answer record
 
-### 03 · Keep a successful save when reference lookup fails
+- In `history.py` split `Entry` into its identity (id, language, words,
+  context, typed and read-as wording, creation time) and an `Answer` record
+  holding everything one run produces. The browser keeps seeing flat keys.
+- The `done` event is the answer's own public form, replacing the hand-kept
+  list in `_finish_entry`. Entry snapshots use the same form. Starting a new
+  run replaces the record, replacing the field list in `_reset_reused_entry`.
+  Keep explicitly what a rebuild carries over (recordings, the deeper
+  article). `delete_card` keeps publishing a small patch.
+- `reset` and `moved` events carry the blank answer, so `BLANK` in
+  `useEventStream.js` goes. Browser-owned state (draft, chat, hidden,
+  requested shape) is never in it.
+- This fixes the reference warning, which reaches neither a live answer nor a
+  reset today.
+- Tests: new `test_entry_events.py` with an expected payload per event written
+  out by hand; the stream merged in order equals the snapshot for success,
+  refusal, rebuild, switch and deletion. In `test_e2e_answers.py` a word with
+  no reference shows the warning live and after a reload, and loses it when
+  the entry is analysed again as a documented word. `e2e_app.py` gains
+  injectable reference fakes.
 
-- In `pipeline.py` isolate optional reference work after storage. A lookup
-  exception must leave the store result authoritative. Log the failure,
-  omit the warning and complete controls, undo and publication exactly once.
-  Keep actual add and replacement failures distinct.
-- Extend `e2e_app.py` with injectable offline reference fakes. In
-  `test_pipeline.py` and `test_e2e_answers.py` fail a lookup after one add.
-  Assert a completed answer, no retry offer, working deletion and eligible
-  undo in separate cases. Check a failed replacement keeps the old note.
+### 04 · Pipeline, part one: the leaf collaborators
 
-### 04 · Deliver and clear reference warnings
+Move out of `pipeline.py`, each with its tests out of `test_pipeline.py`:
 
-- In `pipeline.py`, `history.py`, `composables/useEventStream.js` and
-  `components/EntryCard.vue`, carry the warning, exact search link and
-  searched wording through completion and recovery. Clear stale values
-  on reuse and reset. Keep the existing search destination.
-- Update event expectations and component tests. In `test_e2e_answers.py`
-  check `bookshelfy` with both sources empty, a normalized headword, live
-  completion, reload, missed completion and reuse with a documented word.
-  Unknown references produce no warning.
+| New module | Responsibility | From |
+|---|---|---|
+| `jobs.py` | the queued work and its results, data only | `Job`, `DetailJob`, `DetailSubject`, `ControlState`, `StoreResult`, status codes |
+| `answer_reading.py` | pure decisions about a parsed answer | chips and senses, analysed-as, typo and correction helpers |
+| `attestation.py` | asking and awaiting the "is it used" judgement | `_Attestation`, `_attest`, its waits |
+| `reverse_lookup.py` | one reverse lookup, pool then paid | `_reverse_answer`, `_pool_reverse`, `_paid_reverse` |
+| `recordings.py` | the recordings of one answer under one deadline | `_audio_paths` and the task helpers |
 
-### 05 · Share one public answer projection
+- The reference check (`_absent_from_references`) moves to `lexicon.py`.
+- Tests: shared fakes go to `tests/fakes.py`. `ScriptedCascade` holds a copy
+  of the paid step-up rules; tests about paid routing use the real `Cascade`
+  over `FakeBroker`, and that copy is deleted. The rest keep a plain scripted
+  stream.
 
-- Extract the answer fields shared by `Entry.public()` and the full
-  `done` event beside the entry in `history.py`. Keep snapshot-only identity
-  and activity, resets, detail events and deletion patches distinct. Preserve
-  all existing keys and browser-owned state.
-- Move the event contract cases from `test_pipeline.py` to
-  `test_entry_events.py`. Extract only shared fakes they need into a test
-  helper. Keep an independent expected payload per event kind. Compare the
-  merged stream with the snapshot for success, refusal, rebuild and delete.
-  In `useEventStream.test.js` preserve drafts, chat, hidden state and retry data.
+### 05 · Pipeline, part two: the services
 
-### 06 · Isolate orphaned media cleanup
+- `answering.py`: one submission from prompt to finished entry. `_answer`
+  becomes a short sequence over named steps: stream, route by language,
+  judge, store, finish.
+- `detail.py`: the deeper article: request, restored subject, streaming,
+  failure. The three copies of its `detail` event become one.
+- `card_controls.py`: rebuild, switch and delete.
+- `pipeline.py` keeps the queue, the single worker, revisions and admission.
+- Then, as separate commits:
+  - **Eviction.** `History` counts queued and running jobs per entry: up when
+    a job is queued, down in the worker's `finally`, then trim. An entry with
+    any is never evicted. This one rule covers answers, articles and queued
+    rebuilds. The browser's `trim` in `useEntries.js` uses `isRunning`.
+  - **The deeper article button.** A finished word follows the rule a sentence
+    already has: the button can be pressed and the server's refusal is shown
+    on the card. `detail_available` stops depending on the card model's key
+    or on a cap that was spent when the word was answered.
+- Tests: `test_entry_detail.py`, `test_card_controls.py`. A history limit of
+  one with an article streaming, and with a rebuild queued behind another
+  language: both finish. `test_e2e_card_controls.py`: a button refused under
+  a spent cap works once the cap allows it, without a new answer.
 
-- In `anki.py` share guarded cleanup across removal and replacement. Keep
-  orphan detection under the collection lock. After a successful deletion,
-  log cleanup failure and schedule sync. Propagate a failed note removal.
-- In `test_anki.py` inject trash and removal errors separately. Check sync
-  scheduling, shared files, replacement rollback and retained browser audio.
+### 06 · Anki
 
-### 07 · Give delete and API undo the same removal outcome
+- `anki_store.py`: the live collection: open, add, replace, remove, counts,
+  scheduling a sync.
+- `anki_sync.py`: the AnkiWeb backend, credentials, full transfers, the retry
+  on a stale login.
+- `anki_notes.py`: note type, templates, fields, media and orphan checks.
+- `anki_maintenance.py`: the two offline commands (`rebuild_note_type`,
+  `clear_sense_labels`) and their previews.
+- `test_anki.py` splits the same way. The transaction and the lock do not
+  change.
 
-- In `pipeline.py` keep selection of the note separate. After a successful
-  removal, update only controls and undo state still matching that note ID.
-  For a surviving owner, clear card metadata and publish the small deletion
-  patch. Leave rail hide/restore and the API-only nature of undo unchanged.
-- Cover per-language undo, moved and evicted entries, newer sends and retained
-  notes in `test_pipeline.py`. In `test_e2e_card_controls.py` call the undo
-  endpoint and verify the open card loses delete while analysis and audio stay.
+### 07 · API
 
-### 08 · Extract note bookkeeping from answer processing
+- `submissions.py`: `SubmissionRegistry` and turning a raw submission into
+  what the pipeline is asked, so that the rules are testable without HTTP.
+- Routers for words, languages and status; `create_app` assembles them. The
+  status payload moves with its router. Static files stay mounted last.
+- One mapping from pipeline errors to 410 and 409, replacing the copies in
+  switch, rebuild, detail and delete-card. Statuses and bodies are unchanged.
 
-- Move the bookkeeping part of `_update_state` to one small operation beside
-  history and undo state. Construct `UndoState` once. Keep submission,
-  first successful repair, replacement and failed replacement eligibility
-  explicit. Leave parsing, paid routing, queue order and counters unchanged.
-- In `test_history.py` and `test_pipeline.py` pin latest-send order, pending
-  duplicates, lookups, moved tabs, switches, repair and two languages.
+### 08 · Prompts, cards and languages
 
-### 09 · Protect admitted detail until it settles
+- `prompt.py` keeps prompt text and the builders. Reading answers
+  (`extract_answer`, `parse_reverse`, `parse_attestation`,
+  `parse_submission_language` and their helpers) moves to `answer_parser.py`.
+- `card.py` keeps the data types; payload parsing moves to `card_parser.py`,
+  matching a form inside an example sentence to `example_forms.py`.
+- `languages.py` keeps the configured table: load, validate, save. Scripts
+  and transliteration move to `scripts.py`, checks and normalization of what
+  the reader typed to `wording.py`.
+- Compare the two JSON repair paths (`json_object`, and `_decoded` with its
+  helpers) and share only what is truly the same rule.
+- Proof: every prompt byte-identical, recorded answers parse identically.
 
-- Give `History` the active IDs needed during add and trim. In `pipeline.py`
-  protect queued and streaming detail, release on every exit and trim again.
-  Preserve independent spelling revisions. Use `isRunning` for trimming in
-  `composables/useEntries.js`. Allow overflow only while eviction is unsafe.
-- Move detail lifecycle cases into `test_entry_detail.py` using the shared
-  test helpers. Gate a first delta at limit one. In `useEntries.test.js` and
-  `test_e2e_resilience.py` exercise a 51st same-language send, the live dot,
-  completion, failure, all-busy overflow and isolation of another language.
+### 09 · Browser
 
-### 10 · Admit restored detail before inserting it
+- `EntryCard.vue` becomes a layout over `EntryNotices.vue` (spelling,
+  refusals, reference warning), `EntryActions.vue` (the control row and the
+  delete question), `useRecordings.js` and `useSwipe.js`. Styles move with
+  their markup.
+- `useEventStream.js`, as separate commits:
+  - each unfinished entry recovers by itself, with a request timeout: one
+    failed or silent request no longer discards the others, and a transient
+    failure is tried again at the next reconnect;
+  - events that arrived during recovery win over older snapshots, and a move
+    is announced to the reader once.
+- `useResendQueue.js`: a failed write while loading no longer empties the
+  visible queue. A word that could not be stored stays in the input field
+  with a message in both interface languages.
+- Tests: `useEventStream.test.js` mixes 200, 410, 503 and a silent request,
+  and races a stale snapshot with a move; `test_e2e_resilience.py` recovers
+  one entry while another fails; `useResendQueue.test.js` covers full storage.
 
-- In `pipeline.py`, resolve a missing entry's subject without mutating history.
-  After availability refresh, recheck live ownership, revision, cache and
-  pending work. Insert a restored entry already protected only on admission.
-  Keep restored card controls expired.
-- In `test_entry_detail.py` and `test_api.py` cover refusal at capacity with
-  existing controls intact, restoration when all slots are busy, simultaneous
-  requests buying one call, a spelling switch and recovery after restart.
+### 10 · The bench
 
-### 11 · Protect a queued card repair
+- `experiments/one_note_bench.py` stays as the command line. The rest goes to
+  a package beside it, named so it does not shadow the entry point: fixtures
+  and shots, recording and reading runs, metrics, gates, review packets,
+  reports. `report_tier` splits by section.
+- One registry of fixture groups replaces the three listings
+  (`initial_jobs_for_tier`, `run`, `read`). One runner replaces the repeated
+  `run_*` functions; each family supplies its jobs. Fixture order, tier sizes,
+  ids, options and scoring stay as they are.
+- Update the experiments that import it: `jev_attestation_bench.py`,
+  `jev_equivalents_bench.py`, `language_bench.py`, `serbian_input_bench.py`,
+  `two_requests_poc.py`.
+- Proof: `report` and the review packet are identical before and after for a
+  recorded smoke, confirmation and full run.
+- In the last commit move anything lasting into the decision specs, delete
+  this plan and restore "No plan is open" in `CLAUDE.md`.
 
-- In `pipeline.py` extend server retention to queued rebuilds by revision.
-  Preserve the old answer until the first delta. On refusal, cancellation,
-  supersession or completion release only that job's protection and re-trim.
-- Block the worker on another language in `test_pipeline.py`. Queue a repair,
-  fill the original language and verify the repair runs once. Test a spent
-  cap and supersession. Cover the failed-card button in
-  `test_e2e_card_controls.py`. Keep existing-card rebuild API-only.
+## Decided, not to be reopened
 
-### 12 · Recover unfinished entries independently
-
-- In `composables/useEventStream.js` keep the receipt barrier. Bound each
-  GET with the existing request timeout option. Apply each successful result
-  without waiting for a stalled peer. Patch only failure fields on 410, keep
-  transient failures eligible for recovery and preserve the caller's error
-  signal. Keep newer live events authoritative.
-- In `useEventStream.test.js` mix 200, 410, 503 and a stalled GET. Check
-  detail-only recovery keeps the base answer. In `test_e2e_resilience.py`
-  verify the next reconnect fetches only unfinished local work.
-
-### 13 · Reconcile overlapping reconnects
-
-- In the same composable coalesce another open during recovery, invalidate
-  late replies on stop and replay newer data without repeating navigation.
-  Keep the existing stream transport.
-- In `useEventStream.test.js` race a stale snapshot with a terminal event,
-  a move, stop and reopen. In `test_e2e_reverse.py` check a move follows the
-  selected entry once and leaves a reader who moved on alone.
-
-### 14 · Check detail availability independently of card repair
-
-- In `pipeline.py` keep the card alias for repair and the detail alias for
-  word and sentence detail. In `components/EntryCard.vue` let a live request
-  explain a current refusal even with stale cached availability. Retain the
-  pending guard, global paid switch, cap and cached article shortcut.
-- In `test_entry_detail.py`, `EntryCard.test.js` and browser controls tests,
-  cover missing keys independently, disabled paid access, cap rollover after
-  reload and a second tap costing no call. Keep the actual model choice intact.
-
-### 15 · Make offline queue writes explicit
-
-- Separate reading, ID migration and writing in `composables/useResendQueue.js`.
-  Keep readable records visible. Persist a legacy ID before sending it.
-  Preserve order and stable IDs through failed writes and retries. In
-  `views/AddView.vue` retain unsaved input, report the failure in both UI
-  languages and leave no unsaved twin in the queue.
-- In `useResendQueue.test.js`, `AddView.test.js` and `test_e2e_resilience.py`
-  cover read-only storage, migration, failed enqueue, acknowledgement and
-  refusal writes, reload and eventual recovery. Preserve intentional repeats.
-
-### 16 · Stop duplicating paid routing in test doubles
-
-- In the pipeline tests use the real `Cascade` with `tests/fakes.py` provider
-  doubles for paid handover decisions. Remove the redundant paid routing
-  logic from `ScriptedCascade` once its callers are migrated. Keep simple
-  gated streams for presentation tests. Leave production routing untouched.
-- Verify an unusable payload leaves the article and offers repair without
-  spending, a declared typo hands over when allowed, and a refusal alone
-  never buys a call. Check call counts and the final visible answer.
-
-### 17 · Share the ordered benchmark fixture list
-
-- In `experiments/one_note_bench.py` enumerate the seven common groups once
-  for `initial_jobs_for_tier`, `run` and `read`. Retain extra reader families,
-  dependent calls and explicit IDs outside the selected tier.
-- In `test_one_note_bench.py` compare ordered IDs and prompt fingerprints
-  for all tiers, unknown-ID errors, resume and archived generations. Keep
-  frozen counts, CLI, reports and scoring identical.
-
-### 18 · Separate benchmark visibility from card eligibility
-
-- In the same bench, distinguish what reaches the reader from what can
-  produce a note. Preserve the existing promotion thresholds and deterministic
-  gates. Make the packet describe the measured answer only. Keep old packets.
-- Use the two recordings identified in the rationale as a labelled combined
-  case in `test_one_note_bench.py`. Commit only the required answer data
-  under `tests/data/`. CI must work without local bench directories.
-  Cover a retained typo with a suggestion,
-  a changed headword with both second verdicts and an unreadable answer.
-  Compare counts and gates on recorded data. Stop for an operator decision
-  if fixing reporting would require a gate change.
-
-### 19 · Preserve reverse retry intent after recovery
-
-- In `pipeline.py` and `history.py` carry the resolved reset intent in
-  snapshots of reversed entries only. Keep explicit unit intent for a phrase,
-  and the actual resolved intent for sentence translations. Preserve ordinary
-  chip metadata. Check merging and retry in `useEventStream.js` and `AddView.vue`.
-- In `test_e2e_reverse.py` and `AddView.test.js` compare the retry POST after
-  a live reset and a missed one. Include `сдаться` → `give up`, a single
-  equivalent and a translated sentence. Assert wording, context, intent,
-  lookup-only and no repeated forced reverse. Measure before shipping.
-- In the final stage commit, carry lasting decisions into the relevant
-  decision specs, remove this plan and restore the plan index in `CLAUDE.md`.
-  The final push still needs the same exact-SHA CI check.
-
-## Measurement rules
-
-Apply AGENTS.md to the actual diff in every stage. Keep structural changes
-away from prompts, model selection and answer interpretation. For 18, replay
-is a comparison of reports. Any change to how model answers are read requires
-the real-model gate. Stage 19 changes retry routing and requires that gate.
-
-Before spending quota, pin the affected inputs and verify that the bench
-exercises the changed path. For 19 cover the downstream unit and sentence
-requests after recovery. A reverse translation alone misses the retry.
-Use the existing bench tier procedure and a dedicated output directory.
-Resolve missing fixture coverage or manifest decisions before running.
-Check provider availability first, resume interrupted runs with `--resume`,
-and obtain approval before any paid run. Have a fresh agent read every
-packet item in the same turn and record the decision in the relevant spec.
-No push with required measurement, semantic review or gates outstanding.
+- `backend.py` is not split: it is long and does one job.
+- The operator set these aside as too unlikely to matter: a deeper article
+  requested after a restart while the server's history is full; a retry sent
+  as ordinary text after a missed event of a failed reverse lookup; the
+  bench's wording for an article shown without a card, which no recorded
+  answer has produced.
+- Report retention on `gh-pages` and preference storage are outside this work.

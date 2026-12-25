@@ -35,7 +35,7 @@ the code and does not apply to those.
   **Read these first when picking work up**: each says where its work
   stands, what is already built, what its experiments established and
   what is left. The open plan covers
-  [entry lifecycle and answer delivery](spec/plan/entry-lifecycle.md).
+  [simplifying the implementation and splitting the oversized modules](spec/plan/entry-lifecycle.md).
   Writing a defect into a decision spec documents it; it does not accept
   it, and only the operator accepts a limitation of the product. Write
   a new plan only for work that needs one, and delete it once that work
