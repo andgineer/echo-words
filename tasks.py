@@ -704,10 +704,11 @@ def test(c: Context):
     """Run the Python suite and, when webapp/ is installed, the frontend one."""
     # The browser tests load the built PWA from the real server, so the bundle is part
     # of the suite's environment rather than something to remember to rebuild.
-    if (WEBAPP_PATH / "node_modules").is_dir() and not (STATIC_PATH / "index.html").is_file():
+    frontend_installed = (WEBAPP_PATH / "node_modules").is_dir()
+    if frontend_installed:
         _run_build(c)
     c.run("uv run pytest", pty=True)
-    if (WEBAPP_PATH / "node_modules").is_dir():
+    if frontend_installed:
         c.run(f"npm --prefix {WEBAPP_PATH} run test")
     else:
         print(

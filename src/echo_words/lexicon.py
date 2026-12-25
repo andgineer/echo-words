@@ -67,24 +67,24 @@ class Wikipedia:
         A language written in two scripts is searched in both and the counts added:
         the search matches an exact string, so one script alone counts a fraction of
         what a wording is used in — `прозор` occurs ten times as often as `prozor`.
+        Nought is reported only when every script answered it.
         """
         wording = word.strip()
         if not wording:
             return None
-        found = await self._search(wording, language)
-        alternate = other_script(wording, language)
-        if found is None or not alternate or alternate == wording.casefold():
-            return found
-        also = await self._search(alternate, language)
-        if also is None:
-            return found
+        searches = [await self._search(each, language) for each in _spellings(wording, language)]
+        answered = [search for search in searches if search is not None]
+        hits = sum(count for count, _examples in answered)
+        if not hits and len(answered) < len(searches):
+            return None
         return Usage(
-            hits=found.hits + also.hits,
-            examples=(found.examples + also.examples)[:USAGE_EXAMPLES],
-            search_url=found.search_url,
+            hits=hits,
+            examples=[text for _count, texts in answered for text in texts][:USAGE_EXAMPLES],
+            search_url=USAGE_SEARCH_URL.format(query=quote_plus(f'"{wording}"')),
         )
 
-    async def _search(self, wording: str, language: Language) -> Usage | None:
+    async def _search(self, wording: str, language: Language) -> tuple[int, list[str]] | None:
+        """The count and the fragments for one exact string, or None for no usable answer."""
         try:
             async with httpx.AsyncClient(
                 timeout=self._timeout,
@@ -103,19 +103,36 @@ class Wikipedia:
                 )
                 response.raise_for_status()
                 found = response.json()["query"]
+                examples = [_plain(item.get("snippet", "")) for item in found.get("search", [])]
+                return _total_hits(found), examples
         except Exception as exc:  # noqa: BLE001 - every lookup boundary degrades to unknown
             logger.warning("wikipedia lookup failed for %s/%r: %s", language.code, wording, exc)
             return None
-        return Usage(
-            hits=int(found.get("searchinfo", {}).get("totalhits", 0)),
-            examples=[_plain(item.get("snippet", "")) for item in found.get("search", [])],
-            search_url=USAGE_SEARCH_URL.format(query=quote_plus(f'"{wording}"')),
-        )
+
+
+def _total_hits(found: dict) -> int:
+    hits = found["searchinfo"]["totalhits"]
+    if type(hits) is not int or hits < 0:
+        raise ValueError(f"malformed totalhits: {hits!r}")
+    return hits
 
 
 def _plain(snippet: str) -> str:
     """The search fragment as text. Its markup marks the match and is not ours to keep."""
     return " ".join(_TAGS.sub("", snippet).replace("&quot;", '"').replace("&amp;", "&").split())
+
+
+def _spellings(wording: str, language: Language) -> list[str]:
+    """The wording as given, then in the language's other script where it has one."""
+    alternate = other_script(wording, language)
+    return [wording, alternate] if alternate and alternate != wording.casefold() else [wording]
+
+
+def _documented(pages: dict[str, dict]) -> bool:
+    # The API returns a page for every title asked, a missing one included.
+    if not pages or not all(isinstance(page, dict) and "title" in page for page in pages.values()):
+        raise ValueError(f"malformed page map: {pages!r}")
+    return any("missing" not in page for page in pages.values())
 
 
 def _wikis_for(language: Language) -> list[str]:
@@ -141,10 +158,7 @@ class Wiktionary:
         wording = word.strip()
         if not wording:
             return None
-        spellings = [wording]
-        alternate = other_script(wording, language)
-        if alternate and alternate != wording.casefold():
-            spellings.append(alternate)
+        spellings = _spellings(wording, language)
         async with httpx.AsyncClient(
             timeout=self._timeout,
             headers={"User-Agent": USER_AGENT},
@@ -176,11 +190,10 @@ class Wiktionary:
                 },
             )
             response.raise_for_status()
-            pages = response.json()["query"]["pages"]
+            found = _documented(response.json()["query"]["pages"])
         except Exception as exc:  # noqa: BLE001 - every lookup boundary degrades to unknown
             logger.warning("wiktionary lookup failed for %s/%r: %s", wiki, wording, exc)
             return None
-        found = any("missing" not in page for page in pages.values())
         self._known[wiki, wording] = found
         if len(self._known) > CACHE_LIMIT:
             self._known.popitem(last=False)

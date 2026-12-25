@@ -930,6 +930,44 @@ async def test_remove_note_trashes_its_collection_media(tmp_path):
         await store.close()
 
 
+async def test_a_trash_error_neither_hides_the_deletion_nor_skips_its_sync(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog,
+):
+    clock = FakeClock()
+    backend = FakeSyncBackend([])
+    store = AnkiStore(
+        synced_settings(tmp_path),
+        sync_backend=backend,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+    await store.open()
+    audio = tmp_path / "audio.mp3"
+    audio.write_bytes(b"audio")
+
+    def fail_trash(_filenames):
+        raise OSError("trash is unavailable")
+
+    try:
+        added = await store.add_note(make_note(), "English::Vocabulary", audio)
+        assert isinstance(added, Added)
+        assert added.media_filename is not None
+        await store.wait_for_sync()
+        synced = backend.calls.count("sync")
+        monkeypatch.setattr(store.collection.media, "trash_files", fail_trash)
+
+        await store.remove_note(added.note_id, added.media_filename)
+        await store.wait_for_sync()
+
+        assert store.collection.note_count() == 0
+        assert backend.calls.count("sync") == synced + 1
+        assert "trash is unavailable" in caplog.text
+    finally:
+        await store.close()
+
+
 async def test_a_recording_two_notes_share_outlives_the_first_of_them(tmp_path):
     """A recording is named after its word, so the same word carded twice is one file
     in the collection — and the second note keeps it after the first one goes. Nothing

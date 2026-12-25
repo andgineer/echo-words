@@ -708,8 +708,8 @@ class AnkiStore:
     def _remove_note_blocking(self, note_id: int, media_filename: str | None) -> None:
         collection = self._require_collection()
         collection.remove_notes([NoteId(note_id)])
-        if media_filename and _media_is_orphaned(collection, media_filename):
-            collection.media.trash_files([media_filename])
+        if media_filename:
+            _trash_orphaned_media(collection, media_filename)
 
     async def note_counts(
         self,
@@ -873,7 +873,7 @@ class AnkiStore:
             )
             raise
         if old_media_filename and old_media_filename != media_filename:
-            _trash_replaced_media(collection, old_media_filename)
+            _trash_orphaned_media(collection, old_media_filename)
         return Added(note.id, media_filename, _created_kinds(model, note))
 
     def _require_collection(self) -> Collection:
@@ -1077,12 +1077,12 @@ def _rollback_note_replacement(
             logger.warning("could not trash rolled-back Anki media %r: %s", media_filename, exc)
 
 
-def _trash_replaced_media(collection: Collection, media_filename: str) -> None:
+def _trash_orphaned_media(collection: Collection, media_filename: str) -> None:
     try:
         if _media_is_orphaned(collection, media_filename):
             collection.media.trash_files([media_filename])
-    except Exception as exc:  # noqa: BLE001 - the replacement itself is already durable.
-        logger.warning("could not trash replaced Anki media %r: %s", media_filename, exc)
+    except Exception as exc:  # noqa: BLE001 - the note change itself is already durable.
+        logger.warning("could not trash orphaned Anki media %r: %s", media_filename, exc)
 
 
 # `*` and `_` are wildcards in an Anki search, inside quotes as well as outside.

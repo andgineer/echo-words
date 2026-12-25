@@ -1383,6 +1383,65 @@ async def test_an_unreachable_usage_search_does_not_confirm_a_dictionary_miss(la
         await pipeline.close()
 
 
+@pytest.mark.parametrize("failing", ["dictionary", "usage"])
+async def test_a_reference_lookup_that_raises_leaves_the_saved_card_and_its_controls(
+    languages,
+    caplog,
+    failing,
+):
+    """A failure shown here would invite a second send, and with it a second note."""
+    anki = MutableAnki([Added(7, "media.mp3", ("Recognition",))])
+
+    async def absent(_word, _language):
+        return False
+
+    async def broken(_word, _language):
+        raise RuntimeError("reference boundary broke")
+
+    cascade = ScriptedCascade([Completion([valid_card("bookshelfy")])])
+    pipeline = WordPipeline(
+        cascade,
+        target_lang="ru",
+        anki=anki,
+        dictionary=broken if failing == "dictionary" else absent,
+        usage=broken,
+    )
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["en"], "bookshelfy", False, intent="unit")
+        await pipeline.join()
+
+        assert (entry.status, entry.card_status) == ("done", ADDED_STATUS)
+        assert (entry.not_in_references, entry.usage_search_url) == (False, None)
+        assert len(anki.calls) == 1
+        assert "reference lookup failed for en/'bookshelfy'" in caplog.messages
+
+        assert await pipeline.delete_card(entry.entry_id) == "bookshelfy"
+        assert anki.removed == [(7, "media.mp3")]
+    finally:
+        await pipeline.close()
+
+
+async def test_closing_during_a_reference_lookup_is_not_taken_for_a_failed_lookup(languages):
+    anki = RecordingAnki(Added(1, None, ("Recognition",)))
+    asked = asyncio.Event()
+
+    async def hanging(_word, _language):
+        asked.set()
+        await asyncio.Event().wait()
+
+    cascade = ScriptedCascade([Completion([valid_card("bookshelfy")])])
+    pipeline = WordPipeline(cascade, target_lang="ru", anki=anki, dictionary=hanging)
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["en"], "bookshelfy", False, intent="unit")
+        await asyncio.wait_for(asked.wait(), timeout=5)
+    finally:
+        await asyncio.wait_for(pipeline.close(), timeout=5)
+
+    assert entry.status != "done"
+
+
 async def test_the_dictionary_is_asked_about_the_wording_the_note_carries(languages):
     """The note teaches the headword, so that is what has to be in a dictionary — not
     the spelling the reader typed and the answer corrected away. A wording the

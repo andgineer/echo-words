@@ -1143,9 +1143,14 @@ class WordPipeline:
             return False, None
         # Asked by its words alone: a dictionary titles a formula without the `!` its card keeps.
         wording = plain_unit(parsed.note.word)
-        if await self.dictionary(wording, job.language) is not False:
+        try:
+            if await self.dictionary(wording, job.language) is not False:
+                return False, None
+            found = await self.usage(wording, job.language)
+        except Exception:
+            # The note is already saved: failing the entry here would invite a second one.
+            logger.exception("reference lookup failed for %s/%r", job.language.code, wording)
             return False, None
-        found = await self.usage(wording, job.language)
         if found is None or found.hits:
             return False, None
         return True, found.search_url

@@ -176,6 +176,36 @@ async def test_a_wording_is_asked_about_once_per_process(languages, wiktionary):
     assert len(asked) == 1
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        None,
+        {},
+        {"pages": None},
+        {"pages": {}},
+        {"pages": []},
+        {"pages": {"1": None}},
+        {"pages": {"1": "ledge"}},
+        {"pages": {"1": {}}},
+    ],
+)
+async def test_a_malformed_page_map_is_unknown_and_asked_again(languages, monkeypatch, answer):
+    answers = [answer, {"pages": {"1": {"title": "ledge"}}}]
+    original = httpx.AsyncClient
+
+    def handle(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"query": answers.pop(0)})
+
+    monkeypatch.setattr(
+        "echo_words.lexicon.httpx.AsyncClient",
+        lambda **kwargs: original(transport=httpx.MockTransport(handle), **kwargs),
+    )
+    lookup = Wiktionary()
+
+    assert await lookup.documents("ledge", languages["en"]) is None
+    assert await lookup.documents("ledge", languages["en"]) is True
+
+
 async def test_an_empty_wording_is_not_asked_about(languages, wiktionary):
     lookup, asked = wiktionary({"en": []})
 
@@ -311,6 +341,58 @@ async def test_one_script_failing_leaves_the_count_the_other_gave(languages, wik
     found = await lookup.usage("клупа", languages["sr"])
 
     assert found.hits == 298
+
+
+@pytest.mark.parametrize("failing", ["klupa", "клупа"])
+async def test_a_positive_count_stands_whichever_script_failed(languages, wikipedia, failing):
+    counted = {"searchinfo": {"totalhits": 298}, "search": []}
+    lookup, asked = wikipedia({"klupa": counted, "клупа": counted, failing: 429})
+
+    found = await lookup.usage("klupa", languages["sr"])
+
+    assert found.hits == 298
+    assert asked == ["klupa", "клупа"]
+
+
+@pytest.mark.parametrize("failing", ["zmrkalica", "змркалица"])
+@pytest.mark.parametrize("failure", [429, {"searchinfo": {"totalhits": None}, "search": []}])
+async def test_nought_in_one_script_and_no_answer_in_the_other_is_unknown(
+    languages,
+    wikipedia,
+    failing,
+    failure,
+):
+    nought = {"searchinfo": {"totalhits": 0}, "search": []}
+    lookup, _asked = wikipedia({"zmrkalica": nought, "змркалица": nought, failing: failure})
+
+    assert await lookup.usage("zmrkalica", languages["sr"]) is None
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"search": []},
+        {"searchinfo": None, "search": []},
+        {"searchinfo": {}, "search": []},
+        {"searchinfo": {"totalhits": None}, "search": []},
+        {"searchinfo": {"totalhits": "many"}, "search": []},
+        {"searchinfo": {"totalhits": False}, "search": []},
+        {"searchinfo": {"totalhits": -1}, "search": []},
+        {"searchinfo": {"totalhits": 0}, "search": None},
+        {"searchinfo": {"totalhits": 0}, "search": [{"snippet": None}]},
+        ["not", "an", "object"],
+        None,
+    ],
+)
+async def test_a_malformed_search_answer_is_unknown_and_never_nought(
+    languages,
+    wikipedia,
+    answer,
+):
+    lookup, asked = wikipedia({"bookshelfy": answer})
+
+    assert await lookup.usage("bookshelfy", languages["en"]) is None
+    assert asked == ["bookshelfy"]
 
 
 async def test_an_empty_wording_is_not_searched_for(languages, wikipedia):

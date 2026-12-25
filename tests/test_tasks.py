@@ -9,7 +9,7 @@ from pathlib import Path
 import llmbroker
 import pytest
 from invoke import Config, Context, Program
-from invoke.exceptions import Exit
+from invoke.exceptions import Exit, UnexpectedExit
 from invoke.runners import Runner
 
 _SPEC = importlib.util.spec_from_file_location(
@@ -772,3 +772,63 @@ def test_rebuild_note_type_restarts_the_service_when_the_operator_interrupts(mon
         tasks.rebuild_note_type.body(_Context([]))
 
     assert remote_scripts[-1] == "sudo systemctl start echo-words"
+
+
+class _SuiteContext:
+    """Records what `inv test` runs, and fails the build where asked to."""
+
+    def __init__(self, *, build_fails=False):
+        self.commands = []
+        self.build_fails = build_fails
+
+    def run(self, command, **_kwargs):
+        self.commands.append(command)
+        if self.build_fails and command.endswith("run build"):
+            raise UnexpectedExit(_Result("", failed=True))
+
+
+def _suite_checkout(monkeypatch, tmp_path, *, frontend_installed):
+    webapp = tmp_path / "webapp"
+    webapp.mkdir()
+    (webapp / "package-lock.json").write_text("{}")
+    if frontend_installed:
+        (webapp / "node_modules").mkdir()
+        (webapp / "node_modules" / ".package-lock.json").write_text("{}")
+    static = tmp_path / "_static"
+    static.mkdir()
+    (static / "index.html").write_text("a bundle built from older sources")
+    monkeypatch.setattr(tasks, "WEBAPP_PATH", webapp)
+    monkeypatch.setattr(tasks, "STATIC_PATH", static)
+    return webapp
+
+
+def test_the_suite_rebuilds_an_existing_bundle_before_any_test_loads_it(monkeypatch, tmp_path):
+    webapp = _suite_checkout(monkeypatch, tmp_path, frontend_installed=True)
+    context = _SuiteContext()
+
+    tasks.test.body(context)
+
+    assert context.commands == [
+        f"npm --prefix {webapp} run build",
+        "uv run pytest",
+        f"npm --prefix {webapp} run test",
+    ]
+
+
+def test_a_failed_build_stops_the_suite(monkeypatch, tmp_path):
+    webapp = _suite_checkout(monkeypatch, tmp_path, frontend_installed=True)
+    context = _SuiteContext(build_fails=True)
+
+    with pytest.raises(UnexpectedExit):
+        tasks.test.body(context)
+
+    assert context.commands == [f"npm --prefix {webapp} run build"]
+
+
+def test_the_suite_without_the_frontend_installed_builds_nothing(monkeypatch, tmp_path):
+    _suite_checkout(monkeypatch, tmp_path, frontend_installed=False)
+    context = _SuiteContext()
+
+    tasks.test.body(context)
+
+    assert context.commands == ["uv run pytest"]
