@@ -14,6 +14,9 @@ from echo_words.api import create_app
 from echo_words.config import Settings
 from echo_words.languages import Language, load_languages
 
+# onnxruntime uploads usage events to Microsoft, and reads this once, when first imported.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
+
 _VOCABULARY = "Vocabulary analysis"
 _PLATFORM = "Application platform"
 

@@ -1,6 +1,8 @@
 import asyncio
 import hashlib
 import logging
+import os
+import subprocess
 import sys
 import threading
 import time
@@ -1171,3 +1173,15 @@ async def test_voice_preparation_loads_no_more_voices_than_the_cache_holds(
     models = settings.data_dir / "models"
     assert loaded == [str(models / "first.onnx"), str(models / "second.onnx")]
     assert (models / "third.onnx").is_file()
+
+
+def test_the_speech_runtime_starts_no_telemetry_under_the_tests(tmp_path):
+    """Its uploader leaves a device id and an event store in the home directory on import."""
+    subprocess.run(
+        [sys.executable, "-c", "import onnxruntime"],
+        cwd=tmp_path,
+        env={**os.environ, "HOME": str(tmp_path), "TMPDIR": str(tmp_path)},
+        check=True,
+    )
+
+    assert list(tmp_path.iterdir()) == []
