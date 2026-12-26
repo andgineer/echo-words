@@ -44,9 +44,6 @@ class Job:
     kept_card_audio: Path | None = None
     carded_word: str | None = None
     kept_context_audio: Path | None = None
-    replace_note_id: int | None = None
-    replace_media: str | None = None
-    replaced_audio: Path | None = None
     # Read as the target language before anything else: asked for with `!`, or written
     # in an alphabet the tab's language does not write.
     reverse: Literal["forced", "script"] | None = None
@@ -125,3 +122,5 @@ class StoreResult:
     media_filename: str | None = None
     error: str | None = None
     kinds: tuple[str, ...] = ()
+    # Nothing was stored, and the note this run would have replaced still stands.
+    kept_previous: bool = False

@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Awaitable, Callable
 from contextlib import aclosing
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Protocol
 
@@ -84,7 +84,7 @@ class Answering:
         target_lang: str,
         events: EventHub,
         history: History,
-        controls: dict[str, ControlState],
+        control_states: dict[str, ControlState],
         anki: CardStore | None,
         record: Callable[[Job], Recordings],
         absent_from_references: Callable[[str, Language], Awaitable[tuple[bool, str | None]]],
@@ -99,7 +99,7 @@ class Answering:
         self._events = events
         self._history = history
         self._entries = history.entries
-        self._controls = controls
+        self._control_states = control_states
         self._anki = anki
         self._record = record
         self._absent_from_references = absent_from_references
@@ -153,7 +153,7 @@ class Answering:
                 audio = await recordings.paths(run.parsed)
             refused = await self._refused(job, run.parsed, attestation)
             stored = await self._store(job, run.parsed, route, audio.card, refused=refused)
-            audio = _playable(job, run.parsed, stored, audio)
+            audio = self._playable(job, run.parsed, stored, audio)
             if stored.status == UNATTESTED_STATUS:
                 run.withhold()
             await self._describe(job, entry, run, route, stored, audio)
@@ -311,11 +311,52 @@ class Answering:
         if route.foreign is not None:
             # Ahead of the refusal: the judgement is about the tab's language, which
             # a word of another one is rightly not used in.
-            return StoreResult(FOREIGN_STATUS, FOREIGN_STATUS)
-        if refused:
+            stored = StoreResult(FOREIGN_STATUS, FOREIGN_STATUS)
+        elif refused:
             # A refused lookup is still a lookup: it made no card either way.
-            return StoreResult(UNATTESTED_STATUS, "lookup" if job.lookup_only else "unattested")
-        return await self._store_card(job, parsed, card_audio)
+            stored = StoreResult(UNATTESTED_STATUS, "lookup" if job.lookup_only else "unattested")
+        else:
+            stored = await self._store_card(job, parsed, card_audio)
+        kept = stored.note_id is None and self._replaced(job) is not None
+        return replace(stored, kept_previous=kept)
+
+    def _replaced(self, job: Job) -> tuple[int, str | None] | None:
+        """The note this run replaces and its recording, as they stand now: the reader
+        may have deleted the card since the run was queued."""
+        state = self._control_states.get(job.entry_id)
+        if job.kind == "submit" or state is None or state.note_id is None:
+            return None
+        return state.note_id, state.media_filename
+
+    def _playable(
+        self,
+        job: Job,
+        parsed: ParsedAnswer | None,
+        stored: StoreResult,
+        audio: AnswerAudio,
+    ) -> AnswerAudio:
+        """The recordings the entry offers, once it is known what became of its card."""
+        if stored.status == UNATTESTED_STATUS:
+            # Speaking a string the answer would not vouch for tells the reader it
+            # is a word, which is the claim the answer refused to make. Detaching is
+            # all that is done here: a recording is addressed by its text, so the
+            # same file may already be serving another live entry.
+            return NO_AUDIO
+        if (
+            audio.card is not None
+            and declares_a_typo(parsed)
+            and isinstance(parsed, ParsedUnit)
+            and not same_text(parsed.typed, parsed.note.word)
+        ):
+            # A corrected misspelling is not a word anyone says, so the player must
+            # speak the headword the note was made about rather than teaching the
+            # reader to pronounce the slip the answer just fixed.
+            return audio._replace(submitted=audio.card)
+        if job.kind == "switch" and stored.kept_previous:
+            # The entry stays on the note it had and keeps playing the recording of
+            # the spelling that note carries.
+            return audio._replace(submitted=self._control_states[job.entry_id].audio_path)
+        return audio
 
     async def _describe(  # noqa: PLR0913, PLR0917 - the complete result is explicit.
         self,
@@ -339,7 +380,7 @@ class Answering:
         }
         answer.no_card_audio = stored.action == "added" and audio.card is None
         # A status that says nothing was carded must not stand over a surviving note.
-        answer.card_kept = _kept_previous_note(job, stored)
+        answer.card_kept = stored.kept_previous
         answer.analysed_as = analysed_as(job, parsed)
         answer.analysed_as_card = (
             unit.note.card_word if unit is not None and answer.analysed_as is not None else None
@@ -374,7 +415,7 @@ class Answering:
         answer.paid_answer_available = stored.status == CARD_FAILED_STATUS and paid_ready
         self._update_state(job, parsed, stored, audio)
         if answer.shape == "unit":
-            answer.detail_word = self._controls[job.entry_id].headword
+            answer.detail_word = self._control_states[job.entry_id].headword
         elif answer.shape == "text":
             answer.detail_word = entry.word
 
@@ -395,13 +436,15 @@ class Answering:
             return StoreResult(MISSPELLED_STATUS, "misspelled")
         note = parsed.note
         try:
-            if job.replace_note_id is not None:
+            replaced = self._replaced(job)
+            if replaced is not None:
+                note_id, media_filename = replaced
                 result = await self._anki.replace_note(
-                    job.replace_note_id,
+                    note_id,
                     note,
                     job.language.deck,
                     audio_path,
-                    job.replace_media,
+                    media_filename,
                 )
             else:
                 result = await self._anki.add_note(note, job.language.deck, audio_path)
@@ -426,7 +469,7 @@ class Answering:
         answer.card_kinds = list(stored.kinds)
         answer.card_error = stored.error
         answer.shown_spelling = entry.word
-        control = self._controls.get(entry.entry_id)
+        control = self._control_states.get(entry.entry_id)
         # Which way the offer points: towards the suggestion, or back to what was
         # typed. Without it the entry would call the learner's own spelling the
         # usual one as soon as they switched away from it.
@@ -447,7 +490,7 @@ class Answering:
         audio: AnswerAudio,
     ) -> None:
         parsed_suggestion = suggestion_from(parsed)
-        existing = self._controls.get(job.entry_id)
+        existing = self._control_states.get(job.entry_id)
         if existing is None:
             existing = ControlState(
                 input_word=job.word,
@@ -457,7 +500,7 @@ class Answering:
                 shown_spelling=job.word,
                 context=job.context,
             )
-            self._controls[job.entry_id] = existing
+            self._control_states[job.entry_id] = existing
         elif job.kind == "submit":
             existing.input_word = job.word
             existing.suggestion = parsed_suggestion
@@ -465,8 +508,7 @@ class Answering:
             existing.shown_spelling = job.word
         existing.context_audio_path = audio.context
         existing.equivalents = job.equivalents
-        replacement_failed = _kept_previous_note(job, stored)
-        if not replacement_failed:
+        if not stored.kept_previous:
             existing.note_id = stored.note_id
             existing.media_filename = stored.media_filename
             existing.audio_path = audio.submitted
@@ -477,14 +519,14 @@ class Answering:
 
     def _correction_target(self, job: Job, parsed: ParsedAnswer | None) -> str | None:
         if job.kind == "switch":
-            state = self._controls.get(job.entry_id)
+            state = self._control_states.get(job.entry_id)
             if state is None or not state.suggestion:
                 return None
             if job.word.casefold() == state.input_word.casefold():
                 return state.suggestion
             return state.input_word
         if job.kind == "rebuild":
-            state = self._controls.get(job.entry_id)
+            state = self._control_states.get(job.entry_id)
             if state is not None and state.suggestion:
                 # A rebuild carries the carded headword, not the spelling on screen.
                 return (
@@ -518,33 +560,3 @@ class Answering:
 def _kept_previous_note(job: Job, stored: StoreResult) -> bool:
     """A job meant to replace a note stored none, so the note it had still stands."""
     return job.replace_note_id is not None and stored.note_id is None
-
-
-def _playable(
-    job: Job,
-    parsed: ParsedAnswer | None,
-    stored: StoreResult,
-    audio: AnswerAudio,
-) -> AnswerAudio:
-    """The recordings the entry offers, once it is known what became of its card."""
-    if stored.status == UNATTESTED_STATUS:
-        # Speaking a string the answer would not vouch for tells the reader it
-        # is a word, which is the claim the answer refused to make. Detaching is
-        # all that is done here: a recording is addressed by its text, so the
-        # same file may already be serving another live entry.
-        return NO_AUDIO
-    if (
-        audio.card is not None
-        and declares_a_typo(parsed)
-        and isinstance(parsed, ParsedUnit)
-        and not same_text(parsed.typed, parsed.note.word)
-    ):
-        # A corrected misspelling is not a word anyone says, so the player must
-        # speak the headword the note was made about rather than teaching the
-        # reader to pronounce the slip the answer just fixed.
-        return audio._replace(submitted=audio.card)
-    if job.kind == "switch" and _kept_previous_note(job, stored):
-        # The switch stored nothing, so the entry stays on the note it had and
-        # keeps playing the recording of the spelling that note carries.
-        return audio._replace(submitted=job.replaced_audio)
-    return audio

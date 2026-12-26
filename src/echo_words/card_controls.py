@@ -54,8 +54,6 @@ class CardControls:
             kept_card_audio=state.card_audio_path,
             carded_word=state.carded_word,
             kept_context_audio=state.context_audio_path,
-            replace_note_id=state.note_id,
-            replace_media=state.media_filename,
             equivalents=state.equivalents,
         )
 
@@ -73,9 +71,6 @@ class CardControls:
             context=state.context,
             reuse_entry=entry.entry_id,
             kind="switch",
-            replace_note_id=state.note_id,
-            replace_media=state.media_filename,
-            replaced_audio=state.audio_path,
             equivalents=state.equivalents,
         )
 

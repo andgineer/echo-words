@@ -32,7 +32,10 @@ may add or omit a warning and can never turn the save into a failure. The
 reader would otherwise retry and get a second note, because
 [the same word may be sent twice](decision-product.md) and nothing would stop
 it. A write that did fail stays visible, and a failed replacement leaves the
-original note and recording usable.
+original note and recording usable. A replacement acts on the note as it stands
+when the answer is ready to store, not as it stood when the work was asked for:
+where the reader has deleted the card meanwhile, the answer makes a new note or
+none, and nothing is said to have been kept.
 
 Removal follows the same rule: once the note is gone the reader is told so and
 the change is synced, whatever happens to its recording. A leftover recording

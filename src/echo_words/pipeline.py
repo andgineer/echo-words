@@ -72,14 +72,14 @@ class WordPipeline:
         self._entries = self.history.entries
         self._order = self.history.order
         self._revisions: dict[str, int] = {}
-        self._controls: dict[str, ControlState] = {}
+        self._control_states: dict[str, ControlState] = {}
         self._worker: asyncio.Task[None] | None = None
         self._answering = Answering(
             cascade,
             target_lang=target_lang,
             events=self.events,
             history=self.history,
-            controls=self._controls,
+            control_states=self._control_states,
             anki=anki,
             record=partial(Recordings, audio, audio_timeout),
             absent_from_references=partial(
@@ -148,9 +148,6 @@ class WordPipeline:
         kept_card_audio: Path | None = None,
         carded_word: str | None = None,
         kept_context_audio: Path | None = None,
-        replace_note_id: int | None = None,
-        replace_media: str | None = None,
-        replaced_audio: Path | None = None,
         reverse: Literal["forced", "script"] | None = None,
         typed: bool = False,
         shared_script: bool = False,
@@ -196,9 +193,6 @@ class WordPipeline:
                 kept_card_audio,
                 carded_word,
                 kept_context_audio,
-                replace_note_id,
-                replace_media,
-                replaced_audio,
                 reverse=reverse,
                 typed=typed,
                 shared_script=shared_script,
@@ -246,7 +240,7 @@ class WordPipeline:
 
     def _active_control(self, entry_id: str) -> tuple[Entry, ControlState]:
         entry = self._entries.get(entry_id)
-        state = self._controls.get(entry_id)
+        state = self._control_states.get(entry_id)
         if entry is None or state is None or entry.answer.action == "pending":
             raise KeyError(REQUEST_EXPIRED)
         return entry, state
@@ -260,7 +254,7 @@ class WordPipeline:
         live = set(self._entries)
         for entry_id in set(self._revisions) - live:
             self._revisions.pop(entry_id, None)
-            self._controls.pop(entry_id, None)
+            self._control_states.pop(entry_id, None)
             self.detail.forget(entry_id)
 
     def _is_current(self, job: Job) -> bool:

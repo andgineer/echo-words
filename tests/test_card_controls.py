@@ -624,6 +624,45 @@ async def test_delete_card_on_a_pending_entry_raises_the_expired_error(languages
         await pipeline.close()
 
 
+@pytest.mark.parametrize(
+    ("rebuilt", "status", "kept_id"),
+    [(BROKEN_CARD, CARD_FAILED_STATUS, None), (corrected_card("word"), ADDED_STATUS, 8)],
+)
+async def test_a_card_deleted_while_its_rebuild_waits_is_gone_whatever_the_rebuild_stores(
+    languages,
+    rebuilt,
+    status,
+    kept_id,
+):
+    cascade = ScriptedCascade([Completion([valid_card("word")]), Completion([rebuilt])])
+    anki = MutableAnki([Added(7, "old.mp3"), Added(8, "new.mp3")])
+    pipeline = WordPipeline(cascade, target_lang="Russian", anki=anki)
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["en"], "word", False)
+        await pipeline.join()
+        await pipeline.close()
+        await pipeline.controls.rebuild(entry.entry_id)
+        await pipeline.controls.delete(entry.entry_id)
+        assert entry.answer.card_status == DELETED_STATUS
+
+        pipeline.start()
+        await pipeline.join()
+
+        assert anki.removed == [(7, "old.mp3")]
+        assert anki.replaced == []
+        assert entry.answer.card_status == status
+        assert entry.answer.card_kept is False
+        if kept_id is None:
+            with pytest.raises(BackendError, match="nothing to delete"):
+                await pipeline.controls.delete(entry.entry_id)
+        else:
+            await pipeline.controls.delete(entry.entry_id)
+            assert anki.removed[-1] == (kept_id, "new.mp3")
+    finally:
+        await pipeline.close()
+
+
 async def test_unknown_or_expired_entry_refuses_all_controls():
     pipeline = WordPipeline(ScriptedCascade([]), target_lang="Russian")
     for request in (
