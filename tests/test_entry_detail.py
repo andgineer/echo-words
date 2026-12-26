@@ -471,7 +471,7 @@ async def test_deep_translation_uses_the_exact_live_sentence_without_card_contro
     try:
         entry = await pipeline.enqueue(languages["de"], SENTENCE, False)
         await pipeline.join()
-        assert entry.answer.detail_available is True
+        assert entry.answer.shape == "text"
         assert entry.answer.detail_word == SENTENCE
         assert entry.answer.card_status == TEXT_STATUS
 

@@ -405,8 +405,9 @@ class Answering:
                 answer.not_in_references,
                 answer.usage_search_url,
             ) = await self._absent_from_references(unit.note.word, job.language)
-        paid_ready = await self._paid_refusal(job.language, detail=answer.shape == "text") is None
-        answer.detail_available = answer.shape is not None and paid_ready
+        # Asked after every answer, because the asking also refreshes what the automatic
+        # step-up of the next one knows of the paid model's key.
+        paid_ready = await self._paid_refusal(job.language) is None
         # The payload failed where the article did not. The paid answer is offered
         # rather than taken, because the analysis in front of the reader is usually
         # a good one and only they can say it is worth replacing.

@@ -34,7 +34,6 @@ function textEntry(
     shape: "text",
     status: "done",
     text: "Он встаёт каждое утро в шесть.",
-    detail_available: false,
     segment_kind: "text",
     segments,
   };
@@ -289,7 +288,6 @@ describe("EntryCard", () => {
       shape: "unit",
       text: "окно",
       card_status: "added",
-      detail_available: true,
       detail_pending: true,
     });
 
@@ -969,7 +967,7 @@ describe("EntryCard", () => {
   describe("actions", () => {
     it("offers the full entry and the deletion on a carded word", async () => {
       await labelBehavior(EPIC.ANKI_CARDS, FEATURE.CORRECTION_AND_DETAIL, "Detail control");
-      const wrapper = card({ ...senseEntry(), detail_available: true });
+      const wrapper = card(senseEntry());
 
       expect(wrapper.get(".detail").text()).toBe("In depth");
       expect(wrapper.get(".detail").element.disabled).toBe(false);
@@ -986,7 +984,6 @@ describe("EntryCard", () => {
     it("keeps the button once the entry has landed, as the way down to it", () => {
       const wrapper = card({
         ...senseEntry(),
-        detail_available: true,
         detail_html: "<p>the long article</p>",
       });
 
@@ -1005,7 +1002,6 @@ describe("EntryCard", () => {
     it("goes to the article it already has instead of buying a second one", async () => {
       const wrapper = card({
         ...senseEntry(),
-        detail_available: true,
         detail_html: "<p>the long article</p>",
       });
       const scrolled = vi.fn();
@@ -1020,7 +1016,7 @@ describe("EntryCard", () => {
     it("opens the article's place at once and brings it into view to stream into", async () => {
       await labelBehavior(EPIC.ANKI_CARDS, FEATURE.CORRECTION_AND_DETAIL, "Detail control");
       const scrolled = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
-      const entry = { ...senseEntry(), detail_available: true };
+      const entry = senseEntry();
       const wrapper = card(entry);
 
       await wrapper.get(".detail").trigger("click");
@@ -1044,7 +1040,7 @@ describe("EntryCard", () => {
 
     it("does not pull the page down to an article another device asked for", async () => {
       const scrolled = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
-      const entry = { ...senseEntry(), detail_available: true };
+      const entry = senseEntry();
       const wrapper = card(entry);
 
       await wrapper.setProps({ entry: { ...entry, detail_pending: true } });
@@ -1058,7 +1054,6 @@ describe("EntryCard", () => {
       locale.value = "ru";
       const wrapper = card({
         ...senseEntry(),
-        detail_available: true,
         suggestion: "banks",
         paid_answer_available: true,
         controls_expired: true,
@@ -1077,7 +1072,6 @@ describe("EntryCard", () => {
     it("titles the deeper article as a section of its own, signed by its own model", () => {
       const wrapper = card({
         ...senseEntry(),
-        detail_available: true,
         detail_html: "<p>the long article</p>",
         detail_model: "openai-gpt-5.6-luna",
       });
@@ -1096,14 +1090,37 @@ describe("EntryCard", () => {
         lookup_only: true,
         card_status: "lookup_only",
         card_kinds: [],
-        detail_available: true,
       });
 
       expect(wrapper.find(".detail").exists()).toBe(true);
       expect(wrapper.find(".delete-card").exists()).toBe(false);
     });
 
-    it("offers deep translation on running text without a stored paid allowance", () => {
+    it("offers the full entry on every answer read as a word, whatever was refused before", () => {
+      // An older version saved with the entry that the cap was spent when it was answered.
+      const wrapper = card({
+        ...senseEntry(),
+        detail_available: false,
+        detail_error: "the daily paid-call cap (1) is spent",
+      });
+
+      expect(wrapper.get(".detail").element.disabled).toBe(false);
+      expect(wrapper.get(".entry-error").text()).toBe("the daily paid-call cap (1) is spent");
+    });
+
+    it("offers nothing deeper on an answer that was withheld, failed or in a foreign language", () => {
+      const nothing = { ...senseEntry(), shape: null, segments: [], detail_word: null };
+      for (const entry of [
+        { ...nothing, card_status: "unattested" },
+        { ...nothing, card_status: "foreign", foreign_language: "fr" },
+        { ...nothing, card_status: "failed" },
+        { ...nothing, status: "error", error: "analysis_failed" },
+      ]) {
+        expect(card(entry).find(".detail").exists()).toBe(false);
+      }
+    });
+
+    it("offers deep translation on running text", () => {
       const entry = textEntry();
       const wrapper = card({ ...entry, detail_word: entry.word });
 
@@ -1133,7 +1150,7 @@ describe("EntryCard", () => {
 
     // Never a modal and never a confirm(): the question replaces the row it came from.
     it("asks inside the card before deleting, and deletes nothing until confirmed", async () => {
-      const wrapper = card({ ...senseEntry(), detail_available: true });
+      const wrapper = card(senseEntry());
 
       await wrapper.get(".delete-card").trigger("click");
 
@@ -1153,7 +1170,7 @@ describe("EntryCard", () => {
     });
 
     it("closes the question when it is declined", async () => {
-      const wrapper = card({ ...senseEntry(), detail_available: true });
+      const wrapper = card(senseEntry());
 
       await wrapper.get(".delete-card").trigger("click");
       await wrapper.get(".confirm-no").trigger("click");
@@ -1188,7 +1205,7 @@ describe("EntryCard", () => {
     });
 
     it("asks for the full entry when it is pressed", async () => {
-      const wrapper = card({ ...senseEntry(), detail_available: true });
+      const wrapper = card(senseEntry());
 
       await wrapper.get(".detail").trigger("click");
 
@@ -1247,7 +1264,7 @@ describe("EntryCard", () => {
 
     // A press on a button inside the card must stay a press.
     it("ignores a drag that starts on a control", async () => {
-      const wrapper = card({ ...senseEntry(), detail_available: true });
+      const wrapper = card(senseEntry());
       const button = wrapper.get(".detail");
 
       await button.trigger("pointerdown", { clientX: 200 });

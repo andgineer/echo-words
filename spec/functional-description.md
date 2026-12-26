@@ -861,9 +861,13 @@ Kept minimal — everything beyond typing a word:
   replacing it. That is the whole point of the split: the deck stays
   compact and reviewable while the app can go as deep as the reader
   wants. Asking twice for the same word costs nothing — the text is kept
-  with the history entry and shown again. When no paid model is
-  configured or the daily cap is spent, the control says so instead of
-  quietly answering from the pool: the user asked for the better model.
+  with the history entry and shown again. The control can be pressed on every
+  answer read as a word, a phrase or a text, whatever could be bought when it was
+  answered; an answer that was withheld, failed or is in a language no tab teaches
+  has nothing to go deeper into and offers no control. When no paid model is
+  configured or the daily cap is spent, the press is refused with the reason on that
+  card instead of being quietly answered from the pool: the user asked for the better
+  model. The same press works as soon as the model can be asked again, with no new answer.
   A finished running-text answer has **Deep translation**, which uses the same
   paid detail model, daily cap and cache. It translates the complete submitted
   text naturally into the target language first, then explains its structure:

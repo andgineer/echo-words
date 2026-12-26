@@ -102,7 +102,6 @@ async def test_deltas_are_throttled_cut_sanitized_and_finished(languages):
                 "audio_url": None,
                 "context_audio_url": None,
                 "model": None,
-                "detail_available": False,
                 "detail_word": None,
                 "paid_answer_available": True,
                 "reverse_offered": False,
@@ -192,7 +191,6 @@ async def test_card_parse_quality_and_suggestion_are_published_after_completion(
                 "audio_url": None,
                 "context_audio_url": None,
                 "model": None,
-                "detail_available": True,
                 "detail_word": "recieve",
                 "paid_answer_available": True,
                 "reverse_offered": False,
@@ -254,7 +252,6 @@ async def test_card_without_examples_is_rated_as_a_failure_without_losing_analys
                 "audio_url": None,
                 "context_audio_url": None,
                 "model": None,
-                "detail_available": False,
                 "detail_word": None,
                 "paid_answer_available": True,
                 "reverse_offered": False,
@@ -1636,7 +1633,7 @@ async def test_input_in_a_language_no_tab_teaches_is_translated_and_nothing_more
             None,
         )
         assert (entry.answer.audio_url, entry.answer.no_audio) == (None, False)
-        assert (entry.answer.detail_available, entry.answer.paid_answer_available) == (False, False)
+        assert entry.answer.paid_answer_available is False
         assert entry.lang == "en"
         assert anki.calls == []
     finally:

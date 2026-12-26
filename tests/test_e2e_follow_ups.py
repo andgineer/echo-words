@@ -315,7 +315,6 @@ def test_sentence_deep_translation_and_chat_from_an_older_entry_after_restart(
           read.onsuccess = () => {
             const history = read.result;
             for (const entry of history.data) {
-              entry.detail_available = false;
               delete entry.detail_word;
             }
             store.put(history);

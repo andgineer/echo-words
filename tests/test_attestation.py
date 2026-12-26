@@ -21,6 +21,7 @@ from fakes import (
 
 from echo_words import attestation as attestation_module
 from echo_words.anki import Added
+from echo_words.broker import BackendError
 from echo_words.events import EventHub
 from echo_words.jobs import ADDED_STATUS, MISSPELLED_STATUS, UNATTESTED_STATUS
 from echo_words.pipeline import WordPipeline
@@ -226,7 +227,8 @@ async def test_a_parallel_refusal_stops_an_article_the_other_call_wrote(language
         # withheld article again — bought from the paid model.
         assert entry.answer.segments == []
         assert entry.answer.shape is None
-        assert entry.answer.detail_available is False
+        with pytest.raises(BackendError, match="no finished analysis"):
+            await pipeline.detail.request(entry.entry_id)
     finally:
         await pipeline.close()
 

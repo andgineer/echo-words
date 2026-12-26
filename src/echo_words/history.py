@@ -56,7 +56,6 @@ class Answer:
     usage_search_url: str | None = None
     error: str | None = None
     model: str | None = None
-    detail_available: bool = False
     # The wording the deeper article asks about, kept by the page so that it can still
     # ask after a restart has emptied the server.
     detail_word: str | None = None

@@ -277,7 +277,10 @@ usage — opens inside the card without touching Anki, as a section of its own,
 titled and signed by the model that wrote it rather than trailing the first
 answer as an unheaded paragraph. Once that article exists the button stops
 buying a second one and becomes the way down to it, because the article it
-paid for is what pushed itself off the screen. Rewriting an existing note with the paid model is
+paid for is what pushed itself off the screen. It is never greyed out for want of a
+paid model or of the day's allowance: an entry outlives both, so what was affordable when
+the word was answered says nothing about the press, and only the server's reason, shown
+on the card, tells the reader what to wait for. Rewriting an existing note with the paid model is
 **deferred, not built**: the reader never sees the note, and the plain
 translation a card needs is what the free model gets right the first time. The
 endpoint and its pipeline path stand; only the button went.

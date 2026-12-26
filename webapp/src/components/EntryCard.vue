@@ -63,12 +63,10 @@ const showsDetail = computed(
 const showsRow = computed(() => !isPending.value);
 
 const detailReady = computed(() => !!props.entry.detail_html);
-// A sentence stays actionable in history so the server can explain the current paid refusal.
-const canRequestDetail = computed(() => isText.value || props.entry.detail_available);
+// Whether the paid model can be asked is known only when it is asked: the cap and the keys
+// change while an entry stays in history, and the server's refusal shows on the card.
 const detailDisabled = computed(
-  () =>
-    !detailReady.value &&
-    (!canRequestDetail.value || !!props.entry.detail_pending || props.busy),
+  () => !detailReady.value && (!!props.entry.detail_pending || props.busy),
 );
 const detailLabel = computed(() => t(isText.value ? "add.deepTranslation" : "add.detail"));
 const detailTitle = computed(() =>

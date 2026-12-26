@@ -89,7 +89,7 @@ async def test_a_rebuild_retains_unit_intent_and_replaces_with_the_returned_head
 
 async def test_lookup_only_unit_has_detail_but_no_card_to_rebuild(languages):
     pipeline = WordPipeline(
-        ScriptedCascade([Completion([valid_card("word")])]),
+        ScriptedCascade([Completion([valid_card("word")]), Completion(["the article"])]),
         target_lang="ru",
     )
     pipeline.start()
@@ -97,7 +97,11 @@ async def test_lookup_only_unit_has_detail_but_no_card_to_rebuild(languages):
         entry = await pipeline.enqueue(languages["en"], "word", True)
         await pipeline.join()
 
-        assert entry.answer.detail_available is True
+        assert entry.answer.shape == "unit"
+        assert await pipeline.detail.request(entry.entry_id) == {
+            "entry_id": entry.entry_id,
+            "queued": True,
+        }
         with pytest.raises(BackendError, match="no card to rebuild"):
             await pipeline.controls.rebuild(entry.entry_id)
     finally:

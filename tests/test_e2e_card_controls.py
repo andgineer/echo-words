@@ -10,6 +10,7 @@ moves under a drag, and that the list searched over the whole screen covers it.
 
 import re
 import time
+from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -18,6 +19,7 @@ from e2e_app import WORD, Gate, answer, live_app, submit
 from fakes import FakeDirectClient, FakeHandle
 from playwright.sync_api import Page, ViewportSize, expect
 
+from echo_words.backend import utc_today
 from echo_words.config import Settings
 
 pytestmark = pytest.mark.e2e
@@ -185,6 +187,47 @@ def test_in_depth_brings_its_article_into_view_while_it_is_still_arriving(
         gate.open()
         expect(block.locator(".working")).to_have_count(0)
         expect(block).to_be_in_viewport()
+
+
+def test_an_article_refused_under_a_spent_cap_comes_once_the_cap_allows_it(
+    page: Page,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The word was answered after the day's paid calls were gone. The press is refused on
+    its card, and the same button works the next day with no new answer in between."""
+    with live_app(
+        settings.model_copy(update={"api_daily_cap": 1}),
+        monkeypatch,
+        handles=[FakeHandle([answer(ARTICLE)]), FakeHandle([answer("Schloss", "Schloss")])],
+        client=FakeDirectClient(["<p>Der ganze Artikel.</p>"]),
+    ) as app:
+        submit(page, app.url)
+        detail = page.locator(".detail")
+        article = page.locator(".entry-detail")
+        detail.click()
+        expect(article).to_contain_text("Der ganze Artikel.")
+
+        page.locator("#word").fill("Schloss")
+        page.get_by_role("button", name="Analyse").click()
+        expect(page.locator(".entry-title")).to_have_text("Schloss")
+        expect(page.locator(".delete-card")).to_be_visible()
+        answered = len(app.broker.stream_calls)
+        expect(detail).to_be_enabled()
+        detail.click()
+        expect(page.locator(".entry-error")).to_have_text("the daily paid-call cap (1) is spent")
+        expect(page.locator(".entry-detail-block")).to_have_count(0)
+        expect(detail).to_be_enabled()
+
+        tomorrow = utc_today() + timedelta(days=1)
+        monkeypatch.setattr("echo_words.backend.utc_today", lambda: tomorrow)
+        detail.click()
+
+        expect(article).to_contain_text("Der ganze Artikel.")
+        expect(page.locator(".entry-error")).to_have_count(0)
+        assert app.broker.direct_calls == [settings.detail_model] * 2
+        assert "Schloss" in app.broker.client.calls[1]["prompt"]
+        assert len(app.broker.stream_calls) == answered
 
 
 def test_after_a_restart_the_article_still_comes_and_the_card_says_what_expired(

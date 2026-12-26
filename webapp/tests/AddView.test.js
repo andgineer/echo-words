@@ -121,7 +121,6 @@ function textEntry() {
     shape: "text",
     status: "done",
     text: "Он встаёт каждое утро в шесть.",
-    detail_available: false,
     segment_kind: "text",
     segments: [
       {
@@ -622,7 +621,7 @@ describe("AddView", () => {
         }
         throw new Error(`Unexpected request: ${path}`);
       });
-      entries.value = [unit("entry-1", "house", "en", { detail_available: true })];
+      entries.value = [unit("entry-1", "house", "en")];
       const wrapper = mount(AddView);
       await flushPromises();
 
@@ -645,7 +644,7 @@ describe("AddView", () => {
         if (path === "/api/words/entry-1/detail") throw new Error("the daily cap is spent");
         throw new Error(`Unexpected request: ${path}`);
       });
-      entries.value = [unit("entry-1", "house", "en", { detail_available: true })];
+      entries.value = [unit("entry-1", "house", "en")];
       const wrapper = mount(AddView);
       await flushPromises();
 
@@ -667,7 +666,7 @@ describe("AddView", () => {
         }
         throw new Error(`Unexpected request: ${path}`);
       });
-      entries.value = [unit("entry-1", "house", "en", { detail_available: true })];
+      entries.value = [unit("entry-1", "house", "en")];
       const wrapper = mount(AddView);
       await flushPromises();
 
@@ -686,7 +685,6 @@ describe("AddView", () => {
       });
       entries.value = [
         unit("entry-1", "houses", "en", {
-          detail_available: true,
           detail_word: "house",
           context: "two houses",
         }),
@@ -709,7 +707,7 @@ describe("AddView", () => {
         if (path === "/api/words/entry-1/detail") return { entry_id: "entry-1", queued: true };
         throw new Error(`Unexpected request: ${path}`);
       });
-      entries.value = [unit("entry-1", "house", "en", { detail_available: true })];
+      entries.value = [unit("entry-1", "house", "en")];
       const wrapper = mount(AddView);
       await flushPromises();
 

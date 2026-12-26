@@ -1,6 +1,6 @@
 # Simplify the implementation and split the oversized modules
 
-**Next stage: 05 of 10.** Stages 01 to 04 are built.
+**Next stage: 06 of 10.** Stages 01 to 05 are built.
 
 The goal is a simpler implementation: one definition for each fact, focused
 modules with one reason to change, no copied logic. Defects a reader can
