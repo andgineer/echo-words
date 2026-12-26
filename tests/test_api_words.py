@@ -1005,6 +1005,8 @@ def carded(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> Iterator[tupl
     with TestClient(create_app(settings)) as live_client:
         entry_id = submit(live_client, word="table").json()["entry_id"]
         assert finished(live_client, entry_id)["card_status"] == "added"
+        # The entry reads as done before its job ends, and until then nothing evicts it.
+        live_client.portal.call(live_client.app.state.pipeline.join)
         yield live_client, entry_id
 
 
