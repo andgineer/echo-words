@@ -25,7 +25,7 @@ from echo_words.card import (
     same_wording,
 )
 from echo_words.events import EventHub
-from echo_words.history import Entry, History, UndoState
+from echo_words.history import Entry, History
 from echo_words.i18n import DEFAULT_LOCALE, message
 from echo_words.languages import (
     MAX_CONTEXT_LENGTH,
@@ -66,7 +66,7 @@ CARD_FAILED_STATUS = "failed"
 UNATTESTED_STATUS = "unattested"
 MISSPELLED_STATUS = "misspelled"
 DELETED_STATUS = "deleted"
-# Each is its own action too, so neither the counters nor undo take it for a stored card.
+# Each is its own action too, so the counter does not take it for a lookup.
 REVERSE_NOT_A_WORD_STATUS = "reverse_not_a_word"
 FOREIGN_STATUS = "foreign"
 # To the reader of a Serbian tab these are the same language, and a model names a word
@@ -279,7 +279,6 @@ class WordPipeline:
         self._order = self.history.order
         self._revisions: dict[str, int] = {}
         self._detail_revisions: dict[str, int] = {}
-        self._latest_submissions: dict[str, str] = {}
         self._controls: dict[str, ControlState] = {}
         self._details_pending: set[str] = set()
         self._restored_details: dict[str, DetailSubject] = {}
@@ -358,12 +357,6 @@ class WordPipeline:
             revision = 0
             self._revisions[entry.entry_id] = revision
             self._detail_revisions[entry.entry_id] = 0
-            if kind == "submit":
-                # Undo always follows the latest send, not the latest job to
-                # finish. Invalidate it before queueing so a pending duplicate,
-                # lookup, or failure can never expose the previous card.
-                self._latest_submissions[language.code] = entry.entry_id
-                self.history.undo.pop(language.code, None)
             self._drop_evicted_state()
         await self._queue.put(
             Job(
@@ -545,9 +538,6 @@ class WordPipeline:
         word = state.carded_word or state.shown_spelling
         state.note_id = None
         state.media_filename = None
-        undo = self.history.undo.get(state.language.code)
-        if undo is not None and undo.note_id == note_id:
-            self.history.undo.pop(state.language.code, None)
         entry.card_status = DELETED_STATUS
         entry.card_kinds = []
         entry.card_error = None
@@ -566,20 +556,6 @@ class WordPipeline:
             },
         )
         return word
-
-    async def undo(self, language: Language) -> str | None:
-        state = self.history.undo.get(language.code)
-        if state is None or state.action != "added" or state.note_id is None:
-            return None
-        if self.anki is None:
-            return None
-        await self.anki.remove_note(state.note_id, state.media_filename)
-        self.history.undo.pop(language.code, None)
-        for control in self._controls.values():
-            if control.note_id == state.note_id:
-                control.note_id = None
-                control.media_filename = None
-        return state.word
 
     async def _work(self) -> None:
         while True:
@@ -819,22 +795,12 @@ class WordPipeline:
     async def _moved(self, job: Job, entry: Entry, tab: Language) -> Job:
         """The same input as a submission to the tab whose language it is written in."""
         self._reset_reused_entry(entry, tab, job.word, job.lookup_only, job.context, job.kind)
-        # Undo follows the latest send: a word typed on that tab while this one was still
-        # being answered was sent after it, and keeps the tab's undo.
-        if not self._sent_after(self._latest_submissions.get(tab.code), entry.entry_id):
-            self._latest_submissions[tab.code] = entry.entry_id
-            self.history.undo.pop(tab.code, None)
         await self.events.publish(
             "moved",
             {"entry_id": entry.entry_id, "lang": tab.code, "language": tab.name},
         )
         # Asked once: the tab it lands on answers by its own rules and is not read again.
         return replace(job, language=tab, typed=False, shared_script=False, offers_reverse=False)
-
-    def _sent_after(self, other: str | None, entry_id: str) -> bool:
-        if other not in self._entries or entry_id not in self._entries:
-            return False
-        return self._order.index(other) > self._order.index(entry_id)
 
     async def _answer(self, job: Job) -> Job | None:  # noqa: C901, PLR0911, PLR0912, PLR0915
         """Answer a submission in its tab's language, or hand back the job it turned into."""
@@ -1339,8 +1305,6 @@ class WordPipeline:
         audio_path: Path | None,
     ) -> StoreResult:
         if isinstance(parsed, ParsedText) or job.lookup_only:
-            # Action "lookup" keeps the existing counters and lets undo answer
-            # "nothing to undo" with no branch of its own.
             status = TEXT_STATUS if isinstance(parsed, ParsedText) else LOOKUP_ONLY_STATUS
             return StoreResult(status, "lookup")
         if not isinstance(parsed, ParsedUnit) or self.anki is None:
@@ -1470,41 +1434,6 @@ class WordPipeline:
             existing.carded_word = parsed.note.word if isinstance(parsed, ParsedUnit) else None
         if job.kind == "submit":
             self.history.bump(job.language.code, stored.action)
-            if self._latest_submissions.get(job.language.code) == job.entry_id:
-                self.history.undo[job.language.code] = UndoState(
-                    word=job.word,
-                    action=stored.action,
-                    note_id=stored.note_id,
-                    media_filename=stored.media_filename,
-                    audio_file=audio_path.name if audio_path else None,
-                    card_audio_file=card_audio_path.name if card_audio_path else None,
-                    lookup_only=job.lookup_only,
-                )
-        elif not replacement_failed:
-            undo = self.history.undo.get(job.language.code)
-            # A switch over an entry that never stored a note — a refusal, a card that
-            # failed, a misspelling left uncarded — has nothing to replace, so it writes
-            # the first undo state this entry ever had.
-            cards_first = (
-                job.replace_note_id is None
-                and stored.note_id is not None
-                and self._latest_submissions.get(job.language.code) == job.entry_id
-            )
-            replaces_undone_note = (
-                job.replace_note_id is not None
-                and undo is not None
-                and undo.note_id == job.replace_note_id
-            )
-            if cards_first or replaces_undone_note:
-                self.history.undo[job.language.code] = UndoState(
-                    word=job.word,
-                    action=stored.action,
-                    note_id=stored.note_id,
-                    media_filename=stored.media_filename,
-                    audio_file=audio_path.name if audio_path else None,
-                    card_audio_file=card_audio_path.name if card_audio_path else None,
-                    lookup_only=job.lookup_only,
-                )
 
     def _correction_target(self, job: Job, parsed: ParsedAnswer | None) -> str | None:
         if job.kind == "switch":

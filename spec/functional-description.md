@@ -64,7 +64,7 @@ The four requirements every design decision is weighed against:
   No public IP, domain, or certificate management is needed. It stores
   **no database**: the Anki collection is the only durable state it
   keeps, alongside cached audio and voice models — everything else
-  (recent answers, counters, undo state) is in-memory and expendable.
+  (recent answers, counters) is in-memory and expendable.
 - **LLM** — one cascade, not a per-language choice. Both steps are plain
   text→text calls through the author's `llmbroker`: the **free-tier model
   pool** streams (many free, rate-limited models with automatic
@@ -972,16 +972,6 @@ Kept minimal — everything beyond typing a word:
   counted from the Anki collection itself, so they are accurate
   regardless of restarts. Lookup-only sends create no card and are
   therefore counted in memory, labeled as being since the last restart.
-- **Undo** — remove the note created by the last submitted word of the
-  currently selected language. The endpoint stands, but **no control offers
-  it**: asking the reader to remember which word was last is worse than
-  letting them delete the card in front of them, which "delete this card"
-  does. When the last word created nothing — a lookup-only request, a running
-  text, or a card that failed — undo reports that there is nothing to undo and
-  changes nothing: it must never delete a note that existed before the last
-  send, and deleting a card takes that note out of undo's reach as well. An
-  entry that moved to another tab is a send to the tab it landed on, made when
-  it was typed: a word sent to that tab after it is the later send.
 There is no plain "run it again" control: re-rolling the same model on the
 same prompt is not how a weak answer gets fixed.
 

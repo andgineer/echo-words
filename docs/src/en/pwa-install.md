@@ -24,8 +24,8 @@ accepted a POST but its response was lost, retrying that UUID returns the
 original entry instead of repeating the LLM and audio work. This receipt map is
 in-memory: it holds at most 4096 accepted IDs for seven days and
 resets when the backend restarts. A retry outside that window is a new request,
-and since there is no duplicate check it makes a second note — undo, or Anki's
-own browser, removes it.
+and since there is no duplicate check it makes a second note. **Delete from
+Anki** on that answer removes it, and so does Anki's own browser.
 
 ## Share-sheet Shortcut
 

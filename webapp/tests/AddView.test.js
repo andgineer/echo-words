@@ -186,11 +186,9 @@ describe("AddView", () => {
     expect(wrapper.get('[data-testid="lang-en"]').classes()).toContain("active");
     expect(wrapper.get("#word").attributes("placeholder")).toBe("A word or a text");
     expect(wrapper.text()).toContain("Word analyses will appear here");
-    // The field label, the lookup checkbox and undo are all gone; the placeholder
-    // carries the whole instruction and the card carries the deletion.
+    // The placeholder carries the whole instruction and the card carries the deletion.
     expect(wrapper.find("label[for='word']").exists()).toBe(false);
     expect(wrapper.find(".lookup").exists()).toBe(false);
-    expect(wrapper.find(".undo").exists()).toBe(false);
     expect(wrapper.find(".chips").exists()).toBe(false);
   });
 

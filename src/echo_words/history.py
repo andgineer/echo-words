@@ -1,4 +1,4 @@
-"""Restart-ephemeral word history, counters, and per-language undo state."""
+"""Restart-ephemeral word history and counters."""
 
 from collections import Counter, deque
 from dataclasses import asdict, dataclass, field
@@ -119,17 +119,6 @@ class Entry:
         return value
 
 
-@dataclass
-class UndoState:
-    word: str
-    action: str
-    note_id: int | None = None
-    media_filename: str | None = None
-    audio_file: str | None = None
-    card_audio_file: str | None = None
-    lookup_only: bool = False
-
-
 class History:
     """A bounded insertion-ordered registry whose entries retain object identity."""
 
@@ -138,7 +127,6 @@ class History:
         self.entries: dict[str, Entry] = {}
         self.order: deque[str] = deque()
         self.counters: dict[str, Counter[str]] = {}
-        self.undo: dict[str, UndoState] = {}
 
     def add(self, entry: Entry) -> None:
         if entry.entry_id not in self.entries:

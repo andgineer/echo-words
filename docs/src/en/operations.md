@@ -9,9 +9,9 @@ not the only copy of your cards.
 
 ## What is deliberately not persisted
 
-Server job state, undo, session counters, and the accepted-submission receipt map
-live in memory and reset when the backend restarts. This is by design: the
-durable record of every lookup is the Anki note it produced.
+Server job state, session counters, and the accepted-submission receipt map live
+in memory and reset when the backend restarts. This is by design: the durable
+record of every lookup is the Anki note it produced.
 
 The PWA keeps the last 50 answers in the browser's IndexedDB. A server restart
 does not erase them, but controls tied to the old process still expire. A fresh

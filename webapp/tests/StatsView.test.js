@@ -8,7 +8,7 @@ import StatsView from "../src/views/StatsView.vue";
 import { EPIC, FEATURE, labelBehavior } from "./allure-taxonomy.js";
 
 beforeEach(async () => {
-  await labelBehavior(EPIC.ANKI_CARDS, FEATURE.STATS_AND_UNDO, "Statistics view");
+  await labelBehavior(EPIC.ANKI_CARDS, FEATURE.STATS, "Statistics view");
   apiRequest.mockReset();
 });
 

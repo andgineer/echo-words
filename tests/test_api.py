@@ -477,9 +477,6 @@ def test_hints_follow_the_interface_language(client: TestClient):
     language = client.post("/api/words", json={"lang": "fr", "word": "bonjour"}, headers=russian)
     assert language.json()["detail"] == "Неизвестный язык «fr» — выберите язык из списка."
 
-    undo = client.post("/api/languages/fr/undo", headers=russian)
-    assert undo.json()["detail"] == "Неизвестный язык «fr» — выберите язык из списка."
-
 
 def test_built_page_is_served_at_the_root(client: TestClient):
     response = client.get("/")

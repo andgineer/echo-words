@@ -573,15 +573,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:  # noqa: C901, PLR0
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return {"deleted": word}
 
-    @app.post("/api/languages/{code}/undo")
-    async def undo_word(request: Request, code: str) -> dict[str, object]:
-        locale = pick_locale(request.headers.get("accept-language"))
-        language = _resolve_language(request.app.state.languages, code, locale)
-        word = await request.app.state.pipeline.undo(language)
-        if word is None:
-            return {"undone": False, "message": "nothing to undo"}
-        return {"undone": True, "word": word}
-
     @app.get("/api/stats")
     async def stats(request: Request) -> dict[str, object]:
         languages = request.app.state.languages

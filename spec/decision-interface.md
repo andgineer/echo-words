@@ -55,8 +55,8 @@ evaluated. The owner's requirements that frame it:
   HTML parser, the 4096-char message limit, the 64-byte `callback_data`
   gymnastics, and the `python-telegram-bot` dependency all disappear.
   Answer delivery becomes a plain SSE feed into the page; the correction
-  button, undo/redo, stats and status become ordinary UI controls backed
-  by small API endpoints.
+  button, stats and status become ordinary UI controls backed by small
+  API endpoints.
 - **No external service in the interface layer.** The stack is fully the
   owner's own (matching the llmbroker choice on the LLM side).
 - **A history view.** Recent words with their finished analyses are
@@ -140,9 +140,9 @@ lists immediately. Stats and operational status remain live on their own screens
 The history has no network refresh schedule. It is populated by submissions and
 the live event stream and bounded to 50 entries per source language, retaining
 unfinished work.
-Server restart still expires the controls that change a card, and undo; it does not
-erase the device's history, and the deeper article is asked for from what that
-history holds. No history file or application database is added to the server.
+Server restart still expires the controls that change a card; it does not erase the
+device's history, and the deeper article is asked for from what that history
+holds. No history file or application database is added to the server.
 
 ## The interface language is the client's, and so is every wording
 
@@ -257,10 +257,10 @@ transport bar costs more room than a button and offers nothing the button
 does not.
 
 **Two removals, and only one of them asks.** Deleting the note is per card,
-not "undo the last one": undo asks the reader to remember which word was last,
-and the card in front of them is what they mean. It names Anki on its face,
-because beside a second removal an unlabelled bin says nothing about which of
-the two it is; it asks its question under its own button, and leaves the
+because the card in front of the reader is what they mean; a control over the
+last word sent would ask them to remember which word that was. It names Anki on
+its face, because beside a second removal an unlabelled bin says nothing about
+which of the two it is; it asks its question under its own button, and leaves the
 analysis on the screen. Where no note exists that control keeps its place,
 crossed through and unpressable, so the absence is read rather than inferred.
 Taking the entry off the rail changes nothing in Anki, so it asks nothing and

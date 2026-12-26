@@ -17,7 +17,7 @@ the work again. **Do not re-open any of it.**
 - **The same word may be sent twice, and gets a second note.** There is no
   duplicate check. A sense chip is a new submission, so deduplication would
   refuse exactly the route by which another sense enters the deck. Equal bare
-  sends making equal notes is the visible, undoable cost.
+  sends making equal notes is the visible cost, and each answer deletes its own.
 - **The card carries the wording the answer analysed — hardcoded, no config
   flag.** The raw submission remains the history and PWA-audio text. A suspected
   misspelling is corrected on the card rather than offered, because a note
@@ -81,12 +81,9 @@ the work again. **Do not re-open any of it.**
   debounced and retried; `ECHOWORDS_ANKI_SYNC=false` turns it off.
 - Lookup-only (the `?` prefix): analysis and audio, no Anki card. Its unit entry
   may still request deeper detail, but offers no deletion because there is no note.
-- Deleting a card removes the note the entry in front of the reader created, and
-  takes that note out of undo's reach as well. Undo removes what the last send
-  created and is an explicit no-op after a lookup-only send — it never deletes a
-  note that existed before — but no control offers it any more.
-  A rebuild replaces the note the entry produced rather than adding a
-  second one. Rebuild and detail use the stored unit headword and explicit
+- Deleting a card removes the note the entry in front of the reader created and
+  never one that existed before it. A rebuild replaces the note the entry
+  produced rather than adding a second one. Rebuild and detail use the stored unit headword and explicit
   unit intent; rebuild reuses card audio only while the NFC-normalized returned
   headword is exactly unchanged, including case. Both act per source language.
 - Multiple source languages via the **language selector**. The tab
@@ -145,10 +142,9 @@ the work again. **Do not re-open any of it.**
 - **echo-words has no database.** The Anki collection is the only
   durable state; history is a bounded in-memory buffer, "added" stats
   are counted from the collection's own note ids, and the lookup-only
-  counter, undo and correction state reset on restart. Losing any
-  of it costs nothing, because every word that mattered is already a
-  card — so there is no schema, no migrations, and nothing to back up
-  or replicate.
+  counter and correction state reset on restart. Losing any of it costs
+  nothing, because every word that mattered is already a card — so there is
+  no schema, no migrations, and nothing to back up or replicate.
 - **It runs on the tenancy's second free-tier VM**, the otherwise idle
   box that holds dinary's Litestream replica — not on dinary's own VM.
   More headroom, and its own Tailscale node, so the app owns a

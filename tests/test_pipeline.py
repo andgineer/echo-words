@@ -948,12 +948,12 @@ async def test_a_cancellation_during_the_paint_wait_is_not_swallowed():
     attestation.cancel()
 
 
-async def test_a_refused_wording_keeps_no_card_recording_in_the_entry_state(
+async def test_a_refused_correction_is_not_spoken_with_its_own_recording(
     languages,
     tmp_path,
 ):
-    """A recording of a string the answer would not vouch for must not survive as the
-    entry's card audio: a later job reading that state would attach it to a card."""
+    """A corrected slip is spoken as its headword, and a headword the judgement refused
+    too must not reach the reader that way."""
 
     async def fetch(word, _language):
         path = tmp_path / f"pronunciation-{word}.mp3"
@@ -962,23 +962,26 @@ async def test_a_refused_wording_keeps_no_card_recording_in_the_entry_state(
 
     cascade = ScriptedCascade(
         # The headword differs from the submission, so a card recording is made for it
-        # before the standalone judgement refuses the wording it was made from.
-        [Completion([valid_card("Fahrradsuppen")])],
-        attestations=['{"used": false, "where": ""}'],
+        # before the judgement refuses the wording it was made from.
+        [Completion([typo_card("Fahrradsuppe")])],
+        attestations=[REFUSED, REFUSED],
     )
+    anki = RecordingAnki(Added(1, None, ("Recognition",)))
     pipeline = WordPipeline(
         cascade,
         target_lang="ru",
-        anki=RecordingAnki(Added(1, None, ("Recognition",))),
+        anki=anki,
         audio=fetch,
     )
     pipeline.start()
     try:
-        entry = await pipeline.enqueue(languages["de"], "Fahrradsuppe", False, intent="unit")
+        entry = await pipeline.enqueue(languages["de"], "Fahradsuppe", False, intent="unit")
         await pipeline.join()
 
         assert entry.card_status == UNATTESTED_STATUS
-        assert pipeline.history.undo["de"].card_audio_file is None
+        assert (tmp_path / "pronunciation-Fahrradsuppe.mp3").exists()
+        assert entry.audio_url is None
+        assert anki.calls == []
     finally:
         await pipeline.close()
 
@@ -3175,7 +3178,7 @@ async def test_a_running_paid_call_is_still_running_after_a_reload(languages):
         await pipeline.close()
 
 
-async def test_correction_switch_is_reversible_replaces_notes_and_updates_undo(
+async def test_correction_switch_is_reversible_and_the_entry_follows_its_latest_note(
     languages,
     tmp_path,
 ):
@@ -3214,7 +3217,6 @@ async def test_correction_switch_is_reversible_replaces_notes_and_updates_undo(
         assert entry.word == "Strasse"
         assert entry.suggestion == "Strase"
         assert entry.detail_html == ""
-        assert pipeline.history.undo["de"].note_id == 2
         assert pipeline.recent()[0]["entry_id"] == entry.entry_id
 
         await pipeline.request_switch(entry.entry_id)
@@ -3226,10 +3228,11 @@ async def test_correction_switch_is_reversible_replaces_notes_and_updates_undo(
             (1, "one.mp3"),
             (2, "two.mp3"),
         ]
-        assert pipeline.history.undo["de"].note_id == 3
         # The recording of the spelling switched away from stays in the cache, where
         # the next send of that word finds it.
         assert paths["Strasse"].exists()
+        await pipeline.delete_card(entry.entry_id)
+        assert anki.removed == [(3, "three.mp3")]
     finally:
         await pipeline.close()
 
@@ -3409,9 +3412,9 @@ async def test_a_switch_that_stores_nothing_keeps_the_note_and_the_audio_it_had(
         await pipeline.close()
 
 
-async def test_a_switch_over_an_uncarded_answer_records_the_first_undo_state(languages):
-    """The misspelling was left uncarded, so the switch that cards the correction is
-    the first note this entry ever stored — and undo has to know it exists."""
+async def test_a_switch_over_an_uncarded_answer_gives_the_entry_its_first_note(languages):
+    """The misspelling was left uncarded, so the switch that cards the correction adds
+    a note rather than replacing one, and the reader can delete it."""
     anki = MutableAnki([Added(7, "media.mp3")])
     cascade = ScriptedCascade(
         [
@@ -3430,7 +3433,8 @@ async def test_a_switch_over_an_uncarded_answer_records_the_first_undo_state(lan
         await pipeline.join()
 
         assert entry.card_status == ADDED_STATUS
-        assert await pipeline.undo(languages["en"]) == "receive"
+        assert anki.replaced == []
+        assert await pipeline.delete_card(entry.entry_id) == "receive"
         assert anki.removed == [(7, "media.mp3")]
     finally:
         await pipeline.close()
@@ -3448,87 +3452,6 @@ async def test_a_corrected_lookup_still_says_which_word_it_analysed(languages):
 
         assert entry.card_status == LOOKUP_ONLY_STATUS
         assert entry.analysed_as == "receive"
-    finally:
-        await pipeline.close()
-
-
-async def test_undo_removes_the_note_and_its_media_per_language(languages, tmp_path):
-    audio = tmp_path / "pronunciation-aabbccddeeff00112233.mp3"
-    audio.write_bytes(b"audio")
-
-    async def fetch(_word, _language):
-        return audio
-
-    anki = MutableAnki([Added(7, "media.mp3")])
-    pipeline = WordPipeline(
-        ScriptedCascade([Completion([valid_card("word")])]),
-        target_lang="Russian",
-        anki=anki,
-        audio=fetch,
-    )
-    pipeline.start()
-    try:
-        await pipeline.enqueue(languages["en"], "word", False)
-        await pipeline.join()
-        assert await pipeline.undo(languages["de"]) is None
-        assert await pipeline.undo(languages["en"]) == "word"
-        assert anki.removed == [(7, "media.mp3")]
-        assert audio.exists()
-        assert await pipeline.undo(languages["en"]) is None
-    finally:
-        await pipeline.close()
-
-
-async def test_undo_after_a_lookup_only_send_is_a_noop(languages):
-    anki = MutableAnki([])
-    pipeline = WordPipeline(
-        ScriptedCascade([Completion([valid_card("word")])]),
-        target_lang="Russian",
-        anki=anki,
-    )
-    pipeline.start()
-    try:
-        await pipeline.enqueue(languages["en"], "word", True)
-        await pipeline.join()
-        assert await pipeline.undo(languages["en"]) is None
-        assert anki.removed == []
-    finally:
-        await pipeline.close()
-
-
-async def test_pending_latest_send_never_reexposes_the_previous_card_to_undo(languages):
-    release_first = asyncio.Event()
-    release_latest = asyncio.Event()
-    latest_started = asyncio.Event()
-    anki = MutableAnki([Added(1, "first.mp3")])
-    pipeline = WordPipeline(
-        ScriptedCascade(
-            [
-                Completion([valid_card("first")], gate=release_first),
-                Completion(
-                    [valid_card("latest")],
-                    gate=release_latest,
-                    started=latest_started,
-                ),
-            ],
-        ),
-        target_lang="Russian",
-        anki=anki,
-    )
-    pipeline.start()
-    try:
-        await pipeline.enqueue(languages["en"], "first", False)
-        await pipeline.enqueue(languages["en"], "latest", True)
-
-        assert await pipeline.undo(languages["en"]) is None
-        release_first.set()
-        await latest_started.wait()
-        assert await pipeline.undo(languages["en"]) is None
-        release_latest.set()
-        await pipeline.join()
-
-        assert await pipeline.undo(languages["en"]) is None
-        assert anki.removed == []
     finally:
         await pipeline.close()
 
@@ -3695,26 +3618,6 @@ async def test_delete_card_leaves_the_recording_a_running_answer_was_handed(
         assert pipeline.history.entries[second.entry_id].audio_file == shared.name
     finally:
         finish.set()
-        await pipeline.close()
-
-
-async def test_delete_card_leaves_undo_nothing_to_delete_twice(languages):
-    anki = MutableAnki([Added(7, "media.mp3")])
-    pipeline = WordPipeline(
-        ScriptedCascade([Completion([valid_card("word")])]),
-        target_lang="Russian",
-        anki=anki,
-    )
-    pipeline.start()
-    try:
-        entry = await pipeline.enqueue(languages["en"], "word", False)
-        await pipeline.join()
-
-        assert await pipeline.delete_card(entry.entry_id) == "word"
-        assert await pipeline.undo(languages["en"]) is None
-
-        assert anki.removed == [(7, "media.mp3")]
-    finally:
         await pipeline.close()
 
 
@@ -4449,39 +4352,6 @@ async def test_a_running_text_entry_is_refused_as_text_not_as_a_missing_card(lan
         await pipeline.close()
 
 
-async def test_undo_leaves_the_recordings_of_both_spellings_in_the_cache(
-    languages,
-    tmp_path,
-):
-    """Undo answers for the note and its media in the collection; the app's own cache
-    is not the note's to empty."""
-    submitted = tmp_path / "pronunciation-aabbccddeeff00112233.mp3"
-    headword = tmp_path / "pronunciation-1122334455667788990a.mp3"
-    for path in (submitted, headword):
-        path.write_bytes(b"audio")
-
-    async def fetch(word, _language):
-        return submitted if word == "gave up" else headword
-
-    anki = MutableAnki([Added(7, "media.mp3")])
-    pipeline = WordPipeline(
-        ScriptedCascade([Completion([corrected_card("give up", word_relation="morphology")])]),
-        target_lang="Russian",
-        anki=anki,
-        audio=fetch,
-    )
-    pipeline.start()
-    try:
-        await pipeline.enqueue(languages["en"], "gave up", False, intent="unit")
-        await pipeline.join()
-        assert await pipeline.undo(languages["en"]) == "gave up"
-    finally:
-        await pipeline.close()
-
-    assert submitted.exists()
-    assert headword.exists()
-
-
 TABLE = ("table", "The book is on the table.", "table")
 DESK = ("desk", "She works at her desk.", "desk")
 NOT_A_WORD = '{"verdict": "not_a_word", "read_as": "", "equivalents": []}'
@@ -4545,7 +4415,7 @@ async def test_a_forced_reverse_cards_the_first_equivalent_and_offers_the_others
     async def fetch_audio(text, _language):
         spoken.append(text)
 
-    anki = RecordingAnki(Added(7, None, ("Recognition",)))
+    anki = MutableAnki([Added(7, None, ("Recognition",))])
     reverse = Completion([reverse_words(TABLE, DESK)])
     cascade = ScriptedCascade([reverse, Completion([valid_card("table", context=TABLE[1])])])
     hub = EventHub()
@@ -4594,7 +4464,8 @@ async def test_a_forced_reverse_cards_the_first_equivalent_and_offers_the_others
         assert "submission_language" not in cascade.prompts[1]
         assert cascade.trace_ids == [f"{entry.entry_id}-reverse", entry.entry_id]
         assert reverse.scores == [1.0]
-        assert await pipeline.undo(languages["en"]) == "table"
+        assert await pipeline.delete_card(entry.entry_id) == "table"
+        assert anki.removed == [(7, None)]
     finally:
         await pipeline.close()
 
@@ -4787,7 +4658,6 @@ async def test_a_forced_reverse_of_no_word_says_so_and_stores_nothing(languages)
         assert anki.calls == []
         assert spoken == []
         assert len(cascade.prompts) == 1
-        assert await pipeline.undo(languages["sr"]) is None
         assert pipeline.counters("sr") == {"lookup_only": 0}
     finally:
         await pipeline.close()
@@ -5468,15 +5338,14 @@ async def test_input_in_another_of_the_readers_languages_moves_to_its_tab(langua
         # Asked once: the tab it lands on answers by its own rules and is not read again.
         assert cascade.calls == ["en", "de"]
         assert "submission_language" not in cascade.prompts[1]
-        assert pipeline.history.undo["de"].word == "Haus"
-        assert await pipeline.undo(languages["en"]) is None
     finally:
         await pipeline.close()
 
 
-async def test_a_move_leaves_undo_with_a_word_sent_to_that_tab_after_it(languages):
-    """Undo follows the latest send, and an entry that arrives on a tab by being moved
-    was sent before the word the reader typed there while it was still being answered."""
+async def test_a_moved_word_and_one_waiting_on_its_new_tab_keep_their_own_notes(languages):
+    """The word typed on the other tab is queued while the first is still being answered,
+    and deleting either card takes that entry's note and not its neighbour's."""
+    anki = MutableAnki([Added(7, "haus.mp3"), Added(8, "tisch.mp3")])
     cascade = ScriptedCascade(
         [
             Completion([typed_card("Haus", "de")]),
@@ -5488,7 +5357,7 @@ async def test_a_move_leaves_undo_with_a_word_sent_to_that_tab_after_it(language
         cascade,
         target_lang="Russian",
         languages=lambda: languages,
-        anki=RecordingAnki(Added(7, None)),
+        anki=anki,
     )
     moved = await pipeline.enqueue(
         languages["en"],
@@ -5503,7 +5372,16 @@ async def test_a_move_leaves_undo_with_a_word_sent_to_that_tab_after_it(language
 
         assert (moved.lang, later.lang) == ("de", "de")
         assert (moved.card_status, later.card_status) == (ADDED_STATUS, ADDED_STATUS)
-        assert pipeline.history.undo["de"].word == "Tisch"
+        assert [(note.word, deck) for note, deck, _audio in anki.calls] == [
+            ("Haus", "German::Vocabulary"),
+            ("Tisch", "German::Vocabulary"),
+        ]
+
+        await pipeline.delete_card(moved.entry_id)
+        assert anki.removed == [(7, "haus.mp3")]
+        assert (moved.card_status, later.card_status) == (DELETED_STATUS, ADDED_STATUS)
+        await pipeline.delete_card(later.entry_id)
+        assert anki.removed == [(7, "haus.mp3"), (8, "tisch.mp3")]
     finally:
         await pipeline.close()
 
@@ -5654,7 +5532,6 @@ async def test_input_in_a_language_no_tab_teaches_is_translated_and_nothing_more
         assert (entry.detail_available, entry.paid_answer_available) == (False, False)
         assert entry.lang == "en"
         assert anki.calls == []
-        assert await pipeline.undo(languages["en"]) is None
     finally:
         await pipeline.close()
 

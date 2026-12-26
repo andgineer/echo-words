@@ -87,8 +87,8 @@ What changes in the backend, compared to AnkiConnect:
   Only the AnkiWeb sync can fail transiently, and
   it is already debounced and non-blocking. The `pending_notes`
   machinery AnkiConnect would have needed (queue, drain task,
-  queued-vs-added statuses) collapses; the word log and undo survive
-  but simpler (a note is always either in the collection or not).
+  queued-vs-added statuses) collapses; the word log survives but
+  simpler (a note is always either in the collection or not).
 
 Risks, honestly:
 

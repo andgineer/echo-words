@@ -15,7 +15,7 @@ export const FEATURE = Object.freeze({
   COLLECTION: "Collection",
   REBUILD: "Rebuild",
   ANKIWEB_SYNC: "AnkiWeb sync",
-  STATS_AND_UNDO: "Stats and undo",
+  STATS: "Stats",
   RECORDING_LOOKUP: "Recording lookup",
   LOCAL_TTS: "Local TTS",
   ONLINE_FALLBACK: "Online fallback",
