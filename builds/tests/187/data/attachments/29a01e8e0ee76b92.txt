@@ -1,0 +1,1 @@
+ERROR echo_words.anki_store: Anki sync requires manual resolution: Anki requires a one-way full sync — resolve it manually

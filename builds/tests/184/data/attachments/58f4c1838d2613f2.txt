@@ -1,0 +1,1 @@
+WARNING  echo_words.backend:backend.py:161 no answer for en after 0.0 s from the pool model pool-model (trace 01d3141102764a638a98bcce2aaafcc1): the pool missed the answer budget (LLMTimeoutError: the pool missed it); paid step unavailable: no paid model is configured

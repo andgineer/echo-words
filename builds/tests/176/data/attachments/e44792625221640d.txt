@@ -1,0 +1,6 @@
+WARNING  llmbroker.broker:presets.py:169 preset freetier: nothing cached and nothing is fetched automatically — falling back to the bundled copy, frozen at this llmbroker release
+WARNING  llmbroker.broker:presets.py:169 preset paid-catalog: nothing cached and nothing is fetched automatically — falling back to the bundled copy, frozen at this llmbroker release
+WARNING  llmbroker.broker:presets.py:169 preset paid-catalog: nothing cached and nothing is fetched automatically — falling back to the bundled copy, frozen at this llmbroker release
+ERROR    llmbroker.broker:catalog.py:387 pool degraded, no failover left: 1 of 3 providers usable — no key for GROQ_API_KEY, GEMINI_API_KEY
+WARNING  llmbroker.broker:pool.py:468 LLM openrouter-nemotron-3.5-super-vl cooling for 60s
+WARNING  echo_words.backend:backend.py:135 no answer for sr after 0.0 s from the pool model unnamed (trace none): the pool missed the answer budget (NoLLMAvailableError: the wait budget ran out before any LLM produced a delta); paid step unavailable: the paid model is missing OPENAI_API_KEY: Create a key at https://platform.openai.com/api-keys (paid).

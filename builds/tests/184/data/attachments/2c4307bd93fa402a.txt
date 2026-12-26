@@ -1,0 +1,16 @@
+INFO     echo_words.backend:backend.py:300 the pool stream from free-slow was replaced by a complete answer from free-flash
+ERROR    echo_words.backend:backend.py:140 rating the answer from free-flash for en failed (trace none); the answer stands
+Traceback (most recent call last):
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/backend.py", line 127, in record_quality
+    await self._pool.record_quality(score)
+  File "/home/runner/work/echo-words/echo-words/tests/fakes.py", line 104, in record_quality
+    await self._handle.record_quality(score)
+  File "/home/runner/work/echo-words/echo-words/tests/fakes.py", line 87, in record_quality
+    raise self.rating_error
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/backend.py", line 127, in record_quality
+    await self._pool.record_quality(score)
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/llm_backend.py", line 96, in record_quality
+    await self._handle.record_quality(score)
+  File "/home/runner/work/echo-words/echo-words/tests/fakes.py", line 87, in record_quality
+    raise self.rating_error
+OSError: disk full

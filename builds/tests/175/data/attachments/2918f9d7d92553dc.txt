@@ -1,0 +1,1 @@
+INFO echo_words.backend: the pool stream from openrouter-nemotron-3.5-super-vl was replaced by a complete answer from groq-gpt-oss-120b

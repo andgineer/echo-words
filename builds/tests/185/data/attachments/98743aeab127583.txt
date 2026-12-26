@@ -1,0 +1,2 @@
+INFO echo_words.backend: the paid model gpt-mini: first token after 0.0 s, ended after 0.0 s
+INFO echo_words.backend: the paid model gpt-fast: first token after 0.0 s, ended after 0.0 s

@@ -1,0 +1,1 @@
+WARNING  echo_words.lexicon:lexicon.py:195 wiktionary lookup failed for en/'ledge': 'NoneType' object is not subscriptable

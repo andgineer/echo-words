@@ -1,0 +1,20 @@
+ERROR    echo_words.pipeline:pipeline.py:241 word processing failed unexpectedly
+Traceback (most recent call last):
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/pipeline.py", line 239, in _work
+    await self._answering.run(job)
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/answering.py", line 119, in run
+    step = await self._answer(step)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/answering.py", line 139, in _answer
+    run = await self._stream(job, entry, attestation)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/answering.py", line 181, in _stream
+    async for delta in completion:
+    ...<5 lines>...
+        await self._paint(entry, run, withheld=await attestation.withholds())
+  File "/home/runner/work/echo-words/echo-words/tests/fakes.py", line 424, in tracked
+    async for delta in original():
+        yield delta
+  File "/home/runner/work/echo-words/echo-words/tests/fakes.py", line 361, in stream
+    raise self.error
+RuntimeError: broken

@@ -1,0 +1,1 @@
+WARNING  echo_words.backend:backend.py:167 no answer for sr after 0.0 s from the pool model unnamed (trace 24b1b353afd74dd89329085369ff6451-reverse): the pool missed the answer budget (NoLLMAvailableError: pool exhausted)

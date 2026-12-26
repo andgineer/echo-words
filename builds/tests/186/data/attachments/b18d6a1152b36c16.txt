@@ -1,0 +1,1 @@
+WARNING echo_words.lexicon: wikipedia lookup failed for en/'bookshelfy': 'list' object has no attribute 'get'

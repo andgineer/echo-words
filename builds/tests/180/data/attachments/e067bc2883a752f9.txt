@@ -1,0 +1,20 @@
+[09:59:08] deep translation: 3 paid calls to gpt-mini, params={'service_tier': 'priority', 'reasoning_effort': 'low'}
+[09:59:08] deep-translation-de: 'Er steht jeden Morgen um sechs auf.' -> gpt-mini 0.0s 
+[09:59:08] deep-translation-sr: 'Он се синоћ вратио кући веома касно.' -> gpt-mini 0.0s 
+[09:59:08] deep-translation-en: 'Although it was raining, we went outside.' -> gpt-mini 0.0s 
+[09:59:08] deep translation: 0 paid calls to gpt-mini, params={'service_tier': 'priority', 'reasoning_effort': 'low'}
+DEEP TRANSLATION — AUTOMATED SCREEN
+AVAILABILITY
+  recorded fixtures             3/3
+  fixtures never asked here     0 of 3
+  provider answers              3/3
+  attempts recorded             3
+  answered by                   gpt-mini 3
+
+  deep-translation-de            answered
+  deep-translation-sr            answered
+  deep-translation-en            answered
+
+review packet: /tmp/pytest-of-runner/pytest-0/test_deep_translation_resume_a0/review-packet-deep-translation.json
+AUTOMATED SCREEN ONLY — semantic acceptance is not auto-proven.
+
