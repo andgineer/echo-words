@@ -1,6 +1,6 @@
 """The deeper article: a second answer to a finished entry, from a paid model of its own."""
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Callable, Mapping
 from contextlib import aclosing
 
 from echo_words.answer_reading import visible_analysis
@@ -34,7 +34,7 @@ class DeeperArticle:
         active_control: ActiveControl,
         register: Callable[[Entry], None],
         paid_refusal: PaidRefusal,
-        enqueue: Callable[[DetailJob], Awaitable[None]],
+        enqueue: Callable[[DetailJob], None],
     ) -> None:
         self._cascade = cascade
         self._target_lang = target_lang
@@ -48,12 +48,9 @@ class DeeperArticle:
         self._revisions: dict[str, int] = {}
         self._restored: dict[str, DetailSubject] = {}
 
-    def begin(self, entry_id: str) -> None:
-        self._revisions[entry_id] = 0
-
     def supersede(self, entry_id: str) -> None:
         """The entry is about another word from here, so an article asked for is not its."""
-        self._revisions[entry_id] += 1
+        self._revisions[entry_id] = self._revision(entry_id) + 1
 
     def forget(self, entry_id: str) -> None:
         self._revisions.pop(entry_id, None)
@@ -72,10 +69,10 @@ class DeeperArticle:
             return {"entry_id": entry_id, "queued": True}
         if entry.answer.detail_html:
             return {"entry_id": entry_id, "detail_html": entry.answer.detail_html, "cached": True}
-        revision = self._revisions[entry_id]
+        revision = self._revision(entry_id)
         refusal = await self._paid_refusal(subject.language, detail=True)
         # Availability refresh yields, so another request may have queued or finished it.
-        if self._revisions.get(entry_id) != revision:
+        if self._entries.get(entry_id) is not entry or self._revision(entry_id) != revision:
             raise KeyError(REQUEST_EXPIRED)
         if entry_id in self.pending:
             return {"entry_id": entry_id, "queued": True}
@@ -84,7 +81,7 @@ class DeeperArticle:
         if refusal is not None:
             raise BackendError(refusal)
         self.pending.add(entry_id)
-        await self._enqueue(
+        self._enqueue(
             DetailJob(
                 entry_id, revision, subject.language, subject.word, subject.context, subject.shape
             ),
@@ -182,7 +179,10 @@ class DeeperArticle:
         await self._events.publish("detail", _detail_event(entry, error=error))
 
     def _is_current(self, job: DetailJob) -> bool:
-        return self._revisions.get(job.entry_id) == job.revision
+        return self._revision(job.entry_id) == job.revision
+
+    def _revision(self, entry_id: str) -> int:
+        return self._revisions.get(entry_id, 0)
 
 
 def _detail_event(

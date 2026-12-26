@@ -96,7 +96,6 @@ class WordPipeline:
             ),
             is_current=self._is_current,
             paid_refusal=self._paid_refusal,
-            drop_evicted_state=self._drop_evicted_state,
             clock=clock,
         )
         self.detail = DeeperArticle(
@@ -107,7 +106,7 @@ class WordPipeline:
             active_control=self._active_control,
             register=self._register,
             paid_refusal=self._paid_refusal,
-            enqueue=self._queue.put,
+            enqueue=self._put,
         )
         self.controls = CardControls(
             anki=anki,
@@ -178,7 +177,7 @@ class WordPipeline:
             )
             self._register(entry)
             revision = 0
-        await self._queue.put(
+        self._put(
             Job(
                 entry.entry_id,
                 revision,
@@ -206,8 +205,11 @@ class WordPipeline:
     def _register(self, entry: Entry) -> None:
         self.history.add(entry)
         self._revisions[entry.entry_id] = 0
-        self.detail.begin(entry.entry_id)
         self._drop_evicted_state()
+
+    def _put(self, job: QueueJob) -> None:
+        self.history.begin_work(job.entry_id)
+        self._queue.put_nowait(job)
 
     def recent(self, limit: int = 20) -> list[dict[str, object]]:
         # A running paid call is the pipeline's state, not the page's: without it here a
@@ -236,6 +238,8 @@ class WordPipeline:
                 if not isinstance(job, DetailJob):
                     await self._answering.fail(job)
             finally:
+                self.history.end_work(job.entry_id)
+                self._drop_evicted_state()
                 self._queue.task_done()
 
     def _active_control(self, entry_id: str) -> tuple[Entry, ControlState]:

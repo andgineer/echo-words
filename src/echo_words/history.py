@@ -142,12 +142,25 @@ class History:
         self.entries: dict[str, Entry] = {}
         self.order: deque[str] = deque()
         self.counters: dict[str, Counter[str]] = {}
+        self._work: Counter[str] = Counter()
 
     def add(self, entry: Entry) -> None:
         if entry.entry_id not in self.entries:
             self.order.append(entry.entry_id)
         self.entries[entry.entry_id] = entry
-        self.trim()
+        # Its own work is queued next, so it must outlive its arrival in a full history.
+        self._trim(arriving=entry.entry_id)
+
+    def begin_work(self, entry_id: str) -> None:
+        """Hold the entry from the moment a job of any kind is queued for it."""
+        self._work[entry_id] += 1
+
+    def end_work(self, entry_id: str) -> None:
+        """Let go of one job, however it ended; the bound is enforced again from here."""
+        self._work[entry_id] -= 1
+        if not self._work[entry_id]:
+            del self._work[entry_id]
+        self._trim()
 
     def get(self, entry_id: str) -> Entry | None:
         return self.entries.get(entry_id)
@@ -165,15 +178,15 @@ class History:
         counter = self.counters.get(lang, Counter())
         return {"lookup_only": counter["lookup"]}
 
-    def trim(self) -> None:
-        """Bound each language on its own, evicting its oldest terminal entries first."""
+    def _trim(self, arriving: str | None = None) -> None:
+        """Bound each language on its own, evicting its oldest entries nothing works on."""
         by_lang: dict[str, list[str]] = {}
         for entry_id in self.order:
             by_lang.setdefault(self.entries[entry_id].lang, []).append(entry_id)
         for ids in by_lang.values():
-            terminal = (
-                entry_id for entry_id in ids if self.entries[entry_id].answer.action != "pending"
+            idle = (
+                entry_id for entry_id in ids if entry_id not in self._work and entry_id != arriving
             )
-            for expired in islice(terminal, max(len(ids) - self.limit, 0)):
+            for expired in islice(idle, max(len(ids) - self.limit, 0)):
                 self.order.remove(expired)
                 self.entries.pop(expired, None)

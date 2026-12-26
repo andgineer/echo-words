@@ -822,7 +822,9 @@ Kept minimal — everything beyond typing a word:
   database starts with empty history; there is no initial or periodic download
   of the server's recent entries. Both sides bound each source language's
   entries to 50 on its own, so a busy language never empties another's rail or
-  expires its controls, and neither evicts one still being answered. The backend retains only the
+  expires its controls. Neither evicts an entry with work still queued or running for it,
+  be it the answer, its deeper article or a rebuilt card: such an entry may stand over the
+  bound until that work ends. The backend retains only the
   in-memory state needed by current jobs and their controls, with no JSON
   persistence. On reconnect the PWA retrieves only locally known unfinished
   entries; an expired job becomes retryable. The existing live event broadcast

@@ -269,6 +269,42 @@ async def test_queued_detail_refusal_reports_the_exact_reason_without_changing_e
         await pipeline.close()
 
 
+async def test_an_article_being_written_keeps_its_entry_in_a_full_history(languages):
+    streaming, finish = asyncio.Event(), asyncio.Event()
+    cascade = ScriptedCascade(
+        [
+            Completion([valid_card("first")]),
+            Completion(["Half an ", "article"], gate=finish, gate_after=1, started=streaming),
+            Completion([valid_card("second")]),
+        ],
+    )
+    pipeline = WordPipeline(cascade, target_lang="Russian", history_size=1)
+    pipeline.start()
+    try:
+        first = await pipeline.enqueue(languages["en"], "first", False)
+        await pipeline.join()
+        await pipeline.detail.request(first.entry_id)
+        await streaming.wait()
+        second = await pipeline.enqueue(languages["en"], "second", False)
+        assert [item["entry_id"] for item in pipeline.recent()] == [
+            second.entry_id,
+            first.entry_id,
+        ]
+
+        async with pipeline.events.subscribe() as subscriber:
+            finish.set()
+            await pipeline.join()
+            article = [event.data for event in drain(subscriber) if event.name == "detail"][-1]
+
+        assert (article["entry_id"], article["text"]) == (first.entry_id, "Half an article")
+        assert "streaming" not in article
+        assert second.answer.status == "done"
+        assert [item["entry_id"] for item in pipeline.recent()] == [second.entry_id]
+    finally:
+        finish.set()
+        await pipeline.close()
+
+
 async def test_a_restarted_server_writes_the_deeper_article_from_the_pages_copy(
     settings,
     languages,

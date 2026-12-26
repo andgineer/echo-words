@@ -58,6 +58,21 @@ describe("useEntries", () => {
     expect(entries.value.at(-1).entry_id).toBe("oldest");
   });
 
+  it("never evicts an entry whose deeper article is being written, until it has landed", () => {
+    upsertEntry(
+      { entry_id: "oldest", word: "read", status: "done", detail_pending: true },
+      { newest: true },
+    );
+    fill(60);
+
+    expect(entries.value).toHaveLength(50);
+    expect(entries.value.at(-1).entry_id).toBe("oldest");
+
+    upsertEntry({ entry_id: "oldest", detail_html: "<p>article</p>", detail_pending: false });
+    upsertEntry({ entry_id: "newest", word: "next", status: "done" }, { newest: true });
+    expect(entries.value.some((entry) => entry.entry_id === "oldest")).toBe(false);
+  });
+
   it("leaves a snapshot longer than the cap alone until the next insert", () => {
     fill(50);
 

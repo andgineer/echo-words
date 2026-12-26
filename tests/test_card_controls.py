@@ -663,6 +663,41 @@ async def test_a_card_deleted_while_its_rebuild_waits_is_gone_whatever_the_rebui
         await pipeline.close()
 
 
+async def test_a_rebuild_waiting_behind_another_language_keeps_its_entry_in_a_full_history(
+    languages,
+):
+    finish = asyncio.Event()
+    cascade = ScriptedCascade(
+        [
+            Completion([valid_card("word")]),
+            Completion([valid_card("Wort")], gate=finish),
+            Completion([corrected_card("word")]),
+            Completion([valid_card("next")]),
+        ],
+    )
+    anki = MutableAnki([Added(7, None), Added(8, None), Added(9, None), Added(10, None)])
+    pipeline = WordPipeline(cascade, target_lang="Russian", anki=anki, history_size=1)
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["en"], "word", False)
+        await pipeline.join()
+        await pipeline.enqueue(languages["de"], "Wort", False)
+        await pipeline.controls.rebuild(entry.entry_id)
+        after = await pipeline.enqueue(languages["en"], "next", False)
+        finish.set()
+        await pipeline.join()
+
+        assert [note_id for note_id, *_ in anki.replaced] == [7]
+        assert entry.answer.text == "analysis for word"
+        assert [item["lang"] for item in pipeline.recent()] == ["en", "de"]
+        assert pipeline.recent()[0]["entry_id"] == after.entry_id
+        with pytest.raises(KeyError, match="request expired"):
+            await pipeline.controls.delete(entry.entry_id)
+    finally:
+        finish.set()
+        await pipeline.close()
+
+
 async def test_unknown_or_expired_entry_refuses_all_controls():
     pipeline = WordPipeline(ScriptedCascade([]), target_lang="Russian")
     for request in (

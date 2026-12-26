@@ -52,14 +52,14 @@ export function applyReceipt(receipt) {
 }
 
 // Each language is bounded on its own, so a busy one never empties another's rail.
-// Oldest first, and never an entry still waiting on the pipeline: dropping one
-// would leave an answer with nowhere to land.
+// Oldest first, and never an entry the server is working on: dropping one would leave
+// an answer, or an article already paid for, with nowhere to land.
 function trim() {
   const counts = new Map();
   for (const { lang } of entries.value) counts.set(lang, (counts.get(lang) ?? 0) + 1);
   for (let index = entries.value.length - 1; index >= 0; index -= 1) {
-    const { lang, status } = entries.value[index];
-    if (counts.get(lang) <= MAX_ENTRIES || status === "pending") continue;
+    const { lang } = entries.value[index];
+    if (counts.get(lang) <= MAX_ENTRIES || isRunning(entries.value[index])) continue;
     entries.value.splice(index, 1);
     counts.set(lang, counts.get(lang) - 1);
   }

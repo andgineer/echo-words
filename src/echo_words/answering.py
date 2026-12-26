@@ -91,7 +91,6 @@ class Answering:
         router: LanguageRouter,
         is_current: Callable[[Job], bool],
         paid_refusal: PaidRefusal,
-        drop_evicted_state: Callable[[], None],
         clock: Clock,
     ) -> None:
         self._cascade = cascade
@@ -106,7 +105,6 @@ class Answering:
         self._router = router
         self._is_current = is_current
         self._paid_refusal = paid_refusal
-        self._drop_evicted_state = drop_evicted_state
         self._clock = clock
 
     async def run(self, job: Job) -> None:
@@ -479,8 +477,6 @@ class Answering:
             and control.shown_spelling.casefold() != control.input_word.casefold(),
         )
         await self._events.publish("done", entry.answer_event())
-        self._history.trim()
-        self._drop_evicted_state()
 
     def _update_state(
         self,
@@ -553,8 +549,6 @@ class Answering:
             "error",
             {"entry_id": entry.entry_id, "code": ANALYSIS_FAILED_CODE},
         )
-        self._history.trim()
-        self._drop_evicted_state()
 
 
 def _kept_previous_note(job: Job, stored: StoreResult) -> bool:

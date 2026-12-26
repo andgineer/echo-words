@@ -622,6 +622,91 @@ async def test_history_overflow_keeps_queued_entries_and_the_worker_alive(langua
         await pipeline.close()
 
 
+async def _settle_a_refused_rebuild(pipeline, cascade, entry, _languages):
+    cascade.refusal = "the cap is spent"
+    with pytest.raises(BackendError, match="cap"):
+        await pipeline.controls.rebuild(entry.entry_id)
+    with pytest.raises(BackendError, match="cap"):
+        await pipeline.detail.request(entry.entry_id)
+
+
+async def _settle_an_unexpected_failure(pipeline, cascade, entry, _languages):
+    cascade.completions.append(Completion(["half"], error=RuntimeError("broken")))
+    await pipeline.controls.rebuild(entry.entry_id)
+
+
+async def _settle_superseded_work(pipeline, cascade, entry, _languages):
+    cascade.completions.append(Completion([corrected_card("receive")]))
+    await pipeline.close()
+    await pipeline.detail.request(entry.entry_id)
+    await pipeline.controls.rebuild(entry.entry_id)
+    await pipeline.controls.switch(entry.entry_id)
+    pipeline.start()
+
+
+async def _settle_work_cut_off_by_a_stop(pipeline, cascade, entry, _languages):
+    started = asyncio.Event()
+    cascade.completions.append(Completion(["half"], gate=asyncio.Event(), started=started))
+    cascade.completions.append(Completion(["the article"]))
+    await pipeline.controls.rebuild(entry.entry_id)
+    await pipeline.detail.request(entry.entry_id)
+    await started.wait()
+    await pipeline.close()
+    pipeline.start()
+
+
+async def _settle_a_move_to_another_tab(pipeline, cascade, _entry, languages):
+    cascade.completions.append(Completion([typed_card("Haus", "de")]))
+    cascade.completions.append(Completion([valid_card("Haus")]))
+    await pipeline.enqueue(languages["en"], "Haus", False, **typed())
+
+
+@pytest.mark.parametrize(
+    "settle",
+    [
+        _settle_a_refused_rebuild,
+        _settle_an_unexpected_failure,
+        _settle_superseded_work,
+        _settle_work_cut_off_by_a_stop,
+        _settle_a_move_to_another_tab,
+    ],
+)
+async def test_however_work_ends_its_entry_and_all_kept_about_it_can_be_evicted(languages, settle):
+    class Refusing(ScriptedCascade):
+        refusal = None
+
+        async def refresh_paid_availability(self, _language, *, detail=False):
+            return self.refusal
+
+    cascade = Refusing([Completion([corrected_card("recieve", "receive")])])
+    pipeline = WordPipeline(
+        cascade,
+        target_lang="Russian",
+        languages=lambda: languages,
+        history_size=1,
+    )
+    pipeline.start()
+    try:
+        first = await pipeline.enqueue(languages["en"], "recieve", False)
+        await pipeline.join()
+        await settle(pipeline, cascade, first, languages)
+        await pipeline.join()
+        assert cascade.completions == []
+
+        last = []
+        for code in ("de", "en"):
+            cascade.completions.append(Completion([valid_card("last")]))
+            last.append(await pipeline.enqueue(languages[code], "last", False))
+            await pipeline.join()
+
+        kept = {entry.entry_id for entry in last}
+        assert set(pipeline.history.entries) == kept
+        assert set(pipeline._revisions) == set(pipeline._control_states) == kept
+        assert pipeline.detail.pending == set()
+    finally:
+        await pipeline.close()
+
+
 async def test_reuse_updates_the_existing_entry_without_creating_another(languages):
     cascade = ScriptedCascade([Completion(["old"]), Completion(["new"])])
     pipeline = WordPipeline(cascade, target_lang="ru")

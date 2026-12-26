@@ -139,7 +139,7 @@ lists immediately. Stats and operational status remain live on their own screens
 
 The history has no network refresh schedule. It is populated by submissions and
 the live event stream and bounded to 50 entries per source language, retaining
-unfinished work.
+every entry whose answer or deeper article is still coming.
 Server restart still expires the controls that change a card; it does not erase the
 device's history, and the deeper article is asked for from what that history
 holds. No history file or application database is added to the server.
