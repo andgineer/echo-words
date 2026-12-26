@@ -5881,3 +5881,90 @@ async def test_a_recorded_noun_typed_with_its_article_is_about_its_bare_headword
     ((note, _deck, _audio),) = anki.calls
     assert (note.word, note.card_word) == ("Hund", "der Hund")
     assert (entry.answer.analysed_as, entry.answer.typo_suspected) == (None, False)
+
+
+def _references_without_the_wording():
+    asked = []
+
+    async def dictionary(word, _language):
+        asked.append(word)
+        return False
+
+    async def usage(word, _language):
+        asked.append(word)
+        return Usage(hits=0, examples=[], search_url="https://example.invalid/search")
+
+    return asked, {"dictionary": dictionary, "usage": usage}
+
+
+@pytest.mark.parametrize(
+    ("answer", "refused", "lookup_only", "status"),
+    [
+        (valid_card("bookshelfy"), True, False, UNATTESTED_STATUS),
+        (valid_card("bookshelfy"), False, True, LOOKUP_ONLY_STATUS),
+        (valid_card("bookshelfy"), False, False, CARD_FAILED_STATUS),
+        (corrected_card("bookshelfy", "bookish"), False, False, MISSPELLED_STATUS),
+        (typed_card("bookshelfy", "fr"), False, False, FOREIGN_STATUS),
+    ],
+    ids=["refused", "lookup", "failed", "misspelled", "foreign"],
+)
+async def test_an_answer_that_stored_no_note_asks_no_reference_and_warns_of_nothing(
+    languages,
+    answer,
+    refused,
+    lookup_only,
+    status,
+):
+    """The warning is about a card, so without one there is nothing to look up."""
+    asked, references = _references_without_the_wording()
+    pipeline = WordPipeline(
+        ScriptedCascade([Completion([answer])], attestations=[REFUSED] if refused else []),
+        target_lang="ru",
+        languages=lambda: languages,
+        # It has no result to give, so a card it is asked to save fails.
+        anki=MutableAnki([]),
+        **references,
+    )
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(
+            languages["en"],
+            "bookshelfy",
+            lookup_only,
+            intent="unit",
+            typed=True,
+        )
+        await pipeline.join()
+
+        assert entry.answer.card_status == status
+        assert asked == []
+        assert (entry.answer.not_in_references, entry.answer.usage_search_url) == (False, None)
+    finally:
+        await pipeline.close()
+
+
+async def test_a_rebuild_that_kept_the_previous_note_asks_no_reference(languages):
+    asked, references = _references_without_the_wording()
+    pipeline = WordPipeline(
+        ScriptedCascade(
+            [Completion([valid_card("bookshelfy")]), Completion([valid_card("bookshelfy")])],
+        ),
+        target_lang="ru",
+        anki=MutableAnki([Added(7, None, ("Recognition",))]),
+        **references,
+    )
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["en"], "bookshelfy", False, intent="unit")
+        await pipeline.join()
+        assert entry.answer.not_in_references is True
+        asked.clear()
+
+        await pipeline.request_rebuild(entry.entry_id)
+        await pipeline.join()
+
+        assert (entry.answer.card_status, entry.answer.card_kept) == (CARD_FAILED_STATUS, True)
+        assert asked == []
+        assert (entry.answer.not_in_references, entry.answer.usage_search_url) == (False, None)
+    finally:
+        await pipeline.close()

@@ -42,9 +42,11 @@ the work again. **Do not re-open any of it.**
   empty, with the search that came back empty linked so the claim is checkable. A
   dictionary alone accuses set expressions no wiki carries, which is most of what a
   learner of Serbian submits; requiring the second source is what makes the warning
-  mean something. A card the reader was warned about is the product working, not
-  failing; a card that quietly teaches an invention is the failure. The check never
-  withholds, because a false refusal costs more than a warning does.
+  mean something. The warning is about a card: an answer that saved none carries no
+  such warning, and deleting the card withdraws it. A card the reader was warned about
+  is the product working, not failing; a card that quietly teaches an invention is the
+  failure. The check never withholds, because a false refusal costs more than a warning
+  does.
   A declared misspelling is settled by the paid model, which is measurably better
   at spelling than the pool; a refusal is not sent to it, because the paid models
   withhold fewer coinages than the pool does. Ordinary wording reaches neither.

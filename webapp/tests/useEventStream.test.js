@@ -198,8 +198,24 @@ it.each([
     ...BLANK_ANSWER,
     detail_pending: false,
     controls_expired: false,
+    detail_error: null,
+    control_error: null,
+  });
+});
+
+it("shows why a rebuild was refused, which began no run and so sent no reset", () => {
+  const kept = { entry_id: "one", ...BLANK_ANSWER, status: "done", text: "kept answer" };
+  entries.value = [{ ...kept, detail_error: "detail_failed" }];
+  useEventStream({ EventSourceClass: FakeEventSource }).start();
+  const source = FakeEventSource.instances[0];
+
+  source.emit("accepted", kept);
+  source.emit("control_error", { entry_id: "one", message: "the paid model is down" });
+
+  expect(entries.value[0]).toMatchObject({
+    ...kept,
     detail_error: "detail_failed",
-    control_error: "the cap is spent",
+    control_error: "the paid model is down",
   });
 });
 

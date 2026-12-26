@@ -540,6 +540,8 @@ class WordPipeline:
         answer.card_error = None
         answer.card_kept = False
         answer.no_card_audio = False
+        answer.not_in_references = False
+        answer.usage_search_url = None
         # Only what the deletion changed: the whole answer could overwrite a newer part.
         await self.events.publish(
             "done",
@@ -550,6 +552,8 @@ class WordPipeline:
                 "card_error": answer.card_error,
                 "card_kept": answer.card_kept,
                 "no_card_audio": answer.no_card_audio,
+                "not_in_references": answer.not_in_references,
+                "usage_search_url": answer.usage_search_url,
                 "audio_url": answer.audio_url,
             },
         )
@@ -1022,7 +1026,7 @@ class WordPipeline:
                 else None
             )
             answer.typo_suspected = _declares_a_typo(parsed)
-            absent, search_url = await self._absent_from_references(job, parsed)
+            absent, search_url = await self._absent_from_references(job, parsed, stored)
             answer.not_in_references = absent
             answer.usage_search_url = search_url
             withheld = stored.status == UNATTESTED_STATUS
@@ -1086,6 +1090,7 @@ class WordPipeline:
         self,
         job: Job,
         parsed: ParsedAnswer | None,
+        stored: StoreResult,
     ) -> tuple[bool, str | None]:
         """Whether no reference work outside the models has the wording, and where the
         reader can see the search that came back empty.
@@ -1097,10 +1102,10 @@ class WordPipeline:
         satisfies and every real wording but a colloquial clause does not.
 
         Asked of the headword rather than the submission, because the headword is what
-        the note teaches. Only a definite absence is reported: an unreachable service
-        says nothing, and a text answer teaches no single wording.
+        the note teaches, and only once this run has stored one: the warning is about
+        its card. Only a definite absence is reported: an unreachable service says nothing.
         """
-        if not isinstance(parsed, ParsedUnit):
+        if stored.action != "added" or not isinstance(parsed, ParsedUnit):
             return False, None
         # Asked by its words alone: a dictionary titles a formula without the `!` its card keeps.
         wording = plain_unit(parsed.note.word)

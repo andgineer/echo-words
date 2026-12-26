@@ -17,7 +17,12 @@ function detailOf(entry) {
 
 // What only the page keeps about a run. The answer itself, blank or not, is the
 // server's to define and arrives whole.
-const RUN_BEGUN = { detail_pending: false, controls_expired: false };
+const RUN_BEGUN = {
+  detail_pending: false,
+  detail_error: null,
+  control_error: null,
+  controls_expired: false,
+};
 
 function eventData(event) {
   try {

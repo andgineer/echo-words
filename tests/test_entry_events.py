@@ -263,8 +263,6 @@ async def test_a_refused_wording_is_told_with_nothing_of_what_was_written(settin
                 "model": "pool-model",
                 "shown_spelling": WORD,
                 "card_status": "unattested",
-                "not_in_references": True,
-                "usage_search_url": SEARCH,
                 "reverse_offered": True,
             },
         )
@@ -402,6 +400,7 @@ async def test_a_deleted_card_is_told_as_a_change_to_the_card_alone(settings, la
     async with open_page(settings, languages, handles=handles) as page:
         entry = await page.pipeline.enqueue(languages["en"], WORD, False)
         await page.settled()
+        assert entry.answer.not_in_references
 
         await page.pipeline.delete_card(entry.entry_id)
 
@@ -415,6 +414,8 @@ async def test_a_deleted_card_is_told_as_a_change_to_the_card_alone(settings, la
                     "card_error": None,
                     "card_kept": False,
                     "no_card_audio": False,
+                    "not_in_references": False,
+                    "usage_search_url": None,
                     "audio_url": f"/api/audio/{WORD}.mp3",
                 },
             ),

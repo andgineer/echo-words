@@ -446,3 +446,86 @@ def test_a_word_no_reference_has_is_warned_of_until_a_documented_one_replaces_it
         expect(page.locator(".pending")).to_have_count(0)
         expect(page.locator(".delete-card")).to_be_visible()
         expect(warning).to_have_count(0)
+
+
+def _undocumented_everywhere() -> dict[str, object]:
+    async def dictionary(_word, _language):
+        return False
+
+    async def usage(_word, _language):
+        return Usage(hits=0, examples=[], search_url="https://example.invalid/search")
+
+    return {"dictionary": dictionary, "usage": usage}
+
+
+def test_a_refused_word_no_reference_has_is_only_refused(
+    page: Page,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The warning says a card was still made, which would contradict the refusal."""
+    with live_app(
+        settings,
+        monkeypatch,
+        handles=[FakeHandle([answer(FIRST, word="bookshelfy")])],
+        attestation='{"used": false, "where": ""}',
+        **_undocumented_everywhere(),
+    ) as app:
+        submit(page, app.url, word="bookshelfy")
+        expect(page.locator(".entry-notice")).to_contain_text("does not vouch")
+        expect(page.locator(".act-anki-none")).to_be_visible()
+        expect(page.locator(".unverified")).to_have_count(0)
+
+
+def test_deleting_the_card_withdraws_the_warning_about_it(
+    page: Page,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with live_app(
+        settings,
+        monkeypatch,
+        handles=[FakeHandle([answer(FIRST, word="bookshelfy")])],
+        **_undocumented_everywhere(),
+    ) as app:
+        submit(page, app.url, word="bookshelfy")
+        expect(page.locator(".unverified")).to_be_visible()
+
+        page.locator(".delete-card").click()
+        page.locator(".confirm-yes").click()
+
+        expect(page.locator(".delete-card")).to_have_count(0)
+        expect(page.locator(".unverified")).to_have_count(0)
+        page.reload()
+        expect(page.locator(".entry-text")).to_contain_text("the first analysis")
+        expect(page.locator(".unverified")).to_have_count(0)
+
+
+def test_a_failed_article_is_not_reported_on_the_word_switched_to(
+    page: Page,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The failure was about the previous wording, and only the page remembers it."""
+    with live_app(
+        settings,
+        monkeypatch,
+        handles=[
+            FakeHandle([answer(FIRST, word="bookshelfy", suggestion="bookish")]),
+            FakeHandle([answer(SECOND, word="bookish")]),
+        ],
+        client=FakeDirectClient([], error=LLMTimeoutError("the paid model is down")),
+    ) as app:
+        submit(page, app.url, word="bookshelfy")
+        expect(page.locator(".delete-card")).to_be_visible()
+        page.locator(".detail").click()
+        expect(page.locator(".entry-error")).to_be_visible()
+
+        page.locator(".correction").click()
+
+        expect(page.locator(".entry-text")).to_contain_text("the second analysis")
+        expect(page.locator(".delete-card")).to_be_visible()
+        expect(page.locator(".entry-error")).to_have_count(0)
+        page.reload()
+        expect(page.locator(".entry-text")).to_contain_text("the second analysis")
+        expect(page.locator(".entry-error")).to_have_count(0)
