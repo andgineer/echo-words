@@ -312,7 +312,7 @@ class WordPipeline:
             raise BackendError(message("text.no_rebuild", locale))
         if not failed and (entry.answer.action != "added" or state.note_id is None):
             raise BackendError(message("card.no_rebuild", locale))
-        refusal = await self._paid_refusal_fresh(state.language)
+        refusal = await self._paid_refusal(state.language)
         if refusal is not None:
             raise BackendError(refusal)
         return await self.enqueue(
@@ -366,7 +366,7 @@ class WordPipeline:
         if entry.answer.detail_html:
             return {"entry_id": entry_id, "detail_html": entry.answer.detail_html, "cached": True}
         revision = self._detail_revisions[entry_id]
-        refusal = await self._paid_refusal_fresh(subject.language, detail=True)
+        refusal = await self._paid_refusal(subject.language, detail=True)
         # Availability refresh yields, so another request may have queued or finished it.
         if self._detail_revisions.get(entry_id) != revision:
             raise KeyError(REQUEST_EXPIRED)
@@ -851,7 +851,7 @@ class WordPipeline:
             answer.shape = parsed.kind if parsed is not None else None
             answer.model = getattr(completion, "llm_name", None)
             paid_ready = (
-                await self._paid_refusal_fresh(job.language, detail=answer.shape == "text") is None
+                await self._paid_refusal(job.language, detail=answer.shape == "text") is None
             )
             answer.detail_available = answer.shape is not None and paid_ready
             # The payload failed where the article did not. The paid answer is offered
@@ -1138,24 +1138,10 @@ class WordPipeline:
             raise KeyError(REQUEST_EXPIRED)
         return entry, state
 
-    def _paid_refusal(self, language: Language) -> str | None:
+    async def _paid_refusal(self, language: Language, *, detail: bool = False) -> str | None:
         if self.cascade is None:
             return "no paid model is configured"
-        refusal = getattr(self.cascade, "paid_refusal", None)
-        return refusal(language) if refusal is not None else None
-
-    async def _paid_refusal_fresh(
-        self,
-        language: Language,
-        *,
-        detail: bool = False,
-    ) -> str | None:
-        if self.cascade is None:
-            return "no paid model is configured"
-        refresh = getattr(self.cascade, "refresh_paid_availability", None)
-        if refresh is not None:
-            return await refresh(language, detail=detail)
-        return self._paid_refusal(language)
+        return await self.cascade.refresh_paid_availability(language, detail=detail)
 
     def _drop_evicted_state(self) -> None:
         live = set(self._entries)

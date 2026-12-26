@@ -1,6 +1,7 @@
 import asyncio
 import json
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 from fakes import (
@@ -928,6 +929,43 @@ async def test_detail_appends_is_cached_and_cuts_a_stray_card_block(settings, la
         assert cascade.broker.snapshot_calls == refreshed + 1
     finally:
         await pipeline.close()
+
+
+@pytest.mark.parametrize(("missing", "written"), [("gpt-fast", True), ("gpt-mini", False)])
+async def test_the_deeper_article_asks_whether_its_own_model_is_available(
+    settings,
+    languages,
+    missing,
+    written,
+):
+    """Two paid models with a key each: a missing key refuses the work of its own model."""
+    cascade = fake_cascade(
+        settings,
+        handles=[FakeHandle([valid_card("word")])],
+        client=FakeDirectClient(["<b>Deep</b>"]),
+        snapshot=SimpleNamespace(
+            direct_missing_keys=(
+                SimpleNamespace(api_key_ref="A_KEY", help="", entry_names=(missing,)),
+            ),
+        ),
+    )
+    pipeline = WordPipeline(cascade, target_lang="Russian", anki=RecordingAnki(Added(7, None)))
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["en"], "word", False)
+        await pipeline.join()
+        if written:
+            await pipeline.request_detail(entry.entry_id)
+            await pipeline.join()
+            with pytest.raises(BackendError, match="missing A_KEY"):
+                await pipeline.request_rebuild(entry.entry_id)
+        else:
+            with pytest.raises(BackendError, match="missing A_KEY"):
+                await pipeline.request_detail(entry.entry_id)
+    finally:
+        await pipeline.close()
+
+    assert cascade.broker.direct_calls == (["gpt-mini"] if written else [])
 
 
 async def test_a_streamed_article_says_it_is_running_until_the_last_piece(languages):
