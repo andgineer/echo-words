@@ -76,6 +76,7 @@ class Attestation:
     def __init__(self, task: "asyncio.Task[Verdict | None] | None") -> None:
         self._task = task
         self._verdict: Verdict | None = None
+        self._waited = False
         self.pending = task is not None
 
     @property
@@ -94,8 +95,17 @@ class Attestation:
                 await asyncio.wait_for(asyncio.shield(self._task), seconds)
         self.poll()
 
-    async def before_first_paint(self) -> None:
-        await self.lands_within(FIRST_PAINT_SECONDS)
+    async def withholds(self) -> bool:
+        """Whether the answer stays off the page for now: refused, or not yet judged.
+
+        Waited for once, briefly, so the first characters are not held back until the
+        article's next chunk happens to arrive; after that the judgement is only read.
+        """
+        if self.pending and not self._waited:
+            self._waited = True
+            await self.lands_within(FIRST_PAINT_SECONDS)
+        self.poll()
+        return self.pending or self.refuses
 
     async def result(self) -> Verdict | None:
         """The judgement, waited for only as long as it can still matter."""

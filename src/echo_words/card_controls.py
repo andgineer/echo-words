@@ -21,11 +21,11 @@ class CardControls:
         paid_refusal: PaidRefusal,
         enqueue: Callable[..., Awaitable[Entry]],
     ) -> None:
-        self.anki = anki
-        self.events = events
+        self._anki = anki
+        self._events = events
         self._active_control = active_control
         self._paid_refusal = paid_refusal
-        self.enqueue = enqueue
+        self._enqueue = enqueue
 
     async def rebuild(self, entry_id: str, *, locale: str = DEFAULT_LOCALE) -> Entry:
         """The paid model asked for the same word again — to rebuild a card that exists,
@@ -41,7 +41,7 @@ class CardControls:
         refusal = await self._paid_refusal(state.language)
         if refusal is not None:
             raise BackendError(refusal)
-        return await self.enqueue(
+        return await self._enqueue(
             state.language,
             state.headword,
             state.lookup_only,
@@ -65,7 +65,7 @@ class CardControls:
             raise ValueError("no correction is available")
         reverting = state.shown_spelling.casefold() != state.input_word.casefold()
         target = state.input_word if reverting else state.suggestion
-        return await self.enqueue(
+        return await self._enqueue(
             state.language,
             target,
             state.lookup_only,
@@ -83,7 +83,7 @@ class CardControls:
         """Remove this entry's own note from Anki, leaving its analysis on the screen."""
         entry, state = self._active_control(entry_id)
         note_id = state.note_id
-        if note_id is None or self.anki is None:
+        if note_id is None or self._anki is None:
             # Refused rather than passed over in silence: the note may have gone from
             # Anki itself, and a button that answers a confirmed deletion with nothing
             # leaves the reader unable to tell which.
@@ -92,7 +92,7 @@ class CardControls:
         # addressed by its text and shared with every entry for that wording, so it is
         # not this note's to take: the word stays audible on the screen.
         answer = entry.answer
-        await self.anki.remove_note(note_id, state.media_filename)
+        await self._anki.remove_note(note_id, state.media_filename)
         word = state.headword
         state.note_id = None
         state.media_filename = None
@@ -107,7 +107,7 @@ class CardControls:
         answer.not_in_references = False
         answer.usage_search_url = None
         # Only what the deletion changed: the whole answer could overwrite a newer part.
-        await self.events.publish(
+        await self._events.publish(
             "done",
             {
                 "entry_id": entry.entry_id,

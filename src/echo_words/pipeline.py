@@ -6,6 +6,7 @@ import time
 import uuid
 from collections.abc import Collection, Mapping
 from contextlib import suppress
+from functools import partial
 from pathlib import Path
 from typing import Literal
 
@@ -19,8 +20,8 @@ from echo_words.history import Answer, Entry, History
 from echo_words.jobs import REQUEST_EXPIRED, ControlState, DetailJob, Job, JobKind, QueueJob
 from echo_words.language_route import LanguageRouter, Tabs
 from echo_words.languages import Language
-from echo_words.lexicon import DictionaryLookup, Usage, UsageLookup
-from echo_words.recordings import AudioFetcher
+from echo_words.lexicon import DictionaryLookup, Usage, UsageLookup, absent_from_references
+from echo_words.recordings import AudioFetcher, Recordings
 from echo_words.reverse_lookup import ReverseLookup
 from echo_words.segments import Segment
 
@@ -73,7 +74,6 @@ class WordPipeline:
         self._revisions: dict[str, int] = {}
         self._controls: dict[str, ControlState] = {}
         self._worker: asyncio.Task[None] | None = None
-        reverse_lookup = ReverseLookup(cascade, target_lang, reverse_pool_models)
         self._answering = Answering(
             cascade,
             target_lang=target_lang,
@@ -81,14 +81,14 @@ class WordPipeline:
             history=self.history,
             controls=self._controls,
             anki=anki,
-            audio=audio,
-            audio_timeout=audio_timeout,
-            dictionary=dictionary,
-            usage=usage,
-            clock=clock,
-            reverse_lookup=reverse_lookup,
+            record=partial(Recordings, audio, audio_timeout),
+            absent_from_references=partial(
+                absent_from_references,
+                dictionary=dictionary,
+                usage=usage,
+            ),
             router=LanguageRouter(
-                reverse_lookup,
+                ReverseLookup(cascade, target_lang, reverse_pool_models),
                 target_lang=target_lang,
                 languages=languages,
                 events=self.events,
@@ -97,6 +97,7 @@ class WordPipeline:
             is_current=self._is_current,
             paid_refusal=self._paid_refusal,
             drop_evicted_state=self._drop_evicted_state,
+            clock=clock,
         )
         self.detail = DeeperArticle(
             cascade,
@@ -238,9 +239,7 @@ class WordPipeline:
                     await self._answering.run(job)
             except Exception:  # noqa: BLE001
                 logger.exception("word processing failed unexpectedly")
-                if isinstance(job, DetailJob):
-                    self.detail.pending.discard(job.entry_id)
-                else:
+                if not isinstance(job, DetailJob):
                     await self._answering.fail(job)
             finally:
                 self._queue.task_done()

@@ -5,7 +5,7 @@ import logging
 from collections.abc import Callable, Coroutine
 from contextlib import suppress
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from echo_words.answer_reading import same_text
 from echo_words.card import ParsedAnswer, ParsedUnit
@@ -17,6 +17,17 @@ MAX_POST_GENERATION_AUDIO_WAIT_SECONDS = 10
 AudioFetcher = Callable[[str, Language], Coroutine[Any, Any, Path | None]]
 
 logger = logging.getLogger(__name__)
+
+
+class AnswerAudio(NamedTuple):
+    """The recordings of the submission, of its context and of the card."""
+
+    submitted: Path | None
+    context: Path | None
+    card: Path | None
+
+
+NO_AUDIO = AnswerAudio(None, None, None)
 
 
 class Recordings:
@@ -44,8 +55,7 @@ class Recordings:
     async def paths(  # noqa: C901, PLR0912 - three roles share one deadline.
         self,
         parsed: ParsedAnswer | None,
-    ) -> tuple[Path | None, Path | None, Path | None]:
-        """The recordings of the submission, of its context and of the card, in that order."""
+    ) -> AnswerAudio:
         job, context = self._job, self._context
         submitted_task, context_task = self._submitted_task, self._context_task
         tasks: dict[asyncio.Task[Path | None], str] = {}
@@ -104,7 +114,7 @@ class Recordings:
             elif card_task not in pending:
                 card_audio = _audio_result(card_task, job.language, parsed.note.word)
         self._submitted_task = self._context_task = None
-        return submitted_audio, context_audio, card_audio
+        return AnswerAudio(submitted_audio, context_audio, card_audio)
 
     def cancel(self) -> None:
         """End the fetches nobody has waited for."""

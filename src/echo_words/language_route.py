@@ -54,11 +54,20 @@ class LanguageRouter:
         is_current: Callable[[Job], bool],
     ) -> None:
         self._reverse_lookup = reverse_lookup
-        self.target_lang = target_lang
+        self._target_lang = target_lang
         # Read on every use: the editor replaces the table while the app runs.
-        self.languages = languages
-        self.events = events
+        self._languages = languages
+        self._events = events
         self._is_current = is_current
+
+    async def reverse(self, job: Job, entry: Entry, *, bought: bool) -> LineRoute | None:
+        """Where the reverse lookup sends the input, or None when no model answered it."""
+        answer = await self._reverse_lookup.answer(job, bought=bought)
+        if answer is None or not self._is_current(job):
+            return None
+        if answer.verdict == "not_a_word":
+            return LineRoute(reverse_refused=True)
+        return LineRoute(job=await self._reversed(job, entry, answer))
 
     async def route(
         self,
@@ -70,12 +79,12 @@ class LanguageRouter:
         """Where the language the answer names sends what the reader typed."""
         if not job.typed:
             return _STAYS
-        named = parse_submission_language(raw, job.language, self.target_lang)
+        named = parse_submission_language(raw, job.language, self._target_lang)
         if named == "source":
             return _STAYS
         if named == "target":
             return await self._target_reading(job, entry, attestation)
-        tabs = self.languages()
+        tabs = self._languages()
         tab = tabs.get(named) or tabs.get(_READ_AS_TAB.get(named, ""))
         if tab is None:
             return LineRoute(foreign=named)
@@ -100,14 +109,9 @@ class LanguageRouter:
         # for the target's, so a single word also needs the judgement to refuse it.
         if job.intent == "unit" and not refuses(await attestation.result()):
             return _STAYS
-        answer = await self._reverse_lookup.answer(job, bought=False)
-        if answer is None or not self._is_current(job):
-            return _STAYS
-        if answer.verdict == "not_a_word":
-            return LineRoute(reverse_refused=True)
-        return LineRoute(job=await self.reversed_job(job, entry, answer))
+        return await self.reverse(job, entry, bought=False) or _STAYS
 
-    async def reversed_job(self, job: Job, entry: Entry, answer: ReverseAnswer) -> Job:
+    async def _reversed(self, job: Job, entry: Entry, answer: ReverseAnswer) -> Job:
         """The entry and its job as the source-language wording found for what was typed.
 
         From here the entry is the one a tap on a chip for that wording would have made,
@@ -132,7 +136,7 @@ class LanguageRouter:
         entry.read_as = read_as
         entry.context = context
         entry.answer = Answer()
-        await self.events.publish(
+        await self._events.publish(
             "reset",
             entry.answer_event(
                 word=word,
@@ -161,7 +165,7 @@ class LanguageRouter:
         entry.lang = tab.code
         entry.language = tab.name
         entry.answer = Answer()
-        await self.events.publish("moved", entry.answer_event(lang=tab.code, language=tab.name))
+        await self._events.publish("moved", entry.answer_event(lang=tab.code, language=tab.name))
         # Asked once: the tab it lands on answers by its own rules and is not read again.
         return replace(job, language=tab, typed=False, shared_script=False, offers_reverse=False)
 

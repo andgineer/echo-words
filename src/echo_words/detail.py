@@ -36,29 +36,29 @@ class DeeperArticle:
         paid_refusal: PaidRefusal,
         enqueue: Callable[[DetailJob], Awaitable[None]],
     ) -> None:
-        self.cascade = cascade
-        self.target_lang = target_lang
-        self.events = events
+        self._cascade = cascade
+        self._target_lang = target_lang
+        self._events = events
         self._entries = entries
         self._active_control = active_control
         self._register = register
         self._paid_refusal = paid_refusal
         self._enqueue = enqueue
         self.pending: set[str] = set()
-        self._detail_revisions: dict[str, int] = {}
-        self._restored_details: dict[str, DetailSubject] = {}
+        self._revisions: dict[str, int] = {}
+        self._restored: dict[str, DetailSubject] = {}
 
     def begin(self, entry_id: str) -> None:
-        self._detail_revisions[entry_id] = 0
+        self._revisions[entry_id] = 0
 
     def supersede(self, entry_id: str) -> None:
         """The entry is about another word from here, so an article asked for is not its."""
-        self._detail_revisions[entry_id] += 1
+        self._revisions[entry_id] += 1
 
     def forget(self, entry_id: str) -> None:
-        self._detail_revisions.pop(entry_id, None)
+        self._revisions.pop(entry_id, None)
         self.pending.discard(entry_id)
-        self._restored_details.pop(entry_id, None)
+        self._restored.pop(entry_id, None)
 
     async def request(
         self,
@@ -67,15 +67,15 @@ class DeeperArticle:
         locale: str = DEFAULT_LOCALE,
         restored: DetailSubject | None = None,
     ) -> dict[str, object]:
-        entry, subject = self._detail_target(entry_id, restored, locale)
+        entry, subject = self._target(entry_id, restored, locale)
         if entry_id in self.pending:
             return {"entry_id": entry_id, "queued": True}
         if entry.answer.detail_html:
             return {"entry_id": entry_id, "detail_html": entry.answer.detail_html, "cached": True}
-        revision = self._detail_revisions[entry_id]
+        revision = self._revisions[entry_id]
         refusal = await self._paid_refusal(subject.language, detail=True)
         # Availability refresh yields, so another request may have queued or finished it.
-        if self._detail_revisions.get(entry_id) != revision:
+        if self._revisions.get(entry_id) != revision:
             raise KeyError(REQUEST_EXPIRED)
         if entry_id in self.pending:
             return {"entry_id": entry_id, "queued": True}
@@ -91,7 +91,7 @@ class DeeperArticle:
         )
         return {"entry_id": entry_id, "queued": True}
 
-    def _detail_target(
+    def _target(
         self,
         entry_id: str,
         restored: DetailSubject | None,
@@ -99,17 +99,17 @@ class DeeperArticle:
     ) -> tuple[Entry, DetailSubject]:
         # What this process holds wins, being what the card was made from; the page's
         # copy stands in only for an entry the process no longer has.
-        if entry_id in self._restored_details:
-            return self._entries[entry_id], self._restored_details[entry_id]
+        if entry_id in self._restored:
+            return self._entries[entry_id], self._restored[entry_id]
         if restored is not None and entry_id not in self._entries:
-            return self._restore_for_detail(entry_id, restored), restored
+            return self._restore(entry_id, restored), restored
         entry, state = self._active_control(entry_id)
         if entry.answer.shape is None:
             raise BackendError(message("entry.no_detail", locale))
         word = entry.word if entry.answer.shape == "text" else state.headword
         return entry, DetailSubject(state.language, word, state.context, entry.answer.shape)
 
-    def _restore_for_detail(self, entry_id: str, subject: DetailSubject) -> Entry:
+    def _restore(self, entry_id: str, subject: DetailSubject) -> Entry:
         # It carries the article and nothing else: with no control state behind it,
         # every control that would touch the card still answers that it expired.
         entry = Entry(
@@ -120,28 +120,33 @@ class DeeperArticle:
             language=subject.language.name,
             answer=Answer(action=RESTORED_ACTION, shape=subject.shape),
         )
-        self._restored_details[entry_id] = subject
+        self._restored[entry_id] = subject
         self._register(entry)
         return entry
 
     async def run(self, job: DetailJob) -> None:
-        entry = self._entries.get(job.entry_id)
-        if entry is None or self.cascade is None or not self._is_detail_current(job):
+        try:
+            await self._write(job)
+        finally:
             self.pending.discard(job.entry_id)
+
+    async def _write(self, job: DetailJob) -> None:
+        entry = self._entries.get(job.entry_id)
+        if entry is None or self._cascade is None or not self._is_current(job):
             return
         answer = entry.answer
         raw = ""
         if job.shape == "text":
-            prompt = build_deep_translation_prompt(job.language, job.word, self.target_lang)
+            prompt = build_deep_translation_prompt(job.language, job.word, self._target_lang)
         else:
             prompt = build_extended_prompt(
                 job.language,
                 job.word,
-                self.target_lang,
+                self._target_lang,
                 context=job.context,
             )
         try:
-            completion = self.cascade.stream_paid(
+            completion = self._cascade.stream_paid(
                 prompt,
                 job.language,
                 trace_id=f"{job.entry_id}-detail",
@@ -149,55 +154,49 @@ class DeeperArticle:
             )
             async with aclosing(completion):
                 async for delta in completion:
-                    if not self._is_detail_current(job):
+                    if not self._is_current(job):
                         return
                     raw += delta
                     answer.detail_html = sanitize_html(visible_analysis(raw))
                     answer.detail_model = getattr(completion, "llm_name", None)
-                    await self.events.publish(
-                        "detail",
-                        {
-                            "entry_id": entry.entry_id,
-                            "text": answer.detail_html,
-                            "model": answer.detail_model,
-                            "streaming": True,
-                        },
-                    )
-            if not self._is_detail_current(job):
+                    await self._events.publish("detail", _detail_event(entry, streaming=True))
+            if not self._is_current(job):
                 return
             # The text arrives in pieces, so only this says the call is over: without it
             # the reader would lose the progress strip at the first piece of ten seconds.
-            await self.events.publish(
-                "detail",
-                {
-                    "entry_id": entry.entry_id,
-                    "text": answer.detail_html,
-                    "model": answer.detail_model,
-                },
-            )
+            await self._events.publish("detail", _detail_event(entry))
         except BackendError as exc:
-            if not self._is_detail_current(job):
-                return
-            answer.detail_html = ""
-            answer.detail_model = None
-            await self.events.publish(
-                "detail",
-                {"entry_id": entry.entry_id, "error": str(exc)},
-            )
+            await self._fail(job, entry, str(exc))
         except Exception:
             # Only an event ends the strip and the live dot, so a failure that is not the
             # backend's own has to send one too: the reader would otherwise sit in front
             # of a call that stopped running until the page is reloaded.
-            if self._is_detail_current(job):
-                answer.detail_html = ""
-                answer.detail_model = None
-                await self.events.publish(
-                    "detail",
-                    {"entry_id": entry.entry_id, "error": DETAIL_FAILED_CODE},
-                )
+            await self._fail(job, entry, DETAIL_FAILED_CODE)
             raise
-        finally:
-            self.pending.discard(job.entry_id)
 
-    def _is_detail_current(self, job: DetailJob) -> bool:
-        return self._detail_revisions.get(job.entry_id) == job.revision
+    async def _fail(self, job: DetailJob, entry: Entry, error: str) -> None:
+        if not self._is_current(job):
+            return
+        entry.answer.detail_html = ""
+        entry.answer.detail_model = None
+        await self._events.publish("detail", _detail_event(entry, error=error))
+
+    def _is_current(self, job: DetailJob) -> bool:
+        return self._revisions.get(job.entry_id) == job.revision
+
+
+def _detail_event(
+    entry: Entry,
+    *,
+    streaming: bool = False,
+    error: str | None = None,
+) -> dict[str, object]:
+    """What every page is told of the article: a piece of it, its end, or why it failed."""
+    if error is not None:
+        return {"entry_id": entry.entry_id, "error": error}
+    told = {
+        "entry_id": entry.entry_id,
+        "text": entry.answer.detail_html,
+        "model": entry.answer.detail_model,
+    }
+    return {**told, "streaming": True} if streaming else told
