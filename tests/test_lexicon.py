@@ -1,11 +1,34 @@
 """The dictionary lookup: what counts as absent, and what counts as no answer."""
 
+import asyncio
+
 import httpx
 import pytest
+from fakes import (
+    REFUSED,
+    Completion,
+    MutableAnki,
+    RecordingAnki,
+    ScriptedCascade,
+    corrected_card,
+    typed_card,
+    typo_card,
+    valid_card,
+)
 
 from echo_words.__about__ import USER_AGENT, __version__
+from echo_words.anki import Added
+from echo_words.jobs import (
+    ADDED_STATUS,
+    CARD_FAILED_STATUS,
+    FOREIGN_STATUS,
+    LOOKUP_ONLY_STATUS,
+    MISSPELLED_STATUS,
+    UNATTESTED_STATUS,
+)
 from echo_words.languages import Language
-from echo_words.lexicon import Wikipedia, Wiktionary
+from echo_words.lexicon import Usage, Wikipedia, Wiktionary
+from echo_words.pipeline import WordPipeline
 
 pytestmark = pytest.mark.anyio
 
@@ -443,3 +466,366 @@ async def test_an_encyclopedia_search_names_the_app_and_where_to_reach_it(
     assert (await Wikipedia().usage("bookshelfy", languages["en"])).hits == 0
     assert len(agents) == 1
     assert_names_the_app(agents)
+
+
+async def test_a_wording_no_reference_work_has_is_said_and_still_carded(languages):
+    """The reader is told, not overruled: a wording absent from the wikis that the
+    encyclopedia also never writes is what every measured coinage looks like."""
+    anki = RecordingAnki(Added(1, None, ("Recognition",)))
+    asked = []
+
+    async def dictionary(word, language):
+        asked.append((word, language.code))
+        return False
+
+    cascade = ScriptedCascade([Completion([valid_card("bookshelfy")])])
+    pipeline = WordPipeline(
+        cascade,
+        target_lang="ru",
+        anki=anki,
+        dictionary=dictionary,
+        usage=_usage(hits=0),
+    )
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["en"], "bookshelfy", False, intent="unit")
+        await pipeline.join()
+
+        assert entry.answer.not_in_references is True
+        assert entry.answer.usage_search_url == "https://example.invalid/search"
+        assert entry.answer.card_status == ADDED_STATUS
+        assert asked == [("bookshelfy", "en")]
+    finally:
+        await pipeline.close()
+
+
+async def test_a_set_expression_the_encyclopedia_writes_is_not_accused(languages):
+    """No wiki carries `у реду`, and the encyclopedia writes it more than a thousand
+    times. A dictionary alone would call the commonest Serbian phrase no word at all."""
+    anki = RecordingAnki(Added(1, None, ("Recognition",)))
+
+    async def dictionary(_word, _language):
+        return False
+
+    cascade = ScriptedCascade([Completion([valid_card("у реду")])])
+    pipeline = WordPipeline(
+        cascade,
+        target_lang="ru",
+        anki=anki,
+        dictionary=dictionary,
+        usage=_usage(hits=1183),
+    )
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["sr"], "у реду", False, intent="unit")
+        await pipeline.join()
+
+        assert entry.answer.not_in_references is False
+        assert entry.answer.usage_search_url is None
+    finally:
+        await pipeline.close()
+
+
+async def test_an_unreachable_usage_search_does_not_confirm_a_dictionary_miss(languages):
+    """Nought occurrences is evidence about a wording; a search that never answered is
+    not, and accusing a word on our own outage is the error the second source removes."""
+    anki = RecordingAnki(Added(1, None, ("Recognition",)))
+
+    async def dictionary(_word, _language):
+        return False
+
+    async def unavailable(_word, _language):
+        return None
+
+    cascade = ScriptedCascade([Completion([valid_card("bookshelfy")])])
+    pipeline = WordPipeline(
+        cascade,
+        target_lang="ru",
+        anki=anki,
+        dictionary=dictionary,
+        usage=unavailable,
+    )
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["en"], "bookshelfy", False, intent="unit")
+        await pipeline.join()
+
+        assert entry.answer.not_in_references is False
+    finally:
+        await pipeline.close()
+
+
+@pytest.mark.parametrize("failing", ["dictionary", "usage"])
+async def test_a_reference_lookup_that_raises_leaves_the_saved_card_and_its_controls(
+    languages,
+    caplog,
+    failing,
+):
+    """A failure shown here would invite a second send, and with it a second note."""
+    anki = MutableAnki([Added(7, "media.mp3", ("Recognition",))])
+
+    async def absent(_word, _language):
+        return False
+
+    async def broken(_word, _language):
+        raise RuntimeError("reference boundary broke")
+
+    cascade = ScriptedCascade([Completion([valid_card("bookshelfy")])])
+    pipeline = WordPipeline(
+        cascade,
+        target_lang="ru",
+        anki=anki,
+        dictionary=broken if failing == "dictionary" else absent,
+        usage=broken,
+    )
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["en"], "bookshelfy", False, intent="unit")
+        await pipeline.join()
+
+        assert (entry.answer.status, entry.answer.card_status) == ("done", ADDED_STATUS)
+        assert (entry.answer.not_in_references, entry.answer.usage_search_url) == (False, None)
+        assert len(anki.calls) == 1
+        assert "reference lookup failed for en/'bookshelfy'" in caplog.messages
+
+        assert await pipeline.delete_card(entry.entry_id) == "bookshelfy"
+        assert anki.removed == [(7, "media.mp3")]
+    finally:
+        await pipeline.close()
+
+
+async def test_closing_during_a_reference_lookup_is_not_taken_for_a_failed_lookup(languages):
+    anki = RecordingAnki(Added(1, None, ("Recognition",)))
+    asked = asyncio.Event()
+
+    async def hanging(_word, _language):
+        asked.set()
+        await asyncio.Event().wait()
+
+    cascade = ScriptedCascade([Completion([valid_card("bookshelfy")])])
+    pipeline = WordPipeline(cascade, target_lang="ru", anki=anki, dictionary=hanging)
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["en"], "bookshelfy", False, intent="unit")
+        await asyncio.wait_for(asked.wait(), timeout=5)
+    finally:
+        await asyncio.wait_for(pipeline.close(), timeout=5)
+
+    assert entry.answer.status != "done"
+
+
+async def test_the_dictionary_is_asked_about_the_wording_the_note_carries(languages):
+    """The note teaches the headword, so that is what has to be in a dictionary — not
+    the spelling the reader typed and the answer corrected away. A wording the
+    dictionary has raises no question, so the encyclopedia is not asked about it."""
+    anki = RecordingAnki(Added(1, None, ("Recognition",)))
+    asked = []
+    searched = []
+
+    async def dictionary(word, _language):
+        asked.append(word)
+        return True
+
+    async def usage(word, _language):
+        searched.append(word)
+
+    cascade = ScriptedCascade(
+        [Completion([typo_card("receive")])],
+        attestations=[REFUSED, '{"used": true, "where": "everyday"}'],
+    )
+    pipeline = WordPipeline(
+        cascade,
+        target_lang="ru",
+        anki=anki,
+        dictionary=dictionary,
+        usage=usage,
+    )
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["en"], "recieve", False, intent="unit")
+        await pipeline.join()
+
+        assert asked == ["receive"]
+        assert searched == []
+        assert entry.answer.not_in_references is False
+    finally:
+        await pipeline.close()
+
+
+async def test_the_references_are_asked_about_a_headword_without_its_mark(languages):
+    """A card keeps the `!` of `Happy birthday!`; a dictionary titles the formula
+    without it, so asking with it would accuse a real formula of being no word."""
+    anki = RecordingAnki(Added(1, None, ("Recognition",)))
+    asked = []
+    searched = []
+
+    async def dictionary(word, _language):
+        asked.append(word)
+        return False
+
+    async def usage(word, _language):
+        searched.append(word)
+        return Usage(hits=0, examples=[], search_url="https://example.invalid/search")
+
+    cascade = ScriptedCascade([Completion([valid_card("Happy birthday!")])])
+    pipeline = WordPipeline(
+        cascade,
+        target_lang="ru",
+        anki=anki,
+        dictionary=dictionary,
+        usage=usage,
+    )
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["en"], "Happy birthday!", False)
+        await pipeline.join()
+
+        assert [note.word for note, _deck, _audio in anki.calls] == ["Happy birthday!"]
+        assert (asked, searched) == (["Happy birthday"], ["Happy birthday"])
+        assert entry.answer.card_status == ADDED_STATUS
+    finally:
+        await pipeline.close()
+
+
+async def test_an_unreachable_dictionary_says_nothing_about_the_word(languages):
+    """A service that did not answer is not a dictionary that lacks the word, and
+    telling the reader otherwise would accuse their real word on our own outage."""
+    anki = RecordingAnki(Added(1, None, ("Recognition",)))
+
+    async def dictionary(_word, _language):
+        return None
+
+    cascade = ScriptedCascade([Completion([valid_card("petrichor")])])
+    pipeline = WordPipeline(
+        cascade,
+        target_lang="ru",
+        anki=anki,
+        dictionary=dictionary,
+        usage=_usage(hits=0),
+    )
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["en"], "petrichor", False, intent="unit")
+        await pipeline.join()
+
+        assert entry.answer.not_in_references is False
+    finally:
+        await pipeline.close()
+
+
+async def test_a_text_answer_is_never_asked_about_in_a_dictionary(languages):
+    """Text teaches no single wording, so there is nothing to look up and no lookup
+    to spend."""
+    asked = []
+
+    async def dictionary(word, _language):
+        asked.append(word)
+        return False
+
+    cascade = ScriptedCascade(
+        [Completion(['translation===CARD==={"kind":"text","combinations":[]}'])],
+    )
+    pipeline = WordPipeline(cascade, target_lang="ru", dictionary=dictionary)
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["de"], "Ampel links", False)
+        await pipeline.join()
+
+        assert asked == []
+        assert entry.answer.not_in_references is False
+    finally:
+        await pipeline.close()
+
+
+def _usage(*, hits: int):
+    async def usage(_word, _language):
+        return Usage(hits=hits, examples=[], search_url="https://example.invalid/search")
+
+    return usage
+
+
+def _references_without_the_wording():
+    asked = []
+
+    async def dictionary(word, _language):
+        asked.append(word)
+        return False
+
+    async def usage(word, _language):
+        asked.append(word)
+        return Usage(hits=0, examples=[], search_url="https://example.invalid/search")
+
+    return asked, {"dictionary": dictionary, "usage": usage}
+
+
+@pytest.mark.parametrize(
+    ("answer", "refused", "lookup_only", "status"),
+    [
+        (valid_card("bookshelfy"), True, False, UNATTESTED_STATUS),
+        (valid_card("bookshelfy"), False, True, LOOKUP_ONLY_STATUS),
+        (valid_card("bookshelfy"), False, False, CARD_FAILED_STATUS),
+        (corrected_card("bookshelfy", "bookish"), False, False, MISSPELLED_STATUS),
+        (typed_card("bookshelfy", "fr"), False, False, FOREIGN_STATUS),
+    ],
+    ids=["refused", "lookup", "failed", "misspelled", "foreign"],
+)
+async def test_an_answer_that_stored_no_note_asks_no_reference_and_warns_of_nothing(
+    languages,
+    answer,
+    refused,
+    lookup_only,
+    status,
+):
+    """The warning is about a card, so without one there is nothing to look up."""
+    asked, references = _references_without_the_wording()
+    pipeline = WordPipeline(
+        ScriptedCascade([Completion([answer])], attestations=[REFUSED] if refused else []),
+        target_lang="ru",
+        languages=lambda: languages,
+        # It has no result to give, so a card it is asked to save fails.
+        anki=MutableAnki([]),
+        **references,
+    )
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(
+            languages["en"],
+            "bookshelfy",
+            lookup_only,
+            intent="unit",
+            typed=True,
+        )
+        await pipeline.join()
+
+        assert entry.answer.card_status == status
+        assert asked == []
+        assert (entry.answer.not_in_references, entry.answer.usage_search_url) == (False, None)
+    finally:
+        await pipeline.close()
+
+
+async def test_a_rebuild_that_kept_the_previous_note_asks_no_reference(languages):
+    asked, references = _references_without_the_wording()
+    pipeline = WordPipeline(
+        ScriptedCascade(
+            [Completion([valid_card("bookshelfy")]), Completion([valid_card("bookshelfy")])],
+        ),
+        target_lang="ru",
+        anki=MutableAnki([Added(7, None, ("Recognition",))]),
+        **references,
+    )
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["en"], "bookshelfy", False, intent="unit")
+        await pipeline.join()
+        assert entry.answer.not_in_references is True
+        asked.clear()
+
+        await pipeline.request_rebuild(entry.entry_id)
+        await pipeline.join()
+
+        assert (entry.answer.card_status, entry.answer.card_kept) == (CARD_FAILED_STATUS, True)
+        assert asked == []
+        assert (entry.answer.not_in_references, entry.answer.usage_search_url) == (False, None)
+    finally:
+        await pipeline.close()

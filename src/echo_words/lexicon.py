@@ -9,13 +9,15 @@ wording occurs in running text at all.
 import logging
 import re
 from collections import OrderedDict
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
+from typing import Any
 from urllib.parse import quote_plus
 
 import httpx
 
 from echo_words.__about__ import USER_AGENT
-from echo_words.languages import Language, other_script
+from echo_words.languages import Language, other_script, plain_unit
 
 # The English wiki documents every language, and the source-language wiki holds what
 # it has not reached yet — `вратити се` is in the Serbian wiki and not the English one.
@@ -48,6 +50,10 @@ class Usage:
     hits: int
     examples: list[str]
     search_url: str
+
+
+DictionaryLookup = Callable[[str, Language], Coroutine[Any, Any, bool | None]]
+UsageLookup = Callable[[str, Language], Coroutine[Any, Any, Usage | None]]
 
 
 class Wikipedia:
@@ -198,3 +204,35 @@ class Wiktionary:
         if len(self._known) > CACHE_LIMIT:
             self._known.popitem(last=False)
         return found
+
+
+async def absent_from_references(
+    headword: str,
+    language: Language,
+    dictionary: DictionaryLookup,
+    usage: UsageLookup,
+) -> tuple[bool, str | None]:
+    """Whether no reference work outside the models has the wording, and where the
+    reader can see the search that came back empty.
+
+    A dictionary alone accuses set expressions no wiki carries: over the registered
+    fixtures the wikis lack `у реду`, `zur Verfügung stehen` and ten more, against
+    four coinages they rightly lack. So a miss is only reported once the
+    encyclopedia has also never written the wording, which every coinage measured
+    satisfies and every real wording but a colloquial clause does not.
+
+    Only a definite absence is reported: an unreachable service says nothing.
+    """
+    # Asked by its words alone: a dictionary titles a formula without the `!` its card keeps.
+    wording = plain_unit(headword)
+    try:
+        if await dictionary(wording, language) is not False:
+            return False, None
+        found = await usage(wording, language)
+    except Exception:
+        # The note is already saved: failing the entry here would invite a second one.
+        logger.exception("reference lookup failed for %s/%r", language.code, wording)
+        return False, None
+    if found is None or found.hits:
+        return False, None
+    return True, found.search_url
