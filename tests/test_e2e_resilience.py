@@ -645,7 +645,7 @@ def test_an_event_stream_given_up_while_the_app_was_down_is_opened_again(
     nothing else: once the server is seen answering, the stream is opened again, or the
     card waits on an answer the server finished long ago."""
     # WebKit reports a stream open only on its first bytes, and the catch-up waits on that.
-    monkeypatch.setattr("echo_words.api.SSE_KEEP_ALIVE_SECONDS", KEEP_ALIVE_SECONDS)
+    monkeypatch.setattr("echo_words.api_words.SSE_KEEP_ALIVE_SECONDS", KEEP_ALIVE_SECONDS)
     page = unrouted_worker_page
     with live_app(settings, monkeypatch, handles=[FakeHandle([answer(ARTICLE)])]) as app:
         refused: list[Route] = []

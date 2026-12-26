@@ -28,7 +28,10 @@ _DEFAULT_BEHAVIOR_BY_FILE: dict[str, tuple[str, str, str | None]] = {
     "test_audio.py": (_VOCABULARY, "Pronunciation audio", None),
     "test_voices.py": (_VOCABULARY, "Pronunciation audio", "Piper voice catalogue"),
     "test_answer_reading.py": (_VOCABULARY, "Answer delivery", "Reading an answer"),
-    "test_api.py": (_VOCABULARY, "Input and languages", None),
+    "test_api.py": (_PLATFORM, "Configuration and lifecycle", "Startup validation"),
+    "test_api_languages.py": (_VOCABULARY, "Input and languages", "Input validation"),
+    "test_api_status.py": (_VOCABULARY, "Input and languages", "Input validation"),
+    "test_api_words.py": (_VOCABULARY, "Input and languages", "Input validation"),
     "test_api_backend.py": (_VOCABULARY, "LLM cascade", "Paid attempt"),
     "test_backend.py": (_VOCABULARY, "LLM cascade", None),
     "test_broker.py": (_VOCABULARY, "LLM cascade", "Broker lifecycle"),
@@ -68,13 +71,14 @@ _DEFAULT_BEHAVIOR_BY_FILE: dict[str, tuple[str, str, str | None]] = {
     "test_reverse_lookup.py": (_VOCABULARY, "Answer delivery", "Reverse lookup"),
     "test_sanitizer.py": (_PLATFORM, "Answer delivery", "Safe answer HTML"),
     "test_segments.py": (_VOCABULARY, "Answer delivery", "Suggested units"),
+    "test_submissions.py": (_VOCABULARY, "Input and languages", "Input validation"),
     "test_swap_prep.py": (_PLATFORM, "Health and deployment", "Production deployment"),
     "test_tasks.py": (_PLATFORM, "Health and deployment", "Production deployment"),
     "test_tier_screen.py": (_VOCABULARY, "LLM cascade", "Paid tier screen"),
 }
 
 _BEHAVIOR_BY_TEST: dict[tuple[str, str], tuple[str, str, str | None]] = {
-    ("test_api.py", "test_health_answers_without_any_backend"): (
+    ("test_api_status.py", "test_health_answers_without_any_backend"): (
         _PLATFORM,
         "Health and deployment",
         "Health probe",
@@ -89,22 +93,20 @@ _BEHAVIOR_BY_TEST: dict[tuple[str, str], tuple[str, str, str | None]] = {
         "PWA resilience",
         "PWA shell",
     ),
-    ("test_api.py", "test_missing_languages_config_stops_the_startup"): (
-        _PLATFORM,
-        "Configuration and lifecycle",
-        "Startup validation",
-    ),
 }
 
 _STORY_BY_FILE_AND_TEST: dict[tuple[str, str], str] = {
-    ("test_api.py", "test_languages_feed_the_selector"): "Language selection",
-    ("test_api.py", "test_accepted_submission_names_the_resolved_language"): "Word submission",
-    ("test_api.py", "test_every_entry_gets_its_own_id"): "Word submission",
-    ("test_api.py", "test_context_travels_with_the_word_sanitized"): "Word submission",
-    ("test_api.py", "test_context_is_capped"): "Word submission",
-    ("test_api.py", "test_question_mark_prefix_means_lookup_only"): "Lookup-only submission",
-    ("test_api.py", "test_lookup_only_flag_is_honored"): "Lookup-only submission",
-    ("test_api.py", "test_hints_follow_the_interface_language"): "Interface language",
+    ("test_api_languages.py", "test_languages_feed_the_selector"): "Language selection",
+    (
+        "test_api_words.py",
+        "test_accepted_submission_names_the_resolved_language",
+    ): "Word submission",
+    ("test_api_words.py", "test_every_entry_gets_its_own_id"): "Word submission",
+    ("test_api_words.py", "test_context_travels_with_the_word_sanitized"): "Word submission",
+    ("test_api_words.py", "test_context_is_capped"): "Word submission",
+    ("test_api_words.py", "test_question_mark_prefix_means_lookup_only"): "Lookup-only submission",
+    ("test_api_words.py", "test_lookup_only_flag_is_honored"): "Lookup-only submission",
+    ("test_api_words.py", "test_hints_follow_the_interface_language"): "Interface language",
     ("test_backend.py", "test_a_completed_pool_answer_never_touches_the_paid_client"): (
         "Cascade routing"
     ),
@@ -254,9 +256,7 @@ def _allure_behavior(request: pytest.FixtureRequest) -> None:
 
     epic, feature, default_story = behavior
     story = _STORY_BY_FILE_AND_TEST.get((filename, test_name), default_story)
-    if filename == "test_api.py" and story is None:
-        story = "Input validation"
-    elif filename == "test_languages.py":
+    if filename == "test_languages.py":
         if test_name in _LANGUAGE_CONFIG_TESTS:
             story = "Language configuration"
         elif test_name in _NORMALIZATION_TESTS:
@@ -319,7 +319,7 @@ def _no_real_voice_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
     async def skip_voice_downloads(*_args: object, **_kwargs: object) -> None:
         return None
 
-    monkeypatch.setattr("echo_words.api.prepare_configured_voices", skip_voice_downloads)
+    monkeypatch.setattr("echo_words.api_languages.prepare_configured_voices", skip_voice_downloads)
 
 
 @pytest.fixture(autouse=True)
