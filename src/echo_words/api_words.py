@@ -29,20 +29,9 @@ from echo_words.follow_up import (
 )
 from echo_words.i18n import message, pick_locale
 from echo_words.jobs import DetailSubject, RequestExpiredError
-from echo_words.languages import (
-    MAX_CONTEXT_LENGTH,
-    MAX_TEXT_LENGTH,
-    normalize_submission,
-    plain_text,
-    plain_unit,
-    sanitize_context,
-    script_route,
-    split_words,
-    unit_context,
-    validate_text,
-    validate_word,
-)
+from echo_words.languages import MAX_CONTEXT_LENGTH, MAX_TEXT_LENGTH, sanitize_context
 from echo_words.prompt import MAX_COMPLETE_ANSWER_CHARS, Chip, Exchange
+from echo_words.submissions import ReverseReading, SubmissionRefusedError, read_submission
 
 # Transport guards only, kept far above the real limits so that the short
 # localized hints stay the rejection a user actually meets.
@@ -111,7 +100,7 @@ class SubmissionAccepted(BaseModel):
     lookup_only: bool
     # The submission is read as the target language before anything else: because the
     # reader asked with `!`, or because the tab's language does not write its alphabet.
-    reverse: Literal["forced", "script"] | None = None
+    reverse: ReverseReading | None = None
 
 
 def words_router(settings: Settings) -> APIRouter:  # noqa: C901, PLR0915
@@ -121,60 +110,42 @@ def words_router(settings: Settings) -> APIRouter:  # noqa: C901, PLR0915
     async def submit_word(request: Request, submission: WordSubmission) -> SubmissionAccepted:
         locale = pick_locale(request.headers.get("accept-language"))
         language = resolve_language(request.app.state.languages, submission.lang, locale)
-        word, lookup_only, forced = normalize_submission(submission.word, submission.lookup_only)
-        # A chip's label comes from the app's own answer, so only typed input is ever
-        # read for its language.
-        typed = submission.shape is None
-        intent = submission.shape
-        if intent == "unit":
-            word = plain_unit(word)
-            hint = validate_word(word, language, locale, comma_between_words=True)
-        else:
-            word = plain_text(word)
-            hint = validate_text(word, language, locale)
-            if len(split_words(word)) == 1:
-                word = plain_unit(word)
-                intent = "unit"
-                hint = validate_word(word, language, locale)
-        route = script_route(word, language, settings.target_lang) if typed else None
-        reverse: Literal["forced", "script"] | None = (
-            "forced" if forced else "script" if route == "target" else None
-        )
-        if reverse is not None:
-            # Read as the target language, which the tab's own rules say nothing about.
-            hint = _reverse_hint(word, locale)
-        if hint:
-            raise HTTPException(status_code=400, detail=hint)
-        context = sanitize_context(submission.context)
-        if intent == "unit":
-            context = unit_context(context, word, language)
-        fingerprint = (language.code, word, lookup_only, context, intent, reverse, typed)
+        try:
+            asked = read_submission(
+                submission.word,
+                language,
+                target_lang=settings.target_lang,
+                lookup_only=submission.lookup_only,
+                shape=submission.shape,
+                context=submission.context,
+                locale=locale,
+            )
+        except SubmissionRefusedError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         try:
             entry_id = await request.app.state.submissions.accept(
                 submission.request_id,
-                fingerprint,
+                asked.fingerprint,
                 partial(
                     request.app.state.pipeline.enqueue,
-                    language,
-                    word,
-                    lookup_only,
-                    intent=intent,
-                    context=context,
-                    reverse=reverse,
-                    typed=typed,
-                    shared_script=route == "shared",
-                    # A chip sends a single word exactly as a typed one is queued, so
-                    # only here is it still known which of the two this is.
-                    offers_reverse=reverse is None and route == "shared" and intent == "unit",
+                    asked.language,
+                    asked.word,
+                    asked.lookup_only,
+                    intent=asked.intent,
+                    context=asked.context,
+                    reverse=asked.reverse,
+                    typed=asked.typed,
+                    shared_script=asked.shared_script,
+                    offers_reverse=asked.offers_reverse,
                 ),
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return SubmissionAccepted(
             entry_id=entry_id,
-            word=word,
-            lookup_only=lookup_only,
-            reverse=reverse,
+            word=asked.word,
+            lookup_only=asked.lookup_only,
+            reverse=asked.reverse,
         )
 
     @router.get("/api/words/recent")
@@ -300,14 +271,6 @@ def words_router(settings: Settings) -> APIRouter:  # noqa: C901, PLR0915
         return _audio_response(settings, name)
 
     return router
-
-
-def _reverse_hint(word: str, locale: str) -> str | None:
-    if not plain_unit(word):
-        return message("word.empty", locale)
-    if len(word) > MAX_TEXT_LENGTH:
-        return message("text.too_long", locale, limit=MAX_TEXT_LENGTH)
-    return None
 
 
 def _control_refused(exc: RequestExpiredError | BackendError) -> JSONResponse:
