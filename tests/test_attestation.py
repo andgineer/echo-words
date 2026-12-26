@@ -5,12 +5,16 @@ import asyncio
 import pytest
 from fakes import (
     REFUSED,
+    VOUCHED_ANSWER,
     Completion,
+    FakeDirectClient,
+    FakeHandle,
     MutableAnki,
     RecordingAnki,
     ScriptedCascade,
     corrected_card,
     drain,
+    fake_cascade,
     typo_card,
     valid_card,
 )
@@ -87,14 +91,15 @@ async def test_a_refused_judgement_stores_nothing_and_shows_nothing(languages):
         await pipeline.close()
 
 
-async def test_a_refusal_is_never_handed_to_the_paid_model(languages):
+async def test_a_refusal_is_never_handed_to_the_paid_model(settings, languages):
     """Sending a refusal up would overturn the very judgement it is made of: the paid
     models were measured to withhold fewer coinages than the pool, so the one asked to
     review the refusal is the one more likely to write the article anyway."""
     anki = RecordingAnki(Added(1, None, ("Recognition",)))
-    cascade = ScriptedCascade(
-        [Completion([valid_card("blorptium")])],
-        paid=[Completion([valid_card("blorptium")])],
+    cascade = fake_cascade(
+        settings,
+        handles=[FakeHandle([valid_card("blorptium")])],
+        client=FakeDirectClient([valid_card("blorptium")]),
         attestations=[REFUSED],
     )
     pipeline = WordPipeline(cascade, target_lang="ru", anki=anki)
@@ -103,8 +108,8 @@ async def test_a_refusal_is_never_handed_to_the_paid_model(languages):
         entry = await pipeline.enqueue(languages["en"], "blorptium", False, intent="unit")
         await pipeline.join()
 
-        assert cascade.stepped_up == []
-        assert cascade.paid_calls == 0
+        assert cascade.broker.direct_calls == []
+        assert cascade.calls_today == 0
         assert entry.answer.card_status == UNATTESTED_STATUS
         assert anki.calls == []
     finally:
@@ -160,7 +165,7 @@ async def test_a_vouched_submission_is_never_asked_about_twice(languages):
     """The second question exists only where the first one refused. Asking it beside
     every corrected spelling would spend a pool call on wording nothing objected to."""
     anki = RecordingAnki(Added(1, None, ("Recognition",)))
-    cascade = ScriptedCascade([Completion([typo_card("receive")])], paid=[])
+    cascade = ScriptedCascade([Completion([typo_card("receive")])])
     pipeline = WordPipeline(cascade, target_lang="ru", anki=anki)
     pipeline.start()
     try:
@@ -502,14 +507,13 @@ async def test_the_judgement_is_not_reported_as_the_language_last_call(languages
         await pipeline.close()
 
 
-async def test_a_paid_rebuild_is_never_asked_for_an_attestation(languages):
+async def test_a_paid_rebuild_is_never_asked_for_an_attestation(settings, languages):
     """A rebuild is about a wording already carded and already judged once. Asking
     again would spend a pool call to re-litigate a note the reader chose to keep."""
-    cascade = ScriptedCascade(
-        [
-            Completion([valid_card("Katze")]),
-            Completion([valid_card("Katze")]),
-        ],
+    cascade = fake_cascade(
+        settings,
+        handles=[FakeHandle([valid_card("Katze")])],
+        client=FakeDirectClient([valid_card("Katze")]),
     )
     anki = MutableAnki([Added(1, "one.mp3"), Added(2, "two.mp3")])
     pipeline = WordPipeline(cascade, target_lang="ru", anki=anki)
@@ -517,15 +521,16 @@ async def test_a_paid_rebuild_is_never_asked_for_an_attestation(languages):
     try:
         entry = await pipeline.enqueue(languages["de"], "Katze", False, intent="unit")
         await pipeline.join()
-        asked_once = len(cascade.attested)
+        asked_once = len(cascade.broker.attestation_calls)
 
         await pipeline.request_rebuild(entry.entry_id)
         await pipeline.join()
 
         assert entry.answer.card_status == ADDED_STATUS
-        assert len(cascade.attested) == asked_once == 1
+        assert len(cascade.broker.attestation_calls) == asked_once == 1
         # A rebuild writes a card, so it keeps the card's paid model and not the article's.
-        assert cascade.paid_jobs == ["rebuild"]
+        assert cascade.broker.direct_calls == ["gpt-fast"]
+        assert cascade.broker.client.calls[0]["params"] is None
     finally:
         await pipeline.close()
 
@@ -654,7 +659,7 @@ async def test_a_correction_that_keeps_its_mark_is_judged_by_its_words(languages
     anki = RecordingAnki(Added(1, None, ("Recognition",)))
     cascade = ScriptedCascade(
         [Completion([typo_card("Gute Nacht!")])],
-        attestations=[REFUSED, ScriptedCascade.VOUCHED],
+        attestations=[REFUSED, VOUCHED_ANSWER],
     )
     pipeline = WordPipeline(cascade, target_lang="Russian", anki=anki)
     pipeline.start()

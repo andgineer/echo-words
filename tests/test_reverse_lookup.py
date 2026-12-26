@@ -8,11 +8,10 @@ from fakes import (
     POOL_MISSED,
     REFUSED,
     TABLE,
-    Completion,
+    FakeBroker,
     FakeDirectClient,
     FakeHandle,
     RecordingAnki,
-    ScriptedCascade,
     drain,
     fake_cascade,
     reverse_words,
@@ -22,7 +21,7 @@ from fakes import (
 )
 
 from echo_words.anki import Added
-from echo_words.broker import BackendError
+from echo_words.backend import Cascade
 from echo_words.events import Event, EventHub
 from echo_words.jobs import ADDED_STATUS, ANALYSIS_FAILED_CODE, UNATTESTED_STATUS
 from echo_words.pipeline import WordPipeline
@@ -30,17 +29,22 @@ from echo_words.pipeline import WordPipeline
 pytestmark = pytest.mark.anyio
 
 
-async def test_a_reverse_answer_the_pool_cannot_make_usable_is_bought(languages):
+async def test_a_reverse_answer_the_pool_cannot_make_usable_is_bought(settings, languages):
     """Nothing is on the page yet, so the paid model is asked without the reader being
     asked first: the alternative is an entry that failed before it showed anything."""
-    unusable = Completion(['{"verdict": "dog"}'])
-    cascade = ScriptedCascade(
-        [
-            unusable,
-            Completion([reverse_words(TABLE)]),
-            Completion([valid_card("table", context=TABLE[1])]),
-        ],
+    paid_traces = []
+
+    class Traced(Cascade):
+        def stream_paid(self, *args, trace_id=None, **kwargs):
+            paid_traces.append(trace_id)
+            return super().stream_paid(*args, trace_id=trace_id, **kwargs)
+
+    unusable = FakeHandle(['{"verdict": "dog"}'])
+    broker = FakeBroker(
+        handles=[unusable, FakeHandle([valid_card("table", context=TABLE[1])])],
+        client=FakeDirectClient([reverse_words(TABLE)]),
     )
+    cascade = Traced(broker, settings)
     pipeline = WordPipeline(cascade, target_lang="Russian", anki=RecordingAnki(Added(7, None)))
     pipeline.start()
     try:
@@ -54,18 +58,22 @@ async def test_a_reverse_answer_the_pool_cannot_make_usable_is_bought(languages)
         await pipeline.join()
 
         assert unusable.scores == [0.0]
-        assert cascade.paid_calls == 1
-        assert cascade.trace_ids[:2] == [
-            f"{entry.entry_id}-reverse",
-            f"{entry.entry_id}-reverse-paid",
-        ]
+        assert broker.direct_calls == ["gpt-fast"]
+        assert cascade.calls_today == 1
+        pool_calls = broker.stream_calls or broker.ask_calls
+        assert pool_calls[0]["trace_id"] == f"{entry.entry_id}-reverse"
+        assert paid_traces == [f"{entry.entry_id}-reverse-paid"]
         assert (entry.word, entry.answer.card_status) == ("table", ADDED_STATUS)
     finally:
         await pipeline.close()
 
 
-async def test_a_reverse_no_model_can_answer_fails_the_entry(languages):
-    cascade = ScriptedCascade([Completion(["no json at all"])], refusal="the cap is spent")
+async def test_a_reverse_no_model_can_answer_fails_the_entry(settings, languages):
+    cascade = fake_cascade(
+        settings.model_copy(update={"api_daily_cap": 1}),
+        handles=[FakeHandle(["no json at all"])],
+    )
+    cascade.spend_paid_call(languages["en"])
     hub = EventHub()
     pipeline = WordPipeline(cascade, target_lang="Russian", events=hub)
     pipeline.start()
@@ -83,13 +91,17 @@ async def test_a_reverse_no_model_can_answer_fails_the_entry(languages):
 
         assert last == Event("error", {"entry_id": entry.entry_id, "code": ANALYSIS_FAILED_CODE})
         assert (entry.answer.status, entry.word) == ("error", "стол")
-        assert cascade.paid_calls == 0
+        assert cascade.broker.direct_calls == []
     finally:
         await pipeline.close()
 
 
-async def test_a_reverse_the_pool_never_answers_fails_the_entry(languages):
-    cascade = ScriptedCascade([Completion([], error=BackendError("nothing answered"))])
+async def test_a_reverse_the_pool_never_answers_fails_the_entry(settings, languages):
+    cascade = fake_cascade(
+        settings,
+        handles=[FakeHandle(error=POOL_MISSED)],
+        client=FakeDirectClient([]),
+    )
     pipeline = WordPipeline(cascade, target_lang="Russian")
     pipeline.start()
     try:
@@ -104,7 +116,8 @@ async def test_a_reverse_the_pool_never_answers_fails_the_entry(languages):
 
         # The cascade already stepped up inside that call, so there is no second purchase.
         assert entry.answer.status == "error"
-        assert cascade.paid_calls == 0
+        assert cascade.broker.direct_calls == ["gpt-fast"]
+        assert cascade.calls_today == 1
     finally:
         await pipeline.close()
 

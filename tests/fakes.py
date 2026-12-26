@@ -9,7 +9,6 @@ from types import SimpleNamespace
 from llmbroker import InvalidProviderResponseError, NoLLMAvailableError, StreamReplacementError
 
 from echo_words.backend import Cascade
-from echo_words.broker import BackendError
 from echo_words.config import Settings
 from echo_words.events import Event
 from echo_words.pipeline import WordPipeline
@@ -218,6 +217,7 @@ class FakeBroker:
         self.attestations = list(attestations)
         self.direct_calls: list[str] = []
         self.closed = False
+        self.snapshot_calls = 0
         self.snapshot_value = snapshot or SimpleNamespace(
             providers_usable=0,
             providers_total=0,
@@ -302,6 +302,7 @@ class FakeBroker:
         self.closed = True
 
     async def snapshot(self):
+        self.snapshot_calls += 1
         return self.snapshot_value
 
     async def stats(self, *, operation=None, **_kwargs):
@@ -362,15 +363,13 @@ class Completion:
 
 
 class ScriptedCascade:
-    ATTESTATION_MARK = "You judge whether a wording is actually used"
-    VOUCHED = '{"used": true, "where": "everyday"}'
+    """Answers played in the order they are asked for, with none of the cascade's rules:
+    what depends on reaching the paid model is tested over the real ``Cascade``."""
 
     def __init__(
         self,
         completions: Iterable[Completion],
         *,
-        refusal: str | None = None,
-        paid: Iterable[Completion] = (),
         attestations: Iterable[str] = (),
     ) -> None:
         self.completions = list(completions)
@@ -379,21 +378,12 @@ class ScriptedCascade:
         self.attestations = list(attestations)
         self.attested: list[str] = []
         self.reported: list[bool] = []
-        # What the paid model answers when the cascade steps up. Scripting none is
-        # scripting a cascade with nothing to step up to, which is what most of these
-        # tests are: the pool answers and its answer stands.
-        self.paid_answers = list(paid)
         self.calls: list[str] = []
-        self.paid_jobs: list[str] = []
-        self.refreshed_for: list[str] = []
         self.prompts: list[str] = []
         self.trace_ids: list[str | None] = []
         self.active = 0
         self.max_active = 0
-        self.refusal = refusal
-        self.paid_calls = 0
         self.usable_checks: list[object] = []
-        self.stepped_up: list[str] = []
 
     def stream_completion(
         self,
@@ -408,9 +398,9 @@ class ScriptedCascade:
         reported=True,
     ):
         self.reported.append(reported)
-        if self.ATTESTATION_MARK in prompt:
+        if ATTESTATION_MARK in prompt:
             self.attested.append(prompt)
-            answer = self.attestations.pop(0) if self.attestations else self.VOUCHED
+            answer = self.attestations.pop(0) if self.attestations else VOUCHED_ANSWER
             # A scripted Completion is used as it is, so a test can make the judgement
             # land late — the case where reading it once would call it absent.
             return answer if isinstance(answer, Completion) else Completion([answer])
@@ -426,21 +416,7 @@ class ScriptedCascade:
             self.active += 1
             self.max_active = max(self.max_active, self.active)
             try:
-                answer = ""
                 async for delta in original():
-                    answer += delta
-                    yield delta
-                # The cascade's own rule, so a test asserts on the step-up instead of
-                # on the closure.
-                if not self._steps_up(answer, usable, hand_over) or not self.paid_answers:
-                    return
-                self.stepped_up.append(answer)
-                if self.refusal is not None:
-                    return
-                self.paid_calls += 1
-                if on_reset is not None:
-                    await on_reset()
-                async for delta in self.paid_answers.pop(0).stream():
                     yield delta
             finally:
                 self.active -= 1
@@ -448,25 +424,11 @@ class ScriptedCascade:
         completion.stream = tracked
         return completion
 
-    @staticmethod
-    def _steps_up(answer, usable, hand_over):
-        if usable is not None and not usable(answer):
-            return True
-        return hand_over is not None and hand_over(answer)
-
     def stream_paid(self, prompt, language, *, trace_id=None, detail=False):
-        if self.refusal is not None:
-            raise BackendError(self.refusal)
-        self.paid_calls += 1
-        self.paid_jobs.append("detail" if detail else "rebuild")
         return self.stream_completion(prompt, language, trace_id=trace_id)
 
-    def paid_refusal(self, _language, *, detail=False):
-        return self.refusal
-
     async def refresh_paid_availability(self, _language, *, detail=False):
-        self.refreshed_for.append("detail" if detail else "card")
-        return self.refusal
+        return None
 
 
 def drain(queue: asyncio.Queue[Event]) -> list[Event]:
