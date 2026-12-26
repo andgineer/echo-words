@@ -106,13 +106,8 @@ from backend_bench import (  # noqa: E402
 from bench_items import SENTENCES  # noqa: E402
 from echo_words.anki_notes import card_fields  # noqa: E402
 from echo_words.answer_reading import visible_analysis  # noqa: E402
-from echo_words.card import (  # noqa: E402
-    CardParseError,
-    ParsedAnswer,
-    ParsedText,
-    ParsedUnit,
-    parse_answer_payload,
-)
+from echo_words.card import ParsedAnswer, ParsedText, ParsedUnit  # noqa: E402
+from echo_words.card_parser import CardParseError, parse_answer_payload  # noqa: E402
 from echo_words.config import settings  # noqa: E402
 from echo_words.follow_up import (  # noqa: E402
     follow_up_material,

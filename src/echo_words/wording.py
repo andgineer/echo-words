@@ -59,6 +59,15 @@ def without_word_commas(text: str) -> str:
     return _COMMA_BETWEEN_WORDS.sub(" ", text)
 
 
+def same_wording(first: str, second: str, language: Language) -> bool:
+    """Whether two spellings are one wording: letter case, script, the punctuation at
+    their edges and a comma between their words are no part of how a wording is spelled."""
+    return fold_for_match(without_word_commas(unit_wording(first)), language) == fold_for_match(
+        without_word_commas(unit_wording(second)),
+        language,
+    )
+
+
 def plain_text(text: str) -> str:
     """Reduce pasted text to single-spaced printable characters, under no length bound."""
     printable = "".join(char if char.isprintable() else " " for char in text)

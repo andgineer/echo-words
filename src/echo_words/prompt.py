@@ -13,13 +13,9 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from echo_words.card import (
-    AnswerKind,
-    CardParseError,
-    ParsedAnswer,
-    context_sentence_forms,
-    parse_answer_payload,
-)
+from echo_words.card import AnswerKind, ParsedAnswer
+from echo_words.card_parser import CardParseError, parse_answer_payload
+from echo_words.example_forms import context_sentence_forms
 from echo_words.i18n import message
 from echo_words.language_catalog import catalog_language_named
 from echo_words.languages import DEFAULT_TARGET_LANGUAGE, Language

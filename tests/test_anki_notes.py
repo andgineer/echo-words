@@ -16,7 +16,8 @@ from echo_words.anki_notes import (
     render_translations,
 )
 from echo_words.anki_store import Added, AnkiStore
-from echo_words.card import Example, Meaning, Note, ParsedUnit, parse_answer_payload
+from echo_words.card import Example, Meaning, Note, ParsedUnit
+from echo_words.card_parser import parse_answer_payload
 from echo_words.languages import Language
 
 pytestmark = pytest.mark.anyio

@@ -3,18 +3,11 @@ which chips it offers."""
 
 import unicodedata
 
-from echo_words.card import (
-    Meaning,
-    ParsedAnswer,
-    ParsedText,
-    ParsedUnit,
-    joined_translations,
-    same_wording,
-)
+from echo_words.card import Meaning, ParsedAnswer, ParsedText, ParsedUnit, joined_translations
 from echo_words.jobs import Job
 from echo_words.prompt import CARD_DELIMITER
 from echo_words.segments import Segment, display_text
-from echo_words.wording import MAX_CONTEXT_LENGTH, split_words
+from echo_words.wording import MAX_CONTEXT_LENGTH, same_wording, split_words
 
 
 def visible_analysis(raw: str) -> str:

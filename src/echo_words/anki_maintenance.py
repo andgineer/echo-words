@@ -21,7 +21,7 @@ from echo_words.anki_sync import (
     check_sync_credentials,
     sync_retrying_login,
 )
-from echo_words.card import usable_sense_label
+from echo_words.card_parser import usable_sense_label
 from echo_words.config import Settings
 from echo_words.languages import Language, load_languages
 

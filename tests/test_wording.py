@@ -7,6 +7,7 @@ from echo_words.wording import (
     normalize_submission,
     plain_text,
     plain_unit,
+    same_wording,
     sanitize_context,
     unit_context,
     unit_wording,
@@ -264,3 +265,19 @@ def test_a_context_of_nothing_but_the_units_own_words_is_no_context(languages, l
 )
 def test_a_context_with_a_word_beyond_the_unit_is_kept_as_it_stands(languages, lang, context, unit):
     assert unit_context(context, unit, languages[lang]) == context
+
+
+def test_a_decomposed_accent_is_part_of_the_wording_not_an_edge_mark(languages):
+    decomposed = "cafe\N{COMBINING ACUTE ACCENT}"
+    composed = "caf\N{LATIN SMALL LETTER E WITH ACUTE}"
+
+    assert same_wording(decomposed, composed, languages["en"])
+    assert same_wording(f"{decomposed}!", composed, languages["en"])
+    assert not same_wording(decomposed, "cafe", languages["en"])
+
+
+def test_a_comma_between_two_words_is_no_part_of_a_spelling(languages):
+    assert same_wording("No thanks", "no, thanks.", languages["en"])
+    assert same_wording("Hvala, takođe", "хвала такође", languages["sr"])
+    assert not same_wording("No thanks", "Not hanks", languages["en"])
+    assert not same_wording("Gute Nacht", "Gute.Nacht", languages["de"])
