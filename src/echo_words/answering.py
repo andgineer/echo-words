@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Protocol
 
 from echo_words.anki_store import CardStore
+from echo_words.answer_parser import extract_answer
 from echo_words.answer_reading import (
     analysed_as,
     corrected_headword,
@@ -40,7 +41,7 @@ from echo_words.jobs import (
 )
 from echo_words.language_route import LanguageRouter, LineRoute
 from echo_words.languages import Language
-from echo_words.prompt import build_prompt, extract_answer
+from echo_words.prompt import build_prompt
 from echo_words.recordings import NO_AUDIO, AnswerAudio, Recordings
 from echo_words.sanitizer import sanitize_html
 

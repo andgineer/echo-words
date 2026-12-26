@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
+from echo_words.answer_parser import MAX_COMPLETE_ANSWER_CHARS
 from echo_words.api_languages import resolve_language
 from echo_words.audio import is_audio_filename
 from echo_words.backend import PaidRefusedError
@@ -29,7 +30,7 @@ from echo_words.follow_up import (
 )
 from echo_words.i18n import message, pick_locale
 from echo_words.jobs import DetailSubject, RequestExpiredError
-from echo_words.prompt import MAX_COMPLETE_ANSWER_CHARS, Chip, Exchange
+from echo_words.prompt import Chip, Exchange
 from echo_words.submissions import ReverseReading, SubmissionRefusedError, read_submission
 from echo_words.wording import MAX_CONTEXT_LENGTH, MAX_TEXT_LENGTH, sanitize_context
 

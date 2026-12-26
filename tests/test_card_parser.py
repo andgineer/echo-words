@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pytest
 
+from echo_words.answer_parser import extract_answer
 from echo_words.card import Example, ParsedText, ParsedUnit
 from echo_words.card_parser import CardParseError, parse_answer_payload
 from echo_words.languages import Language
-from echo_words.prompt import extract_answer
 from echo_words.wording import unit_context
 
 # Every distinct answer the pool gave in production to the chip `bis gleich` tapped under

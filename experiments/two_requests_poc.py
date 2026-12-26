@@ -36,6 +36,11 @@ from backend_bench import Pacer, drain, load_keys, log  # noqa: E402
 from echo_words.anki_notes import card_fields  # noqa: E402
 from echo_words.card import ParsedText, ParsedUnit  # noqa: E402
 from echo_words.llm_backend import POOL_FASTEST_OF  # noqa: E402
+from echo_words.answer_parser import (  # noqa: E402
+    CARD_DELIMITER,
+    extract_answer,
+    parse_submission_language,
+)
 from echo_words.prompt import (  # noqa: E402
     _ARTICLE_RULES,
     _BRANCH,
@@ -44,11 +49,8 @@ from echo_words.prompt import (  # noqa: E402
     _LANGUAGE_FIELD,
     _NO_CONTEXT_RULE,
     _TEXT_ARTICLE,
-    CARD_DELIMITER,
     _quoted_code,
     build_prompt,
-    extract_answer,
-    parse_submission_language,
 )
 from llmbroker import AsyncBroker, StreamReplacementError  # noqa: E402
 
@@ -612,7 +614,7 @@ def _worst(values: list[float]) -> str:
 
 
 def report(out: Path, baseline_dir: Path) -> None:  # noqa: C901, PLR0912, PLR0915 - one report.
-    logging.getLogger("echo_words.prompt").setLevel(logging.ERROR)
+    logging.getLogger("echo_words.answer_parser").setLevel(logging.ERROR)
     shots = fixtures()
     baseline = bench.read(baseline_dir)
     calls = current_calls(out)

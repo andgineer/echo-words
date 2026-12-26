@@ -8,6 +8,7 @@ from fakes import FakeBroker, FakeDirectClient, FakeHandle, fake_cascade
 from fastapi.testclient import TestClient
 from llmbroker import InvalidProviderResponseError
 
+from echo_words.answer_parser import MAX_COMPLETE_ANSWER_CHARS
 from echo_words.api import create_app
 from echo_words.config import Settings
 from echo_words.follow_up import (
@@ -22,7 +23,7 @@ from echo_words.follow_up import (
 )
 from echo_words.i18n import message
 from echo_words.languages import Language
-from echo_words.prompt import MAX_COMPLETE_ANSWER_CHARS, Chip, Exchange
+from echo_words.prompt import Chip, Exchange
 
 RECORDED = json.loads(
     (Path(__file__).parent / "data" / "follow_up_recorded.json").read_text(encoding="utf-8"),

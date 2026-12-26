@@ -127,9 +127,17 @@ from echo_words.wording import (  # noqa: E402
     without_word_commas,
 )
 from echo_words.llm_backend import POOL_FASTEST_OF  # noqa: E402
-from echo_words.prompt import (  # noqa: E402
+from echo_words.answer_parser import (  # noqa: E402
     CARD_DELIMITER,
     MAX_COMPLETE_ANSWER_CHARS,
+    extract_answer,
+    json_object,
+    parse_attestation,
+    parse_reverse,
+    parse_submission_language,
+    reverse_example_issue,
+)
+from echo_words.prompt import (  # noqa: E402
     MAX_DETAIL_CHARS,
     Chip,
     Exchange,
@@ -137,12 +145,6 @@ from echo_words.prompt import (  # noqa: E402
     build_deep_translation_prompt,
     build_prompt,
     build_reverse_prompt,
-    extract_answer,
-    json_object,
-    parse_attestation,
-    parse_reverse,
-    parse_submission_language,
-    reverse_example_issue,
 )
 from echo_words.sanitizer import sanitize_html  # noqa: E402
 from echo_words.segments import Segment, fill_text_segments  # noqa: E402
@@ -1502,16 +1504,16 @@ def read_attempts(out: Path) -> list[Shot]:
     if not path.exists():
         return []
     rows = []
-    prompt_logger = logging.getLogger("echo_words.prompt")
-    previous_level = prompt_logger.level
-    prompt_logger.setLevel(logging.ERROR)
+    parser_logger = logging.getLogger("echo_words.answer_parser")
+    previous_level = parser_logger.level
+    parser_logger.setLevel(logging.ERROR)
     try:
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 rows.append(score(Shot(**json.loads(line))))
         return rows
     finally:
-        prompt_logger.setLevel(previous_level)
+        parser_logger.setLevel(previous_level)
 
 
 def initial_shots() -> list[Shot]:

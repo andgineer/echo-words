@@ -5,7 +5,7 @@ import httpx
 import pytest
 import tier_screen as screen
 
-from echo_words.prompt import CARD_DELIMITER
+from echo_words.answer_parser import CARD_DELIMITER
 
 
 def _record(arm: str, *, prompt: int, completion: int, tier: str | None = None) -> dict:

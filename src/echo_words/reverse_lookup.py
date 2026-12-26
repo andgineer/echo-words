@@ -4,10 +4,11 @@ import logging
 from collections.abc import Collection
 from contextlib import aclosing
 
+from echo_words.answer_parser import ReverseAnswer, parse_reverse
 from echo_words.backend import Cascade, Completion
 from echo_words.broker import BackendError
 from echo_words.jobs import Job
-from echo_words.prompt import ReverseAnswer, build_reverse_prompt, parse_reverse
+from echo_words.prompt import build_reverse_prompt
 from echo_words.wording import plain_unit
 
 logger = logging.getLogger(__name__)

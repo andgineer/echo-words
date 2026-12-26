@@ -25,6 +25,7 @@ from fakes import (
 )
 
 from echo_words.anki_store import Added
+from echo_words.answer_parser import MAX_COMPLETE_ANSWER_CHARS
 from echo_words.broker import BackendError
 from echo_words.events import Event, EventHub
 from echo_words.jobs import (
@@ -36,7 +37,7 @@ from echo_words.jobs import (
     RequestExpiredError,
 )
 from echo_words.pipeline import WordPipeline
-from echo_words.prompt import MAX_COMPLETE_ANSWER_CHARS, build_attestation_prompt, build_prompt
+from echo_words.prompt import build_attestation_prompt, build_prompt
 
 pytestmark = pytest.mark.anyio
 

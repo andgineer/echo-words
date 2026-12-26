@@ -34,7 +34,8 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
 from echo_words.languages import load_languages  # noqa: E402
-from echo_words.prompt import build_extended_prompt, build_prompt, extract_answer  # noqa: E402
+from echo_words.answer_parser import extract_answer  # noqa: E402
+from echo_words.prompt import build_extended_prompt, build_prompt  # noqa: E402
 
 TARGET_NAME = "Russian"
 LANGUAGES = load_languages(REPO / "languages.example.toml")

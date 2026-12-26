@@ -4,13 +4,13 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Literal
 
+from echo_words.answer_parser import ReverseAnswer, parse_submission_language
 from echo_words.answer_reading import reads_another_word
 from echo_words.attestation import Attestation, refuses
 from echo_words.events import EventHub
 from echo_words.history import Answer, Entry
 from echo_words.jobs import Job
 from echo_words.languages import Language
-from echo_words.prompt import ReverseAnswer, parse_submission_language
 from echo_words.reverse_lookup import ReverseLookup
 from echo_words.segments import Segment
 from echo_words.wording import plain_unit, split_words, validate_text, validate_word

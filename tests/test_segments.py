@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
+from echo_words.answer_parser import extract_answer
 from echo_words.card import ParsedText
 from echo_words.languages import Language
-from echo_words.prompt import extract_answer
 from echo_words.scripts import fold_for_match
 from echo_words.segments import (
     Segment,

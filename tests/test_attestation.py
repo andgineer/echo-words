@@ -21,11 +21,12 @@ from fakes import (
 
 from echo_words import attestation as attestation_module
 from echo_words.anki_store import Added
+from echo_words.answer_parser import parse_attestation
 from echo_words.broker import BackendError
 from echo_words.events import EventHub
 from echo_words.jobs import ADDED_STATUS, MISSPELLED_STATUS, UNATTESTED_STATUS
 from echo_words.pipeline import WordPipeline
-from echo_words.prompt import build_attestation_prompt, build_prompt, parse_attestation
+from echo_words.prompt import build_attestation_prompt, build_prompt
 
 pytestmark = pytest.mark.anyio
 

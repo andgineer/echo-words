@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Literal, Protocol
 
+from echo_words.answer_parser import MAX_COMPLETE_ANSWER_CHARS
 from echo_words.api_backend import stream_api
 from echo_words.broker import (
     BackendError,
@@ -25,7 +26,6 @@ from echo_words.llm_backend import (
     ask_pool,
     open_pool_stream,
 )
-from echo_words.prompt import MAX_COMPLETE_ANSWER_CHARS
 
 if TYPE_CHECKING:
     from llmbroker import AsyncBroker, AsyncResult

@@ -17,11 +17,11 @@ from llmbroker import (
 )
 
 import echo_words.backend as backend_module
+from echo_words.answer_parser import MAX_COMPLETE_ANSWER_CHARS
 from echo_words.backend import Cascade
 from echo_words.broker import BackendError, BudgetMissError
 from echo_words.config import Settings
 from echo_words.languages import Language
-from echo_words.prompt import MAX_COMPLETE_ANSWER_CHARS
 
 pytestmark = pytest.mark.anyio
 
