@@ -25,7 +25,7 @@ from echo_words.card import (
     same_wording,
 )
 from echo_words.events import EventHub
-from echo_words.history import Entry, History
+from echo_words.history import Answer, Entry, History
 from echo_words.i18n import DEFAULT_LOCALE, message
 from echo_words.languages import (
     MAX_CONTEXT_LENGTH,
@@ -350,7 +350,6 @@ class WordPipeline:
                 lang=language.code,
                 language=language.name,
                 lookup_only=lookup_only,
-                shape=None,
                 context=context,
             )
             self.history.add(entry)
@@ -407,10 +406,10 @@ class WordPipeline:
         entry, state = self._active_control(entry_id)
         # An entry whose card failed has no shape and no note, and is exactly the case
         # this is for: the answer was refused a card, and the reader is buying another.
-        failed = entry.card_status == CARD_FAILED_STATUS
-        if not failed and entry.shape != "unit":
+        failed = entry.answer.card_status == CARD_FAILED_STATUS
+        if not failed and entry.answer.shape != "unit":
             raise BackendError(message("text.no_rebuild", locale))
-        if not failed and (entry.action != "added" or state.note_id is None):
+        if not failed and (entry.answer.action != "added" or state.note_id is None):
             raise BackendError(message("card.no_rebuild", locale))
         refusal = await self._paid_refusal_fresh(state.language)
         if refusal is not None:
@@ -464,8 +463,8 @@ class WordPipeline:
         entry, subject = self._detail_target(entry_id, restored, locale)
         if entry_id in self._details_pending:
             return {"entry_id": entry_id, "queued": True}
-        if entry.detail_html:
-            return {"entry_id": entry_id, "detail_html": entry.detail_html, "cached": True}
+        if entry.answer.detail_html:
+            return {"entry_id": entry_id, "detail_html": entry.answer.detail_html, "cached": True}
         revision = self._detail_revisions[entry_id]
         refusal = await self._paid_refusal_fresh(subject.language, detail=True)
         # Availability refresh yields, so another request may have queued or finished it.
@@ -473,8 +472,8 @@ class WordPipeline:
             raise KeyError(REQUEST_EXPIRED)
         if entry_id in self._details_pending:
             return {"entry_id": entry_id, "queued": True}
-        if entry.detail_html:
-            return {"entry_id": entry_id, "detail_html": entry.detail_html, "cached": True}
+        if entry.answer.detail_html:
+            return {"entry_id": entry_id, "detail_html": entry.answer.detail_html, "cached": True}
         if refusal is not None:
             raise BackendError(refusal)
         self._details_pending.add(entry_id)
@@ -498,10 +497,10 @@ class WordPipeline:
         if restored is not None and entry_id not in self._entries:
             return self._restore_for_detail(entry_id, restored), restored
         entry, state = self._active_control(entry_id)
-        if entry.shape is None:
+        if entry.answer.shape is None:
             raise BackendError(message("entry.no_detail", locale))
-        word = entry.word if entry.shape == "text" else _detail_word(state)
-        return entry, DetailSubject(state.language, word, state.context, entry.shape)
+        word = entry.word if entry.answer.shape == "text" else _detail_word(state)
+        return entry, DetailSubject(state.language, word, state.context, entry.answer.shape)
 
     def _restore_for_detail(self, entry_id: str, subject: DetailSubject) -> Entry:
         # It carries the article and nothing else: with no control state behind it,
@@ -510,10 +509,9 @@ class WordPipeline:
             entry_id=entry_id,
             lang=subject.language.code,
             word=subject.word,
-            action=RESTORED_ACTION,
             context=subject.context,
             language=subject.language.name,
-            shape=subject.shape,
+            answer=Answer(action=RESTORED_ACTION, shape=subject.shape),
         )
         self.history.add(entry)
         self._revisions[entry_id] = 0
@@ -538,21 +536,21 @@ class WordPipeline:
         word = state.carded_word or state.shown_spelling
         state.note_id = None
         state.media_filename = None
-        entry.card_status = DELETED_STATUS
-        entry.card_kinds = []
-        entry.card_error = None
-        entry.card_kept = False
-        entry.no_card_audio = False
+        entry.answer.card_status = DELETED_STATUS
+        entry.answer.card_kinds = []
+        entry.answer.card_error = None
+        entry.answer.card_kept = False
+        entry.answer.no_card_audio = False
         await self.events.publish(
             "done",
             {
                 "entry_id": entry.entry_id,
-                "card_status": entry.card_status,
+                "card_status": entry.answer.card_status,
                 "card_kinds": [],
                 "card_error": None,
                 "card_kept": False,
                 "no_card_audio": False,
-                "audio_url": entry.audio_url,
+                "audio_url": entry.answer.audio_url,
             },
         )
         return word
@@ -715,11 +713,11 @@ class WordPipeline:
             )
             read_as = answer.read_as if _reads_another_word(answer.read_as, typed) else None
         intent: Literal["unit"] | None = "unit" if single else None
-        entry.word = entry.shown_spelling = word
+        entry.word = entry.answer.shown_spelling = word
         entry.typed_word = typed
         entry.read_as = read_as
         entry.context = context
-        entry.text = ""
+        entry.answer.text = ""
         await self.events.publish(
             "reset",
             {
@@ -831,7 +829,7 @@ class WordPipeline:
             raw = ""
             last_published = ""
             last_update_at = None
-            entry.text = ""
+            entry.answer.text = ""
             await self.events.publish("reset", {"entry_id": entry.entry_id})
 
         attestation = _Attestation(self._attestation_task(job))
@@ -923,7 +921,7 @@ class WordPipeline:
                         # seen the fabrication.
                         withheld = attestation.pending or attestation.refuses
                         visible = "" if withheld else sanitize_html(visible_analysis(raw))
-                        entry.text = visible
+                        entry.answer.text = visible
                         last_published, last_update_at = await self._publish_progress(
                             entry,
                             visible,
@@ -950,6 +948,7 @@ class WordPipeline:
             route = await self._line_route(job, entry, raw, attestation)
             if route.job is not None or not self._is_current(job):
                 return route.job
+            answer = entry.answer
             foreign = route.foreign is not None
             if foreign:
                 # The reader is not learning this language: the answer stays as written,
@@ -1012,57 +1011,57 @@ class WordPipeline:
                 and not _same_text(parsed.typed, parsed.note.word)
             ):
                 audio_path = card_audio_path
-            entry.audio_file = audio_path.name if audio_path else None
-            entry.no_audio = audio_path is None and stored.status not in {
+            answer.audio_file = audio_path.name if audio_path else None
+            answer.no_audio = audio_path is None and stored.status not in {
                 UNATTESTED_STATUS,
                 FOREIGN_STATUS,
             }
-            entry.no_card_audio = stored.action == "added" and card_audio_path is None
+            answer.no_card_audio = stored.action == "added" and card_audio_path is None
             # A status that says nothing was carded must not stand over a surviving note.
-            entry.card_kept = _kept_previous_note(job, stored)
-            entry.analysed_as = _analysed_as(job, parsed)
-            entry.analysed_as_card = (
+            answer.card_kept = _kept_previous_note(job, stored)
+            answer.analysed_as = _analysed_as(job, parsed)
+            answer.analysed_as_card = (
                 parsed.note.card_word
-                if entry.analysed_as is not None and isinstance(parsed, ParsedUnit)
+                if answer.analysed_as is not None and isinstance(parsed, ParsedUnit)
                 else None
             )
-            entry.typo_suspected = _declares_a_typo(parsed)
-            entry.not_in_references, entry.usage_search_url = await self._absent_from_references(
-                job,
-                parsed,
-            )
+            answer.typo_suspected = _declares_a_typo(parsed)
+            absent, search_url = await self._absent_from_references(job, parsed)
+            answer.not_in_references = absent
+            answer.usage_search_url = search_url
             withheld = stored.status == UNATTESTED_STATUS
             if withheld:
                 # Everything read out of a withheld answer goes with it: a chip is the
                 # same invention one tap away, and a detail is the article again.
-                entry.text = raw = ""
+                answer.text = raw = ""
                 last_published = ""
                 parsed = None
-                entry.analysed_as, entry.analysed_as_card, entry.typo_suspected = None, None, False
-            entry.context_audio_file = context_audio_path.name if context_audio_path else None
+                answer.analysed_as = answer.analysed_as_card = None
+                answer.typo_suspected = False
+            answer.context_audio_file = context_audio_path.name if context_audio_path else None
             suggestion = self._correction_target(job, parsed)
             chips, segment_kind = _segments_for(parsed, job)
-            entry.segments = [asdict(segment) for segment in chips]
-            entry.segment_kind = segment_kind
-            entry.carded_sense = (
+            answer.segments = [asdict(segment) for segment in chips]
+            answer.segment_kind = segment_kind
+            answer.carded_sense = (
                 parsed.note.sense
                 if isinstance(parsed, ParsedUnit)
                 and segment_kind == "senses"
                 and stored.status == ADDED_STATUS
                 else None
             )
-            entry.shape = parsed.kind if parsed is not None else None
-            entry.model = getattr(completion, "llm_name", None)
+            answer.shape = parsed.kind if parsed is not None else None
+            answer.model = getattr(completion, "llm_name", None)
             paid_ready = (
-                await self._paid_refusal_fresh(job.language, detail=entry.shape == "text") is None
+                await self._paid_refusal_fresh(job.language, detail=answer.shape == "text") is None
             )
-            entry.detail_available = entry.shape is not None and paid_ready
+            answer.detail_available = answer.shape is not None and paid_ready
             # The payload failed where the article did not. The paid answer is offered
             # rather than taken, because the analysis in front of the reader is usually
             # a good one and only they can say it is worth replacing.
-            entry.paid_answer_available = stored.status == CARD_FAILED_STATUS and paid_ready
-            entry.foreign_language = route.foreign
-            entry.reverse_offered = (
+            answer.paid_answer_available = stored.status == CARD_FAILED_STATUS and paid_ready
+            answer.foreign_language = route.foreign
+            answer.reverse_offered = (
                 job.offers_reverse
                 and not route.reverse_refused
                 and stored.status == UNATTESTED_STATUS
@@ -1075,10 +1074,10 @@ class WordPipeline:
                 context_audio_path,
                 card_audio_path,
             )
-            if entry.shape == "unit":
-                entry.detail_word = _detail_word(self._controls[job.entry_id])
-            elif entry.shape == "text":
-                entry.detail_word = entry.word
+            if answer.shape == "unit":
+                answer.detail_word = _detail_word(self._controls[job.entry_id])
+            elif answer.shape == "text":
+                answer.detail_word = entry.word
             await self._finish_entry(entry, raw, last_published, suggestion, stored)
         finally:
             for pending in (audio_task, context_audio_task):
@@ -1188,14 +1187,14 @@ class WordPipeline:
                     if not self._is_detail_current(job):
                         return
                     raw += delta
-                    entry.detail_html = sanitize_html(visible_analysis(raw))
-                    entry.detail_model = getattr(completion, "llm_name", None)
+                    entry.answer.detail_html = sanitize_html(visible_analysis(raw))
+                    entry.answer.detail_model = getattr(completion, "llm_name", None)
                     await self.events.publish(
                         "detail",
                         {
                             "entry_id": entry.entry_id,
-                            "text": entry.detail_html,
-                            "model": entry.detail_model,
+                            "text": entry.answer.detail_html,
+                            "model": entry.answer.detail_model,
                             "streaming": True,
                         },
                     )
@@ -1205,15 +1204,15 @@ class WordPipeline:
                 "detail",
                 {
                     "entry_id": entry.entry_id,
-                    "text": entry.detail_html,
-                    "model": entry.detail_model,
+                    "text": entry.answer.detail_html,
+                    "model": entry.answer.detail_model,
                 },
             )
         except BackendError as exc:
             if not self._is_detail_current(job):
                 return
-            entry.detail_html = ""
-            entry.detail_model = None
+            entry.answer.detail_html = ""
+            entry.answer.detail_model = None
             await self.events.publish(
                 "detail",
                 {"entry_id": entry.entry_id, "error": str(exc)},
@@ -1223,8 +1222,8 @@ class WordPipeline:
             # backend's own has to send one too: the reader would otherwise sit in front
             # of a call that stopped running until the page is reloaded.
             if self._is_detail_current(job):
-                entry.detail_html = ""
-                entry.detail_model = None
+                entry.answer.detail_html = ""
+                entry.answer.detail_model = None
                 await self.events.publish(
                     "detail",
                     {"entry_id": entry.entry_id, "error": DETAIL_FAILED_CODE},
@@ -1344,21 +1343,22 @@ class WordPipeline:
         suggestion: str | None,
         stored: StoreResult,
     ) -> None:
+        answer = entry.answer
         final = sanitize_html(visible_analysis(raw))
-        entry.text = final
+        answer.text = final
         if final != last_published:
             await self._publish_update(entry)
-        entry.action = stored.action
-        entry.card_status = stored.status
-        entry.card_kinds = list(stored.kinds)
-        entry.card_error = stored.error
-        entry.suggestion = suggestion
-        entry.shown_spelling = entry.word
+        answer.action = stored.action
+        answer.card_status = stored.status
+        answer.card_kinds = list(stored.kinds)
+        answer.card_error = stored.error
+        answer.suggestion = suggestion
+        answer.shown_spelling = entry.word
         control = self._controls.get(entry.entry_id)
         # Which way the offer points: towards the suggestion, or back to what was
         # typed. Without it the entry would call the learner's own spelling the
         # usual one as soon as they switched away from it.
-        entry.showing_other_spelling = bool(
+        answer.showing_other_spelling = bool(
             control
             and control.suggestion
             and control.shown_spelling.casefold() != control.input_word.casefold(),
@@ -1369,29 +1369,29 @@ class WordPipeline:
                 "entry_id": entry.entry_id,
                 "text": final,
                 "suggestion": suggestion,
-                "shown_spelling": entry.shown_spelling,
+                "shown_spelling": answer.shown_spelling,
                 "card_status": stored.status,
-                "card_kinds": entry.card_kinds,
+                "card_kinds": answer.card_kinds,
                 "card_error": stored.error,
-                "no_audio": entry.no_audio,
-                "no_card_audio": entry.no_card_audio,
-                "card_kept": entry.card_kept,
-                "analysed_as": entry.analysed_as,
-                "analysed_as_card": entry.analysed_as_card,
-                "typo_suspected": entry.typo_suspected,
-                "showing_other_spelling": entry.showing_other_spelling,
-                "segments": entry.segments,
-                "segment_kind": entry.segment_kind,
-                "carded_sense": entry.carded_sense,
-                "shape": entry.shape,
-                "audio_url": entry.audio_url,
-                "context_audio_url": entry.context_audio_url,
-                "model": entry.model,
-                "detail_available": entry.detail_available,
-                "detail_word": entry.detail_word,
-                "paid_answer_available": entry.paid_answer_available,
-                "reverse_offered": entry.reverse_offered,
-                "foreign_language": entry.foreign_language,
+                "no_audio": answer.no_audio,
+                "no_card_audio": answer.no_card_audio,
+                "card_kept": answer.card_kept,
+                "analysed_as": answer.analysed_as,
+                "analysed_as_card": answer.analysed_as_card,
+                "typo_suspected": answer.typo_suspected,
+                "showing_other_spelling": answer.showing_other_spelling,
+                "segments": answer.segments,
+                "segment_kind": answer.segment_kind,
+                "carded_sense": answer.carded_sense,
+                "shape": answer.shape,
+                "audio_url": answer.audio_url,
+                "context_audio_url": answer.context_audio_url,
+                "model": answer.model,
+                "detail_available": answer.detail_available,
+                "detail_word": answer.detail_word,
+                "paid_answer_available": answer.paid_answer_available,
+                "reverse_offered": answer.reverse_offered,
+                "foreign_language": answer.foreign_language,
             },
         )
         self.history.trim()
@@ -1457,7 +1457,7 @@ class WordPipeline:
     async def _handle_backend_error(self, job: Job, entry: Entry, last_published: str) -> None:
         if not self._is_current(job):
             return
-        if entry.text != last_published:
+        if entry.answer.text != last_published:
             await self._publish_update(entry)
         await self._fail(job)
 
@@ -1477,7 +1477,7 @@ class WordPipeline:
         return visible, now
 
     async def _publish_update(self, entry: Entry) -> None:
-        await self.events.publish("update", {"entry_id": entry.entry_id, "text": entry.text})
+        await self.events.publish("update", {"entry_id": entry.entry_id, "text": entry.answer.text})
 
     async def _fail(self, job: Job) -> None:
         if not self._is_current(job):
@@ -1485,8 +1485,8 @@ class WordPipeline:
         entry = self._entries.get(job.entry_id)
         if entry is None:
             return
-        entry.action = "failed"
-        entry.error = ANALYSIS_FAILED_CODE
+        entry.answer.action = "failed"
+        entry.answer.error = ANALYSIS_FAILED_CODE
         await self.events.publish(
             "error",
             {"entry_id": entry.entry_id, "code": ANALYSIS_FAILED_CODE},
@@ -1497,7 +1497,7 @@ class WordPipeline:
     def _active_control(self, entry_id: str) -> tuple[Entry, ControlState]:
         entry = self._entries.get(entry_id)
         state = self._controls.get(entry_id)
-        if entry is None or state is None or entry.action == "pending":
+        if entry is None or state is None or entry.answer.action == "pending":
             raise KeyError(REQUEST_EXPIRED)
         return entry, state
 
@@ -1531,40 +1531,41 @@ class WordPipeline:
     ) -> None:
         if kind != "rebuild":
             entry.word = word
+        answer = entry.answer
         entry.lang = language.code
         entry.language = language.name
         entry.lookup_only = lookup_only
         entry.context = context
-        entry.text = ""
-        entry.action = "pending"
-        entry.card_status = None
-        entry.card_kinds = []
-        entry.card_error = None
-        entry.shape = None
-        entry.segments = []
-        entry.segment_kind = None
-        entry.carded_sense = None
-        entry.detail_available = False
-        entry.detail_word = None
-        entry.detail_model = None
-        entry.paid_answer_available = False
-        entry.no_audio = False
-        entry.no_card_audio = False
-        entry.card_kept = False
-        entry.analysed_as = None
-        entry.analysed_as_card = None
-        entry.typo_suspected = False
-        entry.showing_other_spelling = False
-        entry.reverse_offered = False
-        entry.foreign_language = None
-        entry.error = None
-        entry.model = None
+        answer.text = ""
+        answer.action = "pending"
+        answer.card_status = None
+        answer.card_kinds = []
+        answer.card_error = None
+        answer.shape = None
+        answer.segments = []
+        answer.segment_kind = None
+        answer.carded_sense = None
+        answer.detail_available = False
+        answer.detail_word = None
+        answer.detail_model = None
+        answer.paid_answer_available = False
+        answer.no_audio = False
+        answer.no_card_audio = False
+        answer.card_kept = False
+        answer.analysed_as = None
+        answer.analysed_as_card = None
+        answer.typo_suspected = False
+        answer.showing_other_spelling = False
+        answer.reverse_offered = False
+        answer.foreign_language = None
+        answer.error = None
+        answer.model = None
         if kind != "rebuild":
-            entry.audio_file = None
-            entry.context_audio_file = None
+            answer.audio_file = None
+            answer.context_audio_file = None
         if kind == "switch":
-            entry.detail_html = ""
-            entry.detail_model = None
+            answer.detail_html = ""
+            answer.detail_model = None
 
     def _drop_evicted_state(self) -> None:
         live = set(self._entries)

@@ -263,8 +263,8 @@ async def test_a_backend_error_keeps_partial_text_and_publishes_a_safe_hint(lang
             entry = await pipeline.enqueue(languages["en"], "word", False)
             await pipeline.join()
             events = drain(subscriber)
-        assert entry.text == "partial"
-        assert entry.status == "error"
+        assert entry.answer.text == "partial"
+        assert entry.answer.status == "error"
         assert events[-1] == Event(
             "error",
             {"entry_id": entry.entry_id, "code": ANALYSIS_FAILED_CODE},
@@ -355,7 +355,7 @@ async def test_card_without_examples_is_rated_as_a_failure_without_losing_analys
             await pipeline.join()
             events = drain(subscriber)
         assert completion.scores == [0.0]
-        assert entry.status == "done"
+        assert entry.answer.status == "done"
         assert events[-1] == Event(
             "done",
             {
@@ -540,9 +540,9 @@ async def test_a_refused_judgement_stores_nothing_and_shows_nothing(languages):
         entry = await pipeline.enqueue(languages["en"], "blorptium", False, intent="unit")
         await pipeline.join()
 
-        assert (entry.card_status, entry.action) == (UNATTESTED_STATUS, "unattested")
-        assert entry.text == ""
-        assert entry.segments == []
+        assert (entry.answer.card_status, entry.answer.action) == (UNATTESTED_STATUS, "unattested")
+        assert entry.answer.text == ""
+        assert entry.answer.segments == []
         assert anki.calls == []
     finally:
         await pipeline.close()
@@ -566,7 +566,7 @@ async def test_a_refusal_is_never_handed_to_the_paid_model(languages):
 
         assert cascade.stepped_up == []
         assert cascade.paid_calls == 0
-        assert entry.card_status == UNATTESTED_STATUS
+        assert entry.answer.card_status == UNATTESTED_STATUS
         assert anki.calls == []
     finally:
         await pipeline.close()
@@ -587,8 +587,8 @@ async def test_a_declared_misspelling_is_handed_to_the_paid_model(languages):
         await pipeline.join()
 
         assert cascade.paid_calls == 1
-        assert entry.card_status == ADDED_STATUS
-        assert entry.analysed_as == "envy"
+        assert entry.answer.card_status == ADDED_STATUS
+        assert entry.answer.analysed_as == "envy"
         assert [note.word for note, _deck, _audio in anki.calls] == ["envy"]
     finally:
         await pipeline.close()
@@ -609,8 +609,8 @@ async def test_a_correction_the_judgement_refuses_too_cards_nothing(languages):
         entry = await pipeline.enqueue(languages["sr"], "змркалица", False, intent="unit")
         await pipeline.join()
 
-        assert (entry.card_status, entry.action) == (UNATTESTED_STATUS, "unattested")
-        assert entry.text == ""
+        assert (entry.answer.card_status, entry.answer.action) == (UNATTESTED_STATUS, "unattested")
+        assert entry.answer.text == ""
         assert anki.calls == []
         # Asked about the correction, not about the wording it replaced.
         assert "сумралица" in cascade.attested[-1]
@@ -632,7 +632,7 @@ async def test_a_correction_the_judgement_vouches_for_still_cards(languages):
         entry = await pipeline.enqueue(languages["en"], "recieve", False, intent="unit")
         await pipeline.join()
 
-        assert entry.card_status == ADDED_STATUS
+        assert entry.answer.card_status == ADDED_STATUS
         assert [note.word for note, _deck, _audio in anki.calls] == ["receive"]
         assert len(cascade.attested) == 2
     finally:
@@ -671,8 +671,8 @@ async def test_a_correction_that_repeats_the_submission_is_not_asked_about_again
         await pipeline.join()
 
         assert len(cascade.attested) == 1
-        assert (entry.card_status, entry.action) == (MISSPELLED_STATUS, "misspelled")
-        assert entry.suggestion == "receive"
+        assert (entry.answer.card_status, entry.answer.action) == (MISSPELLED_STATUS, "misspelled")
+        assert entry.answer.suggestion == "receive"
     finally:
         await pipeline.close()
 
@@ -689,10 +689,10 @@ async def test_an_answer_that_kept_the_misspelling_it_declared_cards_nothing(lan
         entry = await pipeline.enqueue(languages["en"], "recieve", False)
         await pipeline.join()
 
-        assert (entry.card_status, entry.action) == (MISSPELLED_STATUS, "misspelled")
+        assert (entry.answer.card_status, entry.answer.action) == (MISSPELLED_STATUS, "misspelled")
         assert anki.calls == []
-        assert entry.suggestion == "receive"
-        assert entry.analysed_as is None
+        assert entry.answer.suggestion == "receive"
+        assert entry.answer.analysed_as is None
     finally:
         await pipeline.close()
 
@@ -716,15 +716,15 @@ async def test_a_parallel_refusal_stops_an_article_the_other_call_wrote(language
             await pipeline.join()
             published = drain(subscriber)
 
-        assert entry.card_status == UNATTESTED_STATUS
-        assert entry.text == ""
+        assert entry.answer.card_status == UNATTESTED_STATUS
+        assert entry.answer.text == ""
         assert anki.calls == []
         assert all("Fahrradsuppe</b>" not in str(event.data) for event in published)
         # The senses are the same invention one tap away, and a deeper analysis is the
         # withheld article again — bought from the paid model.
-        assert entry.segments == []
-        assert entry.shape is None
-        assert entry.detail_available is False
+        assert entry.answer.segments == []
+        assert entry.answer.shape is None
+        assert entry.answer.detail_available is False
     finally:
         await pipeline.close()
 
@@ -744,8 +744,8 @@ async def test_a_correction_stands_over_a_refusal_of_the_misspelling(languages):
         entry = await pipeline.enqueue(languages["en"], "recieve", False, intent="unit")
         await pipeline.join()
 
-        assert entry.card_status == ADDED_STATUS
-        assert entry.analysed_as == "receive"
+        assert entry.answer.card_status == ADDED_STATUS
+        assert entry.answer.analysed_as == "receive"
         assert [note.word for note, _deck, _audio in anki.calls] == ["receive"]
     finally:
         await pipeline.close()
@@ -766,9 +766,9 @@ async def test_a_kept_misspelling_keeps_its_article_over_a_refusal(languages):
         entry = await pipeline.enqueue(languages["en"], "recieve", False, intent="unit")
         await pipeline.join()
 
-        assert entry.card_status == MISSPELLED_STATUS
-        assert entry.text
-        assert entry.suggestion == "receive"
+        assert entry.answer.card_status == MISSPELLED_STATUS
+        assert entry.answer.text
+        assert entry.answer.suggestion == "receive"
         assert anki.calls == []
     finally:
         await pipeline.close()
@@ -792,7 +792,7 @@ async def test_normalizing_a_coinage_does_not_disarm_the_refusal(languages):
         entry = await pipeline.enqueue(languages["de"], "Fahrradsuppen", False, intent="unit")
         await pipeline.join()
 
-        assert entry.card_status == UNATTESTED_STATUS
+        assert entry.answer.card_status == UNATTESTED_STATUS
         assert anki.calls == []
     finally:
         await pipeline.close()
@@ -812,7 +812,7 @@ async def test_a_refusal_stands_when_the_answer_kept_the_wording_submitted(langu
         entry = await pipeline.enqueue(languages["de"], "vieleicht", False, intent="unit")
         await pipeline.join()
 
-        assert entry.card_status == UNATTESTED_STATUS
+        assert entry.answer.card_status == UNATTESTED_STATUS
         assert anki.calls == []
     finally:
         await pipeline.close()
@@ -856,8 +856,8 @@ async def test_a_refusal_that_lands_after_the_first_paint_still_withholds(
             await pipeline.join()
             published = drain(subscriber)
 
-        assert entry.card_status == UNATTESTED_STATUS
-        assert entry.text == ""
+        assert entry.answer.card_status == UNATTESTED_STATUS
+        assert entry.answer.text == ""
         assert anki.calls == []
         assert all("велосипеда" not in str(event.data) for event in published)
     finally:
@@ -873,8 +873,8 @@ async def test_a_vouched_wording_is_shown_and_carded_as_usual(languages):
         entry = await pipeline.enqueue(languages["de"], "Katze", False, intent="unit")
         await pipeline.join()
 
-        assert entry.card_status == ADDED_STATUS
-        assert entry.text
+        assert entry.answer.card_status == ADDED_STATUS
+        assert entry.answer.text
         assert len(cascade.attested) == 1
     finally:
         await pipeline.close()
@@ -894,8 +894,8 @@ async def test_an_attestation_that_never_answers_is_not_an_objection(languages):
         entry = await pipeline.enqueue(languages["de"], "Katze", False, intent="unit")
         await pipeline.join()
 
-        assert entry.card_status == ADDED_STATUS
-        assert entry.text
+        assert entry.answer.card_status == ADDED_STATUS
+        assert entry.answer.text
     finally:
         await pipeline.close()
 
@@ -921,7 +921,7 @@ async def test_a_judgement_past_its_grace_is_ended_rather_than_left_running(
         entry = await pipeline.enqueue(languages["de"], "Katze", False, intent="unit")
         await pipeline.join()
 
-        assert entry.card_status == ADDED_STATUS
+        assert entry.answer.card_status == ADDED_STATUS
         assert hanging.closed is True
     finally:
         await pipeline.close()
@@ -978,9 +978,9 @@ async def test_a_refused_correction_is_not_spoken_with_its_own_recording(
         entry = await pipeline.enqueue(languages["de"], "Fahradsuppe", False, intent="unit")
         await pipeline.join()
 
-        assert entry.card_status == UNATTESTED_STATUS
+        assert entry.answer.card_status == UNATTESTED_STATUS
         assert (tmp_path / "pronunciation-Fahrradsuppe.mp3").exists()
-        assert entry.audio_url is None
+        assert entry.answer.audio_url is None
         assert anki.calls == []
     finally:
         await pipeline.close()
@@ -1025,9 +1025,9 @@ async def test_a_more_usual_spelling_beside_a_vouched_word_cards_the_learners_ow
         entry = await pipeline.enqueue(languages["en"], "colour", False, intent="unit")
         await pipeline.join()
 
-        assert entry.card_status == ADDED_STATUS
-        assert entry.suggestion == "color"
-        assert entry.typo_suspected is False
+        assert entry.answer.card_status == ADDED_STATUS
+        assert entry.answer.suggestion == "color"
+        assert entry.answer.typo_suspected is False
     finally:
         await pipeline.close()
 
@@ -1052,7 +1052,7 @@ async def test_a_paid_rebuild_is_never_asked_for_an_attestation(languages):
         await pipeline.request_rebuild(entry.entry_id)
         await pipeline.join()
 
-        assert entry.card_status == ADDED_STATUS
+        assert entry.answer.card_status == ADDED_STATUS
         assert len(cascade.attested) == asked_once == 1
         # A rebuild writes a card, so it keeps the card's paid model and not the article's.
         assert cascade.paid_jobs == ["rebuild"]
@@ -1097,9 +1097,9 @@ async def test_a_refused_word_is_not_spoken_but_its_file_survives(languages, tmp
         entry = await pipeline.enqueue(languages["en"], "blorptium", False, intent="unit")
         await pipeline.join()
 
-        assert entry.card_status == UNATTESTED_STATUS
-        assert entry.audio_file is None
-        assert entry.no_audio is False
+        assert entry.answer.card_status == UNATTESTED_STATUS
+        assert entry.answer.audio_file is None
+        assert entry.answer.no_audio is False
         assert audio.exists()
     finally:
         await pipeline.close()
@@ -1134,8 +1134,8 @@ async def test_a_refusal_hides_the_article_the_other_call_is_writing(languages):
             await pipeline.join()
             published = drain(subscriber)
 
-        assert entry.card_status == UNATTESTED_STATUS
-        assert entry.text == ""
+        assert entry.answer.card_status == UNATTESTED_STATUS
+        assert entry.answer.text == ""
         assert all("металл" not in str(event.data) for event in published)
         assert all("<b>" not in str(event.data) for event in published)
     finally:
@@ -1153,7 +1153,7 @@ async def test_a_refused_lookup_is_still_counted_as_a_lookup(languages):
         entry = await pipeline.enqueue(languages["en"], "blorptium", True, intent="unit")
         await pipeline.join()
 
-        assert entry.card_status == UNATTESTED_STATUS
+        assert entry.answer.card_status == UNATTESTED_STATUS
         assert pipeline.history.counts("en") == {"lookup_only": 1}
     finally:
         await pipeline.close()
@@ -1182,7 +1182,7 @@ async def test_a_kept_misspelling_is_caught_however_its_case_or_script_is_writte
         entry = await pipeline.enqueue(languages[lang], submitted, False)
         await pipeline.join()
 
-        assert entry.card_status == MISSPELLED_STATUS
+        assert entry.answer.card_status == MISSPELLED_STATUS
         assert anki.calls == []
     finally:
         await pipeline.close()
@@ -1200,10 +1200,10 @@ async def test_a_kept_misspelling_is_caught_however_its_marks_differ(languages):
         entry = await pipeline.enqueue(languages["de"], "Gute Nact!", False)
         await pipeline.join()
 
-        assert entry.card_status == MISSPELLED_STATUS
+        assert entry.answer.card_status == MISSPELLED_STATUS
         assert anki.calls == []
-        assert entry.analysed_as is None
-        assert entry.suggestion == "Gute Nacht"
+        assert entry.answer.analysed_as is None
+        assert entry.answer.suggestion == "Gute Nacht"
     finally:
         await pipeline.close()
 
@@ -1223,7 +1223,7 @@ async def test_a_correction_that_repeats_the_submission_but_for_its_mark_is_not_
         await pipeline.join()
 
         assert len(cascade.attested) == 1
-        assert entry.card_status == MISSPELLED_STATUS
+        assert entry.answer.card_status == MISSPELLED_STATUS
         assert anki.calls == []
     finally:
         await pipeline.close()
@@ -1246,7 +1246,7 @@ async def test_a_correction_that_keeps_its_mark_is_judged_by_its_words(languages
             build_attestation_prompt(languages["de"], "Gute Nacht"),
         ]
         assert [note.word for note, _deck, _audio in anki.calls] == ["Gute Nacht!"]
-        assert entry.card_status == ADDED_STATUS
+        assert entry.answer.card_status == ADDED_STATUS
     finally:
         await pipeline.close()
 
@@ -1268,14 +1268,14 @@ async def test_a_lemma_for_an_inflected_form_is_not_called_a_typo(languages):
         entry = await pipeline.enqueue(languages["en"], "received", False)
         await pipeline.join()
 
-        assert entry.card_status == ADDED_STATUS
+        assert entry.answer.card_status == ADDED_STATUS
         assert [note.word for note, _deck, _audio in anki.calls] == ["receive"]
         # Named, because the card is not about the wording that was typed — but not
         # named as a misspelling, which is the lie this test exists to prevent.
         # A lemma given for an inflected form is the answer doing its job, not an event
         # to announce: nothing is said above the analysis about it.
-        assert entry.analysed_as is None
-        assert entry.typo_suspected is False
+        assert entry.answer.analysed_as is None
+        assert entry.answer.typo_suspected is False
     finally:
         await pipeline.close()
 
@@ -1292,8 +1292,8 @@ async def test_a_corrected_misspelling_names_the_word_the_card_is_for(languages)
         entry = await pipeline.enqueue(languages["en"], "envi", False)
         await pipeline.join()
 
-        assert entry.card_status == ADDED_STATUS
-        assert entry.analysed_as == "envy"
+        assert entry.answer.card_status == ADDED_STATUS
+        assert entry.answer.analysed_as == "envy"
         assert [note.word for note, _deck, _audio in anki.calls] == ["envy"]
     finally:
         await pipeline.close()
@@ -1322,9 +1322,9 @@ async def test_a_wording_no_reference_work_has_is_said_and_still_carded(language
         entry = await pipeline.enqueue(languages["en"], "bookshelfy", False, intent="unit")
         await pipeline.join()
 
-        assert entry.not_in_references is True
-        assert entry.usage_search_url == "https://example.invalid/search"
-        assert entry.card_status == ADDED_STATUS
+        assert entry.answer.not_in_references is True
+        assert entry.answer.usage_search_url == "https://example.invalid/search"
+        assert entry.answer.card_status == ADDED_STATUS
         assert asked == [("bookshelfy", "en")]
     finally:
         await pipeline.close()
@@ -1351,8 +1351,8 @@ async def test_a_set_expression_the_encyclopedia_writes_is_not_accused(languages
         entry = await pipeline.enqueue(languages["sr"], "у реду", False, intent="unit")
         await pipeline.join()
 
-        assert entry.not_in_references is False
-        assert entry.usage_search_url is None
+        assert entry.answer.not_in_references is False
+        assert entry.answer.usage_search_url is None
     finally:
         await pipeline.close()
 
@@ -1381,7 +1381,7 @@ async def test_an_unreachable_usage_search_does_not_confirm_a_dictionary_miss(la
         entry = await pipeline.enqueue(languages["en"], "bookshelfy", False, intent="unit")
         await pipeline.join()
 
-        assert entry.not_in_references is False
+        assert entry.answer.not_in_references is False
     finally:
         await pipeline.close()
 
@@ -1414,8 +1414,8 @@ async def test_a_reference_lookup_that_raises_leaves_the_saved_card_and_its_cont
         entry = await pipeline.enqueue(languages["en"], "bookshelfy", False, intent="unit")
         await pipeline.join()
 
-        assert (entry.status, entry.card_status) == ("done", ADDED_STATUS)
-        assert (entry.not_in_references, entry.usage_search_url) == (False, None)
+        assert (entry.answer.status, entry.answer.card_status) == ("done", ADDED_STATUS)
+        assert (entry.answer.not_in_references, entry.answer.usage_search_url) == (False, None)
         assert len(anki.calls) == 1
         assert "reference lookup failed for en/'bookshelfy'" in caplog.messages
 
@@ -1442,7 +1442,7 @@ async def test_closing_during_a_reference_lookup_is_not_taken_for_a_failed_looku
     finally:
         await asyncio.wait_for(pipeline.close(), timeout=5)
 
-    assert entry.status != "done"
+    assert entry.answer.status != "done"
 
 
 async def test_the_dictionary_is_asked_about_the_wording_the_note_carries(languages):
@@ -1478,7 +1478,7 @@ async def test_the_dictionary_is_asked_about_the_wording_the_note_carries(langua
 
         assert asked == ["receive"]
         assert searched == []
-        assert entry.not_in_references is False
+        assert entry.answer.not_in_references is False
     finally:
         await pipeline.close()
 
@@ -1513,7 +1513,7 @@ async def test_the_references_are_asked_about_a_headword_without_its_mark(langua
 
         assert [note.word for note, _deck, _audio in anki.calls] == ["Happy birthday!"]
         assert (asked, searched) == (["Happy birthday"], ["Happy birthday"])
-        assert entry.card_status == ADDED_STATUS
+        assert entry.answer.card_status == ADDED_STATUS
     finally:
         await pipeline.close()
 
@@ -1546,7 +1546,7 @@ async def test_a_typed_formula_is_carded_and_looked_up_with_the_comma_between_it
 
         assert [note.word for note, _deck, _audio in anki.calls] == ["nein, danke"]
         assert asked == ["nein, danke"]
-        assert (entry.card_status, entry.suggestion) == (ADDED_STATUS, None)
+        assert (entry.answer.card_status, entry.answer.suggestion) == (ADDED_STATUS, None)
     finally:
         await pipeline.close()
 
@@ -1561,7 +1561,7 @@ async def test_a_sense_chip_parts_translations_a_comma_runs_through_with_semicol
         entry = await pipeline.enqueue(languages["en"], "no, thanks", False, intent="unit")
         await pipeline.join()
 
-        assert [segment["reason"] for segment in entry.segments] == [
+        assert [segment["reason"] for segment in entry.answer.segments] == [
             "нет, спасибо; спасибо, не надо",
         ]
     finally:
@@ -1589,7 +1589,7 @@ async def test_an_unreachable_dictionary_says_nothing_about_the_word(languages):
         entry = await pipeline.enqueue(languages["en"], "petrichor", False, intent="unit")
         await pipeline.join()
 
-        assert entry.not_in_references is False
+        assert entry.answer.not_in_references is False
     finally:
         await pipeline.close()
 
@@ -1613,7 +1613,7 @@ async def test_a_text_answer_is_never_asked_about_in_a_dictionary(languages):
         await pipeline.join()
 
         assert asked == []
-        assert entry.not_in_references is False
+        assert entry.answer.not_in_references is False
     finally:
         await pipeline.close()
 
@@ -1634,8 +1634,8 @@ async def test_a_vouched_word_keeps_the_article_it_was_given(languages):
         entry = await pipeline.enqueue(languages["en"], "petrichor", False, intent="unit")
         await pipeline.join()
 
-        assert entry.card_status == ADDED_STATUS
-        assert "analysis" in entry.text
+        assert entry.answer.card_status == ADDED_STATUS
+        assert "analysis" in entry.answer.text
         assert [note.word for note, _deck, _audio in anki.calls] == ["petrichor"]
     finally:
         await pipeline.close()
@@ -1686,10 +1686,10 @@ async def test_context_sense_identifies_the_carded_chip_for_display(languages):
     assert note.word == "bank"
     assert note.sense == 1
     assert note.meaning.translations == ["берег"]
-    assert entry.segment_kind == "senses"
-    assert entry.carded_sense == 1
+    assert entry.answer.segment_kind == "senses"
+    assert entry.answer.carded_sense == 1
     assert entry.public()["carded_sense"] == 1
-    assert entry.segments == [
+    assert entry.answer.segments == [
         {
             "label": "bank",
             "reason": "банк",
@@ -1729,9 +1729,9 @@ async def test_one_meaning_keeps_the_context_example_and_all_four_cards(language
     )
 
     assert anki.calls[0][0].meaning.examples[0].text == "The bank opens at nine."
-    assert entry.card_status == ADDED_STATUS
-    assert entry.card_kinds == list(kinds)
-    assert entry.carded_sense == 0
+    assert entry.answer.card_status == ADDED_STATUS
+    assert entry.answer.card_kinds == list(kinds)
+    assert entry.answer.carded_sense == 0
 
 
 async def test_an_unusable_context_sense_falls_back_to_the_first(languages):
@@ -1772,8 +1772,8 @@ async def test_a_sense_sentence_within_the_context_bound_is_kept_exactly(languag
     entry = await stored_note(languages, answer, anki, intent="unit")
 
     assert 120 < len(long_example) <= 500
-    assert entry.segments[0]["context"] == long_example
-    assert entry.segments[1]["context"] == "We sat on the bank."
+    assert entry.answer.segments[0]["context"] == long_example
+    assert entry.answer.segments[1]["context"] == "We sat on the bank."
 
 
 async def test_a_sense_sentence_beyond_the_context_bound_falls_back_to_bare_lookup(
@@ -1806,7 +1806,7 @@ async def test_a_sense_sentence_beyond_the_context_bound_falls_back_to_bare_look
     )
 
     assert len(long_example) > 500
-    assert entry.segments[0]["context"] == ""
+    assert entry.answer.segments[0]["context"] == ""
 
 
 async def test_the_status_names_all_four_kinds_the_collection_made(languages):
@@ -1831,7 +1831,7 @@ async def test_the_status_names_all_four_kinds_the_collection_made(languages):
     done = [event for event in events if event.name == "done"][-1]
     assert done.data["card_status"] == "added"
     assert done.data["card_kinds"] == list(kinds)
-    assert entry.card_kinds == list(kinds)
+    assert entry.answer.card_kinds == list(kinds)
     assert entry.public()["card_kinds"] == list(kinds)
 
 
@@ -1901,9 +1901,9 @@ async def test_a_set_expression_makes_one_note_and_offers_its_component_words(la
         await pipeline.close()
 
     assert len(anki.calls) == 1
-    assert entry.segment_kind == "expression"
-    assert [segment["label"] for segment in entry.segments] == ["kick", "the", "bucket"]
-    assert {segment["context"] for segment in entry.segments} == {"Use kick the bucket now."}
+    assert entry.answer.segment_kind == "expression"
+    assert [segment["label"] for segment in entry.answer.segments] == ["kick", "the", "bucket"]
+    assert {segment["context"] for segment in entry.answer.segments} == {"Use kick the bucket now."}
 
 
 async def test_an_inflected_single_word_uses_the_returned_dictionary_headword(languages):
@@ -1924,8 +1924,8 @@ async def test_an_inflected_single_word_uses_the_returned_dictionary_headword(la
 
     assert [note.word for note, *_ in anki.calls] == ["одржавати"]
     assert entry.word == "одржава"
-    assert entry.card_status == ADDED_STATUS
-    assert entry.segment_kind == "senses"
+    assert entry.answer.card_status == ADDED_STATUS
+    assert entry.answer.segment_kind == "senses"
 
 
 async def test_lookup_only_skips_anki_and_reports_it_in_done(languages):
@@ -1946,8 +1946,8 @@ async def test_lookup_only_skips_anki_and_reports_it_in_done(languages):
             await pipeline.join()
             events = drain(subscriber)
         assert anki.calls == []
-        assert entry.card_status == LOOKUP_ONLY_STATUS
-        assert entry.no_audio is True
+        assert entry.answer.card_status == LOOKUP_ONLY_STATUS
+        assert entry.answer.no_audio is True
         assert events[-1].data["card_status"] == LOOKUP_ONLY_STATUS
         assert events[-1].data["no_audio"] is True
         assert events[-1].data["no_card_audio"] is False
@@ -1965,7 +1965,7 @@ async def test_lookup_only_unit_has_detail_but_no_card_to_rebuild(languages):
         entry = await pipeline.enqueue(languages["en"], "word", True)
         await pipeline.join()
 
-        assert entry.detail_available is True
+        assert entry.answer.detail_available is True
         with pytest.raises(BackendError, match="no card to rebuild"):
             await pipeline.request_rebuild(entry.entry_id)
     finally:
@@ -1989,8 +1989,8 @@ async def test_an_added_note_becomes_the_done_status(languages):
             events = drain(subscriber)
         assert len(anki.calls) == 1
         assert anki.calls[0][1] == "English::Vocabulary"
-        assert entry.card_status == ADDED_STATUS
-        assert entry.no_audio is True
+        assert entry.answer.card_status == ADDED_STATUS
+        assert entry.answer.no_audio is True
         assert events[-1].data["card_status"] == ADDED_STATUS
         assert events[-1].data["no_audio"] is True
     finally:
@@ -2015,9 +2015,9 @@ async def test_a_word_whose_rating_is_refused_finishes_with_its_answer_and_its_c
     try:
         entry = await pipeline.enqueue(languages["en"], "word", False)
         await pipeline.join()
-        assert entry.status == "done"
-        assert entry.text == "analysis"
-        assert entry.card_status == ADDED_STATUS
+        assert entry.answer.status == "done"
+        assert entry.answer.text == "analysis"
+        assert entry.answer.card_status == ADDED_STATUS
         assert len(anki.calls) == 1
     finally:
         await pipeline.close()
@@ -2063,8 +2063,8 @@ async def test_audio_is_speculative_used_once_and_attached_to_the_note(languages
 
         assert audio_calls == [("word", "en")]
         assert anki.calls[0][2] == audio_path
-        assert entry.audio_url == f"/api/audio/{audio_path.name}"
-        assert entry.card_status == ADDED_STATUS
+        assert entry.answer.audio_url == f"/api/audio/{audio_path.name}"
+        assert entry.answer.card_status == ADDED_STATUS
     finally:
         await pipeline.close()
 
@@ -2123,13 +2123,13 @@ async def test_card_audio_uses_the_returned_headword_without_replacing_pwa_audio
 
     assert sorted(audio_calls) == sorted(paths)
     assert entry.word == "gave up"
-    assert entry.audio_url == f"/api/audio/{submitted_audio.name}"
-    assert entry.context_audio_url == f"/api/audio/{context_audio.name}"
+    assert entry.answer.audio_url == f"/api/audio/{submitted_audio.name}"
+    assert entry.answer.context_audio_url == f"/api/audio/{context_audio.name}"
     note, _deck, stored_audio = anki.calls[0]
     assert note.word == "give up"
     assert stored_audio == card_audio
-    assert entry.no_audio is False
-    assert entry.no_card_audio is False
+    assert entry.answer.no_audio is False
+    assert entry.answer.no_card_audio is False
 
 
 async def test_three_hanging_audio_roles_use_one_shared_wait_budget(
@@ -2214,9 +2214,9 @@ async def test_three_hanging_audio_roles_use_one_shared_wait_budget(
     assert any(name.startswith("echo-words-context-audio-") for name in names)
     assert any(name.startswith("echo-words-card-audio-") for name in names)
     assert timeout == 4.25
-    assert entry.status == "done"
-    assert entry.no_audio is True
-    assert entry.no_card_audio is True
+    assert entry.answer.status == "done"
+    assert entry.answer.no_audio is True
+    assert entry.answer.no_card_audio is True
     assert anki.calls[0][2] is None
     consumed = [
         record
@@ -2256,7 +2256,7 @@ async def test_an_nfc_equivalent_headword_reuses_submitted_audio(languages, tmp_
         await pipeline.close()
 
     assert audio_calls == [decomposed]
-    assert entry.audio_url == f"/api/audio/{submitted_audio.name}"
+    assert entry.answer.audio_url == f"/api/audio/{submitted_audio.name}"
     note, _deck, stored_audio = anki.calls[0]
     assert note.word == composed
     assert stored_audio == submitted_audio
@@ -2307,7 +2307,7 @@ async def test_a_case_changed_headword_fetches_distinct_card_audio(languages, tm
         await pipeline.close()
 
     assert sorted(audio_calls) == ["Word", "word"]
-    assert entry.audio_url == f"/api/audio/{submitted_audio.name}"
+    assert entry.answer.audio_url == f"/api/audio/{submitted_audio.name}"
     assert anki.calls[0][2] == card_audio
 
 
@@ -2342,9 +2342,9 @@ async def test_returned_headword_audio_failure_is_distinct_from_submitted_audio_
     finally:
         await pipeline.close()
 
-    assert entry.audio_url == f"/api/audio/{submitted_audio.name}"
-    assert entry.no_audio is False
-    assert entry.no_card_audio is True
+    assert entry.answer.audio_url == f"/api/audio/{submitted_audio.name}"
+    assert entry.answer.no_audio is False
+    assert entry.answer.no_card_audio is True
     assert anki.calls[0][2] is None
 
 
@@ -2384,10 +2384,10 @@ async def test_delayed_headword_audio_cannot_hold_card_storage_or_done(languages
         await pipeline.close()
 
     assert card_cancelled.is_set()
-    assert entry.status == "done"
-    assert entry.card_status == ADDED_STATUS
-    assert entry.no_audio is False
-    assert entry.no_card_audio is True
+    assert entry.answer.status == "done"
+    assert entry.answer.card_status == ADDED_STATUS
+    assert entry.answer.no_audio is False
+    assert entry.answer.no_card_audio is True
     assert anki.calls[0][2] is None
 
 
@@ -2421,9 +2421,9 @@ async def test_failing_headword_tts_still_stores_and_finishes(languages, tmp_pat
     finally:
         await pipeline.close()
 
-    assert entry.status == "done"
-    assert entry.card_status == ADDED_STATUS
-    assert entry.no_card_audio is True
+    assert entry.answer.status == "done"
+    assert entry.answer.card_status == ADDED_STATUS
+    assert entry.answer.no_card_audio is True
     assert anki.calls[0][2] is None
 
 
@@ -2458,10 +2458,10 @@ async def test_audio_deadline_cancels_a_wedged_task_and_does_not_stall_done(lang
             events = drain(subscriber)
 
         assert cancelled.is_set()
-        assert entry.status == "done"
-        assert entry.audio_url is None
-        assert entry.card_status == CARD_FAILED_STATUS
-        assert entry.no_audio is True
+        assert entry.answer.status == "done"
+        assert entry.answer.audio_url is None
+        assert entry.answer.card_status == CARD_FAILED_STATUS
+        assert entry.answer.no_audio is True
         assert events[-1].data["audio_url"] is None
     finally:
         release.set()
@@ -2488,12 +2488,12 @@ async def test_a_misconfigured_note_type_is_a_clear_done_status_not_a_lost_answe
             await pipeline.join()
             events = drain(subscriber)
         expected = "note type EchoWords is misconfigured — fix or delete it in Anki"
-        assert entry.status == "done"
-        assert entry.text == "analysis"
-        assert entry.card_status == CARD_FAILED_STATUS
-        assert entry.card_error == expected
-        assert entry.carded_sense is None
-        assert len(entry.segments) == 1
+        assert entry.answer.status == "done"
+        assert entry.answer.text == "analysis"
+        assert entry.answer.card_status == CARD_FAILED_STATUS
+        assert entry.answer.card_error == expected
+        assert entry.answer.carded_sense is None
+        assert len(entry.answer.segments) == 1
         assert events[-1].data["card_status"] == CARD_FAILED_STATUS
         assert events[-1].data["card_error"] == expected
         assert events[-1].data["carded_sense"] is None
@@ -2518,7 +2518,7 @@ async def test_a_backend_error_publishes_the_latest_throttled_partial(languages)
             entry = await pipeline.enqueue(languages["en"], "word", False)
             await pipeline.join()
             events = drain(subscriber)
-        assert entry.text == "partial"
+        assert entry.answer.text == "partial"
         assert [event.data["text"] for event in events if event.name == "update"] == [
             "part",
             "partial",
@@ -2538,7 +2538,7 @@ async def test_a_paid_step_reset_discards_the_pool_partial_before_continuing(lan
             entry = await pipeline.enqueue(languages["en"], "word", False)
             await pipeline.join()
             events = drain(subscriber)
-        assert entry.text == "paid answer"
+        assert entry.answer.text == "paid answer"
         assert [event.name for event in events] == [
             "accepted",
             "update",
@@ -2604,13 +2604,13 @@ async def test_history_overflow_keeps_queued_entries_and_the_worker_alive(langua
         await pipeline.join()
 
         assert cascade.calls == ["en", "en"]
-        assert second.status == "done"
+        assert second.answer.status == "done"
         assert pipeline.recent() == [{**second.public(), "detail_pending": False}]
 
         third = await pipeline.enqueue(languages["en"], "third", False)
         await pipeline.join()
         assert cascade.calls == ["en", "en", "en"]
-        assert third.status == "done"
+        assert third.answer.status == "done"
         assert pipeline.recent() == [{**third.public(), "detail_pending": False}]
     finally:
         await pipeline.close()
@@ -2633,7 +2633,7 @@ async def test_reuse_updates_the_existing_entry_without_creating_another(languag
         assert reused is entry
         assert pipeline.recent() == [{**entry.public(), "detail_pending": False}]
         assert entry.word == "new"
-        assert entry.text == "new"
+        assert entry.answer.text == "new"
     finally:
         await pipeline.close()
 
@@ -2655,8 +2655,8 @@ async def test_reuse_supersedes_a_prior_job_while_it_is_still_queued(languages):
         assert cascade.calls == ["en"]
         assert "replacement" in cascade.prompts[0]
         assert entry.word == "replacement"
-        assert entry.text == "replacement answer"
-        assert entry.status == "done"
+        assert entry.answer.text == "replacement answer"
+        assert entry.answer.status == "done"
     finally:
         await pipeline.close()
 
@@ -2677,7 +2677,7 @@ async def test_reuse_stops_an_active_prior_job_from_publishing_stale_results(lan
         async with hub.subscribe() as subscriber:
             entry = await pipeline.enqueue(languages["en"], "old", False)
             await old_started.wait()
-            while entry.text != "old partial":
+            while entry.answer.text != "old partial":
                 await asyncio.sleep(0)
             drain(subscriber)
 
@@ -2692,8 +2692,8 @@ async def test_reuse_stops_an_active_prior_job_from_publishing_stale_results(lan
             events = drain(subscriber)
 
         assert entry.word == "replacement"
-        assert entry.text == "replacement answer"
-        assert entry.status == "done"
+        assert entry.answer.text == "replacement answer"
+        assert entry.answer.status == "done"
         assert [event.name for event in events] == ["reset", "accepted", "update", "done"]
         assert all(event.data.get("text") != "old partial" for event in events)
         assert cascade.calls == ["en", "en"]
@@ -2796,8 +2796,8 @@ async def test_a_rebuild_keeps_the_audio_of_the_unit_and_of_its_text(languages, 
         await pipeline.join()
 
         assert sorted(audio_calls) == sorted(["aufstehen", SENTENCE])
-        assert entry.audio_url == f"/api/audio/{unit_audio.name}"
-        assert entry.context_audio_url == f"/api/audio/{text_audio.name}"
+        assert entry.answer.audio_url == f"/api/audio/{unit_audio.name}"
+        assert entry.answer.context_audio_url == f"/api/audio/{text_audio.name}"
     finally:
         await pipeline.close()
 
@@ -2828,7 +2828,7 @@ async def test_rebuild_replaces_the_note_keeps_audio_and_reuses_the_entry(langua
         assert [call[2] for call in anki.calls] == [audio, audio]
         assert audio_calls == ["word"]
         assert pipeline.recent()[0]["entry_id"] == entry.entry_id
-        assert entry.text == "analysis for word"
+        assert entry.answer.text == "analysis for word"
         assert cascade.paid_calls == 1
     finally:
         await pipeline.close()
@@ -2904,18 +2904,18 @@ async def test_the_deeper_article_is_signed_by_the_model_that_wrote_it(settings,
     try:
         entry = await pipeline.enqueue(languages["en"], "word", False)
         await pipeline.join()
-        assert entry.model == "pool-model"
-        assert entry.detail_model is None
+        assert entry.answer.model == "pool-model"
+        assert entry.answer.detail_model is None
 
         await pipeline.request_detail(entry.entry_id)
         await pipeline.join()
     finally:
         await pipeline.close()
 
-    assert entry.detail_html == "<b>Deep</b>"
-    assert entry.detail_model == "gpt-mini"
+    assert entry.answer.detail_html == "<b>Deep</b>"
+    assert entry.answer.detail_model == "gpt-mini"
     # The analysis above it was not written by the paid model and does not claim to be.
-    assert entry.model == "pool-model"
+    assert entry.answer.model == "pool-model"
 
 
 async def test_detail_appends_is_cached_and_cuts_a_stray_card_block(languages):
@@ -2930,14 +2930,14 @@ async def test_detail_appends_is_cached_and_cuts_a_stray_card_block(languages):
     try:
         entry = await pipeline.enqueue(languages["en"], "word", False)
         await pipeline.join()
-        analysis = entry.text
-        audio = entry.audio_url
+        analysis = entry.answer.text
+        audio = entry.answer.audio_url
         await pipeline.request_detail(entry.entry_id)
         await pipeline.join()
 
-        assert entry.text == analysis
-        assert entry.audio_url == audio
-        assert entry.detail_html == "<b>Deep</b>&lt;script&gt;x&lt;/script&gt;"
+        assert entry.answer.text == analysis
+        assert entry.answer.audio_url == audio
+        assert entry.answer.detail_html == "<b>Deep</b>&lt;script&gt;x&lt;/script&gt;"
         cached = await pipeline.request_detail(entry.entry_id)
         assert cached["cached"] is True
         assert cascade.paid_calls == 1
@@ -3028,7 +3028,7 @@ async def test_detail_is_refused_when_a_completed_entry_has_no_parsed_shape(lang
         entry = await pipeline.enqueue(languages["en"], "word", False)
         await pipeline.join()
 
-        assert entry.shape is None
+        assert entry.answer.shape is None
         with pytest.raises(BackendError, match="no finished analysis to expand"):
             await pipeline.request_detail(entry.entry_id)
         assert cascade.paid_calls == 0
@@ -3149,7 +3149,7 @@ async def test_a_finished_answer_tells_the_page_what_its_deeper_article_asks_abo
             await pipeline.join()
             done = next(event for event in drain(subscriber) if event.name == "done")
 
-        assert entry.detail_word == "word"
+        assert entry.answer.detail_word == "word"
         assert done.data["detail_word"] == "word"
     finally:
         await pipeline.close()
@@ -3208,21 +3208,21 @@ async def test_correction_switch_is_reversible_and_the_entry_follows_its_latest_
         await pipeline.join()
         # The answer carded the spelling it analysed and named another one beside it,
         # so the switch is an offer rather than a question to answer first.
-        assert (entry.card_status, entry.suggestion) == (ADDED_STATUS, "Strasse")
-        assert entry.carded_sense == 0
-        entry.detail_html = "details for the carded spelling"
+        assert (entry.answer.card_status, entry.answer.suggestion) == (ADDED_STATUS, "Strasse")
+        assert entry.answer.carded_sense == 0
+        entry.answer.detail_html = "details for the carded spelling"
         await pipeline.request_switch(entry.entry_id)
         await pipeline.join()
 
         assert entry.word == "Strasse"
-        assert entry.suggestion == "Strase"
-        assert entry.detail_html == ""
+        assert entry.answer.suggestion == "Strase"
+        assert entry.answer.detail_html == ""
         assert pipeline.recent()[0]["entry_id"] == entry.entry_id
 
         await pipeline.request_switch(entry.entry_id)
         await pipeline.join()
         assert entry.word == "Strase"
-        assert entry.suggestion == "Strasse"
+        assert entry.answer.suggestion == "Strasse"
         assert anki.removed == []
         assert [(call[0], call[4]) for call in anki.replaced] == [
             (1, "one.mp3"),
@@ -3252,7 +3252,10 @@ async def test_a_switch_asks_about_a_suggestion_by_its_words_and_shows_it_as_wri
     try:
         entry = await pipeline.enqueue(languages["de"], "Gute Nact!", False, typed=True)
         await pipeline.join()
-        assert (entry.card_status, entry.suggestion) == (MISSPELLED_STATUS, "Gute Nacht!")
+        assert (entry.answer.card_status, entry.answer.suggestion) == (
+            MISSPELLED_STATUS,
+            "Gute Nacht!",
+        )
 
         await pipeline.request_switch(entry.entry_id)
         await pipeline.join()
@@ -3265,7 +3268,7 @@ async def test_a_switch_asks_about_a_suggestion_by_its_words_and_shows_it_as_wri
             unit_intent=True,
         )
         assert [note.word for note, _deck, _audio in anki.calls] == ["Gute Nacht!"]
-        assert (entry.word, entry.shown_spelling, entry.suggestion) == (
+        assert (entry.word, entry.answer.shown_spelling, entry.answer.suggestion) == (
             "Gute Nacht!",
             "Gute Nacht!",
             "Gute Nact!",
@@ -3332,7 +3335,7 @@ async def test_switch_cancels_in_flight_detail_before_it_can_repopulate_the_entr
         async with hub.subscribe() as subscriber:
             await pipeline.request_detail(entry.entry_id)
             await detail_started.wait()
-            while entry.detail_html != "old spelling detail":
+            while entry.answer.detail_html != "old spelling detail":
                 await asyncio.sleep(0)
             drain(subscriber)
 
@@ -3342,7 +3345,7 @@ async def test_switch_cancels_in_flight_detail_before_it_can_repopulate_the_entr
             events = drain(subscriber)
 
         assert entry.word == "receive"
-        assert entry.detail_html == ""
+        assert entry.answer.detail_html == ""
         reset_index = next(index for index, event in enumerate(events) if event.name == "reset")
         assert all(event.name != "detail" for event in events[reset_index + 1 :])
     finally:
@@ -3362,7 +3365,7 @@ async def test_lookup_switch_stays_cardless(languages):
         await pipeline.request_switch(entry.entry_id)
         await pipeline.join()
         assert entry.lookup_only is True
-        assert entry.card_status.startswith(LOOKUP_ONLY_STATUS)
+        assert entry.answer.card_status.startswith(LOOKUP_ONLY_STATUS)
         assert anki.calls == []
     finally:
         await pipeline.close()
@@ -3397,16 +3400,16 @@ async def test_a_switch_that_stores_nothing_keeps_the_note_and_the_audio_it_had(
     try:
         entry = await pipeline.enqueue(languages["de"], "Strase", False)
         await pipeline.join()
-        assert (entry.card_status, entry.suggestion) == (ADDED_STATUS, "Strasse")
+        assert (entry.answer.card_status, entry.answer.suggestion) == (ADDED_STATUS, "Strasse")
 
         await pipeline.request_switch(entry.entry_id)
         await pipeline.join()
 
-        assert entry.card_status == CARD_FAILED_STATUS
-        assert entry.card_kept is True
-        assert entry.carded_sense is None
+        assert entry.answer.card_status == CARD_FAILED_STATUS
+        assert entry.answer.card_kept is True
+        assert entry.answer.carded_sense is None
         assert anki.removed == []
-        assert entry.audio_file == audio.name
+        assert entry.answer.audio_file == audio.name
         assert audio.exists()
     finally:
         await pipeline.close()
@@ -3427,12 +3430,12 @@ async def test_a_switch_over_an_uncarded_answer_gives_the_entry_its_first_note(l
     try:
         entry = await pipeline.enqueue(languages["en"], "recieve", False)
         await pipeline.join()
-        assert entry.card_status == MISSPELLED_STATUS
+        assert entry.answer.card_status == MISSPELLED_STATUS
 
         await pipeline.request_switch(entry.entry_id)
         await pipeline.join()
 
-        assert entry.card_status == ADDED_STATUS
+        assert entry.answer.card_status == ADDED_STATUS
         assert anki.replaced == []
         assert await pipeline.delete_card(entry.entry_id) == "receive"
         assert anki.removed == [(7, "media.mp3")]
@@ -3450,8 +3453,8 @@ async def test_a_corrected_lookup_still_says_which_word_it_analysed(languages):
         entry = await pipeline.enqueue(languages["en"], "recieve", True)
         await pipeline.join()
 
-        assert entry.card_status == LOOKUP_ONLY_STATUS
-        assert entry.analysed_as == "receive"
+        assert entry.answer.card_status == LOOKUP_ONLY_STATUS
+        assert entry.answer.analysed_as == "receive"
     finally:
         await pipeline.close()
 
@@ -3488,9 +3491,9 @@ async def test_delete_card_removes_the_note_and_its_media_and_keeps_the_recordin
         assert anki.removed == [(7, "media.mp3")]
         assert submitted.exists()
         assert headword.exists()
-        assert pipeline.history.entries[entry.entry_id].card_status == DELETED_STATUS
+        assert pipeline.history.entries[entry.entry_id].answer.card_status == DELETED_STATUS
         # The word is still on the screen, so it is still readable and still audible.
-        assert pipeline.history.entries[entry.entry_id].audio_file == submitted.name
+        assert pipeline.history.entries[entry.entry_id].answer.audio_file == submitted.name
         # The control kept nothing to delete a second time, and says so rather than
         # answering a confirmed deletion with silence.
         with pytest.raises(BackendError, match="nothing to delete"):
@@ -3524,9 +3527,9 @@ async def test_a_corrected_misspelling_is_spoken_as_the_headword(languages, tmp_
         entry = await pipeline.enqueue(languages["de"], "uber", False, intent="unit")
         await pipeline.join()
 
-        assert entry.analysed_as == "über"
-        assert entry.audio_file == headword.name
-        assert pipeline.history.entries[entry.entry_id].audio_file == headword.name
+        assert entry.answer.analysed_as == "über"
+        assert entry.answer.audio_file == headword.name
+        assert pipeline.history.entries[entry.entry_id].answer.audio_file == headword.name
     finally:
         await pipeline.close()
 
@@ -3569,9 +3572,9 @@ async def test_a_switch_keeps_the_recording_a_second_entry_is_still_playing(
         await pipeline.request_switch(first.entry_id)
         await pipeline.join()
 
-        assert first.audio_file == corrected.name
+        assert first.answer.audio_file == corrected.name
         assert misspelled.exists()
-        assert pipeline.history.entries[second.entry_id].audio_file == misspelled.name
+        assert pipeline.history.entries[second.entry_id].answer.audio_file == misspelled.name
     finally:
         await pipeline.close()
 
@@ -3615,7 +3618,7 @@ async def test_delete_card_leaves_the_recording_a_running_answer_was_handed(
 
         finish.set()
         await pipeline.join()
-        assert pipeline.history.entries[second.entry_id].audio_file == shared.name
+        assert pipeline.history.entries[second.entry_id].answer.audio_file == shared.name
     finally:
         finish.set()
         await pipeline.close()
@@ -3636,7 +3639,7 @@ async def test_delete_card_on_an_entry_that_carded_nothing_says_so(languages):
         with pytest.raises(BackendError, match="nothing to delete"):
             await pipeline.delete_card(entry.entry_id)
         assert anki.removed == []
-        assert pipeline.history.entries[entry.entry_id].card_status == LOOKUP_ONLY_STATUS
+        assert pipeline.history.entries[entry.entry_id].answer.card_status == LOOKUP_ONLY_STATUS
     finally:
         await pipeline.close()
 
@@ -3748,12 +3751,12 @@ async def test_running_text_is_voiced_whole_and_still_makes_no_card(languages, t
 
         assert audio_calls == [(SENTENCE, "de")]
         assert anki.calls == []
-        assert entry.card_status == TEXT_STATUS
-        assert entry.no_audio is False
-        assert entry.audio_url == f"/api/audio/{spoken.name}"
-        assert entry.context_audio_url is None
+        assert entry.answer.card_status == TEXT_STATUS
+        assert entry.answer.no_audio is False
+        assert entry.answer.audio_url == f"/api/audio/{spoken.name}"
+        assert entry.answer.context_audio_url is None
         assert entry.lookup_only is False
-        assert entry.suggestion is None
+        assert entry.answer.suggestion is None
     finally:
         await pipeline.close()
 
@@ -3768,9 +3771,9 @@ async def test_a_text_that_cannot_be_voiced_says_so(languages):
         entry = await pipeline.enqueue(languages["de"], SENTENCE, False)
         await pipeline.join()
 
-        assert entry.card_status == TEXT_STATUS
-        assert entry.no_audio is True
-        assert entry.audio_url is None
+        assert entry.answer.card_status == TEXT_STATUS
+        assert entry.answer.no_audio is True
+        assert entry.answer.audio_url is None
     finally:
         await pipeline.close()
 
@@ -3810,11 +3813,11 @@ async def test_a_unit_taken_from_a_text_is_voiced_beside_the_whole_text(language
         assert sorted(audio_calls) == sorted([("aufstehen", "de"), (SENTENCE, "de")])
         # Only the unit is carded, so only the unit's audio may reach the note.
         assert anki.calls[0][2] == unit_audio
-        assert entry.audio_url == f"/api/audio/{unit_audio.name}"
-        assert entry.context_audio_url == f"/api/audio/{text_audio.name}"
-        assert entry.card_status == ADDED_STATUS
-        assert events[-1].data["context_audio_url"] == entry.context_audio_url
-        assert entry.public()["context_audio_url"] == entry.context_audio_url
+        assert entry.answer.audio_url == f"/api/audio/{unit_audio.name}"
+        assert entry.answer.context_audio_url == f"/api/audio/{text_audio.name}"
+        assert entry.answer.card_status == ADDED_STATUS
+        assert events[-1].data["context_audio_url"] == entry.answer.context_audio_url
+        assert entry.public()["context_audio_url"] == entry.answer.context_audio_url
     finally:
         await pipeline.close()
 
@@ -3845,7 +3848,7 @@ async def test_a_context_that_is_the_word_itself_is_not_voiced_twice(languages, 
         await pipeline.join()
 
         assert audio_calls == [("aufstehen", "de")]
-        assert entry.context_audio_url is None
+        assert entry.answer.context_audio_url is None
     finally:
         await pipeline.close()
 
@@ -3880,7 +3883,7 @@ async def test_segments_reach_the_done_event_and_the_history(languages):
             {"label": "sechs", "reason": "", "context": SENTENCE, "surface": ""},
             {"label": "auf", "reason": "", "context": SENTENCE, "surface": ""},
         ]
-        assert entry.segments == suggested
+        assert entry.answer.segments == suggested
         assert events[-1].data["segments"] == suggested
         assert entry.public()["segments"] == suggested
         assert entry.public()["segment_kind"] == "text"
@@ -3908,14 +3911,14 @@ async def test_a_trap_free_text_offers_every_word_and_still_rates_as_good(
         )
         await pipeline.join()
 
-        assert [segment["label"] for segment in entry.segments] == [
+        assert [segment["label"] for segment in entry.answer.segments] == [
             "Heute",
             "ist",
             "das",
             "Wetter",
             "schön",
         ]
-        assert entry.card_status == TEXT_STATUS
+        assert entry.answer.card_status == TEXT_STATUS
         assert completion.scores == [1.0]
     finally:
         await pipeline.close()
@@ -3929,8 +3932,8 @@ async def test_an_unparsable_text_payload_rates_as_a_failure_without_losing_the_
         entry = await pipeline.enqueue(languages["de"], SENTENCE, False)
         await pipeline.join()
 
-        assert entry.text == "<b>Разбор</b> текста."
-        assert entry.segments == []
+        assert entry.answer.text == "<b>Разбор</b> текста."
+        assert entry.answer.segments == []
         assert completion.scores == [0.0]
     finally:
         await pipeline.close()
@@ -3955,7 +3958,7 @@ async def test_an_unusable_internal_label_does_not_erase_a_surface_combination(l
         )
         await pipeline.join()
 
-        assert [segment["label"] for segment in entry.segments] == [
+        assert [segment["label"] for segment in entry.answer.segments] == [
             "Он",
             "јавити се",
             "ми",
@@ -3985,9 +3988,9 @@ async def test_deep_translation_uses_the_exact_live_sentence_without_card_contro
     try:
         entry = await pipeline.enqueue(languages["de"], SENTENCE, False)
         await pipeline.join()
-        assert entry.detail_available is True
-        assert entry.detail_word == SENTENCE
-        assert entry.card_status == TEXT_STATUS
+        assert entry.answer.detail_available is True
+        assert entry.answer.detail_word == SENTENCE
+        assert entry.answer.card_status == TEXT_STATUS
 
         with pytest.raises(BackendError, match="nothing to rebuild"):
             await pipeline.request_rebuild(entry.entry_id)
@@ -3997,7 +4000,7 @@ async def test_deep_translation_uses_the_exact_live_sentence_without_card_contro
         restored = DetailSubject(languages["en"], "house", "")
         queued = await pipeline.request_detail(entry.entry_id, restored=restored)
         await streaming.wait()
-        assert entry.detail_html == "<b>Перевод</b>"
+        assert entry.answer.detail_html == "<b>Перевод</b>"
         assert await pipeline.request_detail(entry.entry_id) == queued
         assert queued == {"entry_id": entry.entry_id, "queued": True}
         release.set()
@@ -4014,8 +4017,8 @@ async def test_deep_translation_uses_the_exact_live_sentence_without_card_contro
             "detail_html": "<b>Перевод</b> и разбор.",
             "cached": True,
         }
-        assert entry.card_status == TEXT_STATUS
-        assert entry.text == "Он встаёт каждое утро в шесть."
+        assert entry.answer.card_status == TEXT_STATUS
+        assert entry.answer.text == "Он встаёт каждое утро в шесть."
         assert anki.calls == []
     finally:
         release.set()
@@ -4092,9 +4095,9 @@ async def test_an_answer_whose_card_block_is_broken_keeps_its_analysis_on_the_pa
     finally:
         await pipeline.close()
     assert anki.calls == []
-    assert entry.card_status == CARD_FAILED_STATUS
-    assert entry.model == "pool-model"
-    assert entry.text == "analysis"
+    assert entry.answer.card_status == CARD_FAILED_STATUS
+    assert entry.answer.model == "pool-model"
+    assert entry.answer.text == "analysis"
     assert handle.scores == [0.0]
     assert cascade.broker.direct_calls == []
     # Nothing was cleared, because nothing replaced it.
@@ -4128,7 +4131,7 @@ async def test_unit_intent_rejecting_a_text_verdict_leaves_the_card_failed(
 
     assert handle.scores == [0.0]
     assert cascade.broker.direct_calls == []
-    assert entry.card_status == CARD_FAILED_STATUS
+    assert entry.answer.card_status == CARD_FAILED_STATUS
     assert anki.calls == []
 
 
@@ -4157,7 +4160,7 @@ async def test_an_answer_that_ignores_the_context_in_its_examples_still_cards(
     finally:
         await pipeline.close()
 
-    assert entry.card_status == ADDED_STATUS
+    assert entry.answer.card_status == ADDED_STATUS
     assert cascade.broker.direct_calls == []
     note = anki.calls[0][0]
     assert note.meaning.examples[0].text == context
@@ -4181,8 +4184,8 @@ async def test_a_broken_card_block_stands_when_no_paid_model_can_replace_it(sett
         await pipeline.close()
     assert anki.calls == []
     assert cascade.broker.direct_calls == []
-    assert entry.card_status == CARD_FAILED_STATUS
-    assert entry.no_audio is True
+    assert entry.answer.card_status == CARD_FAILED_STATUS
+    assert entry.answer.no_audio is True
     assert handle.scores == [0.0]
 
 
@@ -4224,8 +4227,8 @@ async def test_a_failed_card_offers_the_paid_answer_and_asking_for_it_makes_the_
     try:
         entry = await pipeline.enqueue(languages["en"], "word", False)
         await pipeline.join()
-        assert entry.card_status == CARD_FAILED_STATUS
-        assert entry.paid_answer_available is True
+        assert entry.answer.card_status == CARD_FAILED_STATUS
+        assert entry.answer.paid_answer_available is True
         assert anki.calls == []
 
         await pipeline.request_rebuild(entry.entry_id)
@@ -4235,7 +4238,7 @@ async def test_a_failed_card_offers_the_paid_answer_and_asking_for_it_makes_the_
 
     assert cascade.broker.direct_calls == ["gpt-fast"]
     assert [note.word for note, _deck, _audio in anki.calls] == ["word"]
-    assert entry.card_status == ADDED_STATUS
+    assert entry.answer.card_status == ADDED_STATUS
 
 
 async def test_a_carded_entry_is_not_offered_the_paid_answer_a_failed_one_is(
@@ -4252,8 +4255,8 @@ async def test_a_carded_entry_is_not_offered_the_paid_answer_a_failed_one_is(
     finally:
         await pipeline.close()
 
-    assert entry.card_status == ADDED_STATUS
-    assert entry.paid_answer_available is False
+    assert entry.answer.card_status == ADDED_STATUS
+    assert entry.answer.paid_answer_available is False
 
 
 async def test_a_card_block_the_paid_model_breaks_too_ends_the_request(settings, languages):
@@ -4277,8 +4280,8 @@ async def test_a_card_block_the_paid_model_breaks_too_ends_the_request(settings,
     assert anki.calls == []
     assert cascade.broker.direct_calls == ["gpt-fast"]
     assert cascade.calls_today == 1
-    assert entry.card_status == CARD_FAILED_STATUS
-    assert entry.no_audio is True
+    assert entry.answer.card_status == CARD_FAILED_STATUS
+    assert entry.answer.no_audio is True
 
 
 async def test_an_oversized_paid_answer_cannot_card_its_bounded_prefix(settings, languages):
@@ -4299,9 +4302,9 @@ async def test_an_oversized_paid_answer_cannot_card_its_bounded_prefix(settings,
         await pipeline.close()
 
     assert anki.calls == []
-    assert len(entry.text) <= MAX_COMPLETE_ANSWER_CHARS
-    assert entry.shape is None
-    assert entry.card_status == CARD_FAILED_STATUS
+    assert len(entry.answer.text) <= MAX_COMPLETE_ANSWER_CHARS
+    assert entry.answer.shape is None
+    assert entry.answer.card_status == CARD_FAILED_STATUS
 
 
 async def test_a_rebuild_keeps_the_card_audio_of_a_headword_it_did_not_change(
@@ -4451,11 +4454,15 @@ async def test_a_forced_reverse_cards_the_first_equivalent_and_offers_the_others
         ]
         # From here the entry is the one a tap on a chip for "table" would have made.
         assert [note.word for note, _deck, _audio in anki.calls] == ["table"]
-        assert (entry.word, entry.shown_spelling, entry.typed_word) == ("table", "table", "стол")
-        assert (entry.card_status, entry.context) == (ADDED_STATUS, TABLE[1])
-        assert (entry.segment_kind, entry.segments) == ("equivalents", chips(DESK))
-        assert entry.carded_sense is None
-        assert entry.detail_word == "table"
+        assert (entry.word, entry.answer.shown_spelling, entry.typed_word) == (
+            "table",
+            "table",
+            "стол",
+        )
+        assert (entry.answer.card_status, entry.context) == (ADDED_STATUS, TABLE[1])
+        assert (entry.answer.segment_kind, entry.answer.segments) == ("equivalents", chips(DESK))
+        assert entry.answer.carded_sense is None
+        assert entry.answer.detail_word == "table"
         # The typed target word is never spoken in the tab's voice.
         assert spoken == ["table", TABLE[1]]
         assert REVERSE_MARK in cascade.prompts[0]
@@ -4516,8 +4523,8 @@ async def test_a_single_equivalent_keeps_the_sense_chips_of_its_own_article(lang
         )
         await pipeline.join()
 
-        assert entry.segment_kind == "senses"
-        assert [chip["label"] for chip in entry.segments] == ["table"]
+        assert entry.answer.segment_kind == "senses"
+        assert [chip["label"] for chip in entry.answer.segments] == ["table"]
     finally:
         await pipeline.close()
 
@@ -4539,7 +4546,7 @@ async def test_a_lookup_only_reverse_finds_the_word_and_makes_no_card(languages)
         )
         await pipeline.join()
 
-        assert (entry.word, entry.card_status) == ("table", LOOKUP_ONLY_STATUS)
+        assert (entry.word, entry.answer.card_status) == ("table", LOOKUP_ONLY_STATUS)
         assert anki.calls == []
     finally:
         await pipeline.close()
@@ -4572,17 +4579,17 @@ async def test_a_rebuild_and_a_switch_of_a_reversed_entry_keep_the_other_equival
             reverse="forced",
         )
         await pipeline.join()
-        assert (entry.card_status, entry.suggestion) == (ADDED_STATUS, "Strasse")
-        assert entry.segments == chips(gasse)
+        assert (entry.answer.card_status, entry.answer.suggestion) == (ADDED_STATUS, "Strasse")
+        assert entry.answer.segments == chips(gasse)
 
         await pipeline.request_rebuild(entry.entry_id)
         await pipeline.join()
-        assert (entry.segment_kind, entry.segments) == ("equivalents", chips(gasse))
+        assert (entry.answer.segment_kind, entry.answer.segments) == ("equivalents", chips(gasse))
 
         await pipeline.request_switch(entry.entry_id)
         await pipeline.join()
         assert entry.word == "Strasse"
-        assert (entry.segment_kind, entry.segments) == ("equivalents", chips(gasse))
+        assert (entry.answer.segment_kind, entry.answer.segments) == ("equivalents", chips(gasse))
         # What the reader typed still heads the entry after the switch.
         assert entry.typed_word == "улица"
         assert [prompt.count(REVERSE_MARK) for prompt in cascade.prompts] == [1, 0, 0, 0]
@@ -4613,9 +4620,9 @@ async def test_an_equivalent_the_judgement_refuses_is_withheld_and_the_others_st
         )
         await pipeline.join()
 
-        assert (entry.card_status, entry.text) == (UNATTESTED_STATUS, "")
-        assert (entry.segment_kind, entry.segments) == ("equivalents", chips(DESK))
-        assert entry.reverse_offered is False
+        assert (entry.answer.card_status, entry.answer.text) == (UNATTESTED_STATUS, "")
+        assert (entry.answer.segment_kind, entry.answer.segments) == ("equivalents", chips(DESK))
+        assert entry.answer.reverse_offered is False
         assert anki.calls == []
     finally:
         await pipeline.close()
@@ -4653,8 +4660,8 @@ async def test_a_forced_reverse_of_no_word_says_so_and_stores_nothing(languages)
 
         # A reader who asked for the target reading is not handed the tab's one instead.
         assert (done.name, done.data["card_status"]) == ("done", REVERSE_NOT_A_WORD_STATUS)
-        assert (entry.action, entry.word) == (REVERSE_NOT_A_WORD_STATUS, "фывапр")
-        assert (entry.status, entry.text, entry.segments) == ("done", "", [])
+        assert (entry.answer.action, entry.word) == (REVERSE_NOT_A_WORD_STATUS, "фывапр")
+        assert (entry.answer.status, entry.answer.text, entry.answer.segments) == ("done", "", [])
         assert anki.calls == []
         assert spoken == []
         assert len(cascade.prompts) == 1
@@ -4683,8 +4690,12 @@ async def test_a_reversed_sentence_goes_down_the_text_path_as_its_translation(la
         await pipeline.join()
 
         assert (entry.word, entry.typed_word) == ("I am going home.", "я иду домой")
-        assert (entry.card_status, entry.shape, entry.segment_kind) == (TEXT_STATUS, "text", "text")
-        assert [chip["label"] for chip in entry.segments] == ["I", "am", "going", "home"]
+        assert (entry.answer.card_status, entry.answer.shape, entry.answer.segment_kind) == (
+            TEXT_STATUS,
+            "text",
+            "text",
+        )
+        assert [chip["label"] for chip in entry.answer.segments] == ["I", "am", "going", "home"]
         assert 'Analyse this submitted text: "I am going home."' in cascade.prompts[1]
         assert "submission_language" not in cascade.prompts[1]
         assert spoken == ["I am going home."]
@@ -4724,7 +4735,7 @@ async def test_a_reverse_answer_the_pool_cannot_make_usable_is_bought(languages)
             f"{entry.entry_id}-reverse",
             f"{entry.entry_id}-reverse-paid",
         ]
-        assert (entry.word, entry.card_status) == ("table", ADDED_STATUS)
+        assert (entry.word, entry.answer.card_status) == ("table", ADDED_STATUS)
     finally:
         await pipeline.close()
 
@@ -4747,7 +4758,7 @@ async def test_a_reverse_no_model_can_answer_fails_the_entry(languages):
             last = drain(subscriber)[-1]
 
         assert last == Event("error", {"entry_id": entry.entry_id, "code": ANALYSIS_FAILED_CODE})
-        assert (entry.status, entry.word) == ("error", "стол")
+        assert (entry.answer.status, entry.word) == ("error", "стол")
         assert cascade.paid_calls == 0
     finally:
         await pipeline.close()
@@ -4768,7 +4779,7 @@ async def test_a_reverse_the_pool_never_answers_fails_the_entry(languages):
         await pipeline.join()
 
         # The cascade already stepped up inside that call, so there is no second purchase.
-        assert entry.status == "error"
+        assert entry.answer.status == "error"
         assert cascade.paid_calls == 0
     finally:
         await pipeline.close()
@@ -4800,7 +4811,7 @@ async def test_a_silent_pool_is_stepped_up_inside_the_reverse_call(settings, lan
 
     assert cascade.broker.direct_calls == ["gpt-fast"]
     assert cascade.calls_today == 1
-    assert (entry.word, entry.card_status) == ("table", ADDED_STATUS)
+    assert (entry.word, entry.answer.card_status) == ("table", ADDED_STATUS)
 
 
 async def test_a_paid_reverse_nobody_can_read_is_not_bought_a_second_time(settings, languages):
@@ -4824,7 +4835,7 @@ async def test_a_paid_reverse_nobody_can_read_is_not_bought_a_second_time(settin
         await pipeline.close()
 
     assert cascade.broker.direct_calls == ["gpt-fast"]
-    assert (entry.status, entry.word) == ("error", "стол")
+    assert (entry.answer.status, entry.word) == ("error", "стол")
 
 
 async def test_an_unreadable_pool_reverse_is_rated_down_and_replaced_by_a_paid_one(
@@ -4853,7 +4864,7 @@ async def test_an_unreadable_pool_reverse_is_rated_down_and_replaced_by_a_paid_o
 
     assert unreadable.scores == [0.0]
     assert cascade.broker.direct_calls == ["gpt-fast"]
-    assert (entry.word, entry.card_status) == ("table", ADDED_STATUS)
+    assert (entry.word, entry.answer.card_status) == ("table", ADDED_STATUS)
 
 
 MAIN_MODEL = "google-gemini-3.5-flash-lite"
@@ -4900,7 +4911,7 @@ async def test_a_reverse_another_pool_model_answered_is_bought_from_the_paid_mod
 
     assert cascade.broker.direct_calls == ["gpt-fast"]
     assert cascade.calls_today == 1
-    assert (entry.word, entry.card_status) == ("table", ADDED_STATUS)
+    assert (entry.word, entry.answer.card_status) == ("table", ADDED_STATUS)
     assert [note.word for note, _deck, _audio in anki.calls] == ["table"]
     # The rating is the language's, shared with the article, so the answer keeps it.
     assert other.scores == [1.0]
@@ -4942,7 +4953,7 @@ async def test_a_reverse_another_pool_model_answered_stands_when_the_paid_step_i
         await pipeline.close()
 
     assert cascade.broker.direct_calls == []
-    assert (entry.word, entry.card_status) == ("table", ADDED_STATUS)
+    assert (entry.word, entry.answer.card_status) == ("table", ADDED_STATUS)
     assert not any("the paid model answers" in message for message in caplog.messages)
 
 
@@ -4983,7 +4994,7 @@ async def test_a_set_aside_reverse_stands_when_the_paid_model_gives_none(
         await pipeline.close()
 
     assert cascade.broker.direct_calls == ["gpt-fast"]
-    assert (entry.word, entry.card_status) == ("table", ADDED_STATUS)
+    assert (entry.word, entry.answer.card_status) == ("table", ADDED_STATUS)
     assert (
         f"the pool answer from {OTHER_MODEL} stands for the reverse lookup for en:"
         " the paid model gave none"
@@ -5026,7 +5037,7 @@ async def test_a_reverse_a_main_pool_model_answered_buys_nothing(
         await pipeline.close()
 
     assert cascade.broker.direct_calls == []
-    assert (entry.word, entry.card_status) == ("table", ADDED_STATUS)
+    assert (entry.word, entry.answer.card_status) == ("table", ADDED_STATUS)
 
 
 async def test_only_typed_input_is_asked_which_language_it_is_in(languages):
@@ -5042,7 +5053,10 @@ async def test_only_typed_input_is_asked_which_language_it_is_in(languages):
 
         assert "submission_language" in cascade.prompts[0]
         assert "submission_language" not in cascade.prompts[1]
-        assert (typed_entry.card_status, chip.card_status) == (ADDED_STATUS, ADDED_STATUS)
+        assert (typed_entry.answer.card_status, chip.answer.card_status) == (
+            ADDED_STATUS,
+            ADDED_STATUS,
+        )
     finally:
         await pipeline.close()
 
@@ -5067,9 +5081,13 @@ async def test_a_refused_word_the_answer_names_the_targets_is_looked_up_in_rever
             await pipeline.join()
             events = drain(subscriber)
 
-        assert (entry.word, entry.typed_word, entry.card_status) == ("grad", "город", ADDED_STATUS)
+        assert (entry.word, entry.typed_word, entry.answer.card_status) == (
+            "grad",
+            "город",
+            ADDED_STATUS,
+        )
         assert [note.word for note, _deck, _audio in anki.calls] == ["grad"]
-        assert entry.reverse_offered is False
+        assert entry.answer.reverse_offered is False
         # The tab's own answer about «город» was withheld throughout, and dropped.
         assert [event.data["text"] for event in events if event.name == "update"] == ["analysis"]
         assert cascade.trace_ids == [entry.entry_id, f"{entry.entry_id}-reverse", entry.entry_id]
@@ -5088,7 +5106,11 @@ async def test_a_vouched_word_stays_the_tabs_whatever_language_the_answer_names(
         entry = await pipeline.enqueue(languages["sr"], "врач", False, **typed())
         await pipeline.join()
 
-        assert (entry.word, entry.typed_word, entry.card_status) == ("врач", None, ADDED_STATUS)
+        assert (entry.word, entry.typed_word, entry.answer.card_status) == (
+            "врач",
+            None,
+            ADDED_STATUS,
+        )
         assert len(cascade.prompts) == 1
     finally:
         await pipeline.close()
@@ -5111,7 +5133,7 @@ async def test_a_target_reading_never_reverses_an_alphabet_the_target_does_not_w
         )
         await pipeline.join()
 
-        assert (entry.card_status, entry.typed_word) == (UNATTESTED_STATUS, None)
+        assert (entry.answer.card_status, entry.typed_word) == (UNATTESTED_STATUS, None)
         assert len(cascade.prompts) == 1
     finally:
         await pipeline.close()
@@ -5142,7 +5164,7 @@ async def test_text_the_answer_names_the_targets_is_translated_without_a_judgeme
             events = drain(subscriber)
 
         assert (entry.word, entry.typed_word) == ("Idemo kući.", "мы идём домой")
-        assert (entry.card_status, entry.text) == (TEXT_STATUS, "Мы идём домой.")
+        assert (entry.answer.card_status, entry.answer.text) == (TEXT_STATUS, "Мы идём домой.")
         assert cascade.attested == []
         resets = [event.data for event in events if event.name == "reset"]
         assert (resets[-1]["word"], resets[-1]["requested_shape"]) == ("Idemo kući.", None)
@@ -5173,7 +5195,7 @@ async def test_a_target_reading_no_lookup_confirms_leaves_the_answer_in_hand(lan
         await pipeline.join()
 
         assert [note.word for note, _deck, _audio in anki.calls] == ["још"]
-        assert (entry.card_status, entry.typed_word) == (ADDED_STATUS, None)
+        assert (entry.answer.card_status, entry.typed_word) == (ADDED_STATUS, None)
         assert len(cascade.prompts) == 2
     finally:
         await pipeline.close()
@@ -5190,8 +5212,8 @@ async def test_a_refusal_the_lookup_already_answered_is_not_offered_the_lookup_a
         entry = await pipeline.enqueue(languages["sr"], "фывапр", False, **typed())
         await pipeline.join()
 
-        assert entry.card_status == UNATTESTED_STATUS
-        assert entry.reverse_offered is False
+        assert entry.answer.card_status == UNATTESTED_STATUS
+        assert entry.answer.reverse_offered is False
     finally:
         await pipeline.close()
 
@@ -5214,8 +5236,8 @@ async def test_a_lookup_the_line_asked_for_is_never_bought(settings, languages):
         await pipeline.close()
 
     assert cascade.broker.direct_calls == []
-    assert (entry.card_status, entry.word) == (UNATTESTED_STATUS, "город")
-    assert entry.reverse_offered is True
+    assert (entry.answer.card_status, entry.word) == (UNATTESTED_STATUS, "город")
+    assert entry.answer.reverse_offered is True
 
 
 async def test_a_lookup_the_line_asked_for_is_not_bought_from_a_silent_pool(settings, languages):
@@ -5236,8 +5258,8 @@ async def test_a_lookup_the_line_asked_for_is_not_bought_from_a_silent_pool(sett
         await pipeline.close()
 
     assert cascade.broker.direct_calls == []
-    assert (entry.card_status, entry.word) == (UNATTESTED_STATUS, "город")
-    assert entry.reverse_offered is True
+    assert (entry.answer.card_status, entry.word) == (UNATTESTED_STATUS, "город")
+    assert entry.answer.reverse_offered is True
     # The tab's own answer is the language's last call, and it was answered.
     assert cascade.last_calls["sr"].ok is True
 
@@ -5289,14 +5311,14 @@ async def test_a_last_resort_lookup_another_pool_model_answered_is_dropped(
     dropped = f"the last-resort reverse lookup for sr is dropped: the pool answer came from {model}"
     assert cascade.broker.direct_calls == []
     if reversed_:
-        assert (entry.word, entry.card_status, entry.reverse_offered) == (
+        assert (entry.word, entry.answer.card_status, entry.answer.reverse_offered) == (
             "grad",
             ADDED_STATUS,
             False,
         )
         assert dropped not in caplog.messages
     else:
-        assert (entry.word, entry.card_status, entry.reverse_offered) == (
+        assert (entry.word, entry.answer.card_status, entry.answer.reverse_offered) == (
             "город",
             UNATTESTED_STATUS,
             True,
@@ -5331,7 +5353,11 @@ async def test_input_in_another_of_the_readers_languages_moves_to_its_tab(langua
 
         moved = [event.data for event in events if event.name == "moved"]
         assert moved == [{"entry_id": entry.entry_id, "lang": "de", "language": "Deutsch"}]
-        assert (entry.lang, entry.language, entry.card_status) == ("de", "Deutsch", ADDED_STATUS)
+        assert (entry.lang, entry.language, entry.answer.card_status) == (
+            "de",
+            "Deutsch",
+            ADDED_STATUS,
+        )
         assert [(note.word, deck) for note, deck, _audio in anki.calls] == [
             ("Haus", "German::Vocabulary"),
         ]
@@ -5371,7 +5397,7 @@ async def test_a_moved_word_and_one_waiting_on_its_new_tab_keep_their_own_notes(
         await pipeline.join()
 
         assert (moved.lang, later.lang) == ("de", "de")
-        assert (moved.card_status, later.card_status) == (ADDED_STATUS, ADDED_STATUS)
+        assert (moved.answer.card_status, later.answer.card_status) == (ADDED_STATUS, ADDED_STATUS)
         assert [(note.word, deck) for note, deck, _audio in anki.calls] == [
             ("Haus", "German::Vocabulary"),
             ("Tisch", "German::Vocabulary"),
@@ -5379,7 +5405,10 @@ async def test_a_moved_word_and_one_waiting_on_its_new_tab_keep_their_own_notes(
 
         await pipeline.delete_card(moved.entry_id)
         assert anki.removed == [(7, "haus.mp3")]
-        assert (moved.card_status, later.card_status) == (DELETED_STATUS, ADDED_STATUS)
+        assert (moved.answer.card_status, later.answer.card_status) == (
+            DELETED_STATUS,
+            ADDED_STATUS,
+        )
         await pipeline.delete_card(later.entry_id)
         assert anki.removed == [(7, "haus.mp3"), (8, "tisch.mp3")]
     finally:
@@ -5411,7 +5440,11 @@ async def test_croatian_named_by_the_answer_is_serbian_to_the_reader_of_a_serbia
         )
         await pipeline.join()
 
-        assert (entry.lang, entry.card_status, entry.foreign_language) == ("sr", ADDED_STATUS, None)
+        assert (entry.lang, entry.answer.card_status, entry.answer.foreign_language) == (
+            "sr",
+            ADDED_STATUS,
+            None,
+        )
     finally:
         await pipeline.close()
 
@@ -5439,7 +5472,11 @@ async def test_the_serbian_tabs_own_wording_stays_whatever_standard_it_is_named_
         )
         await pipeline.join()
 
-        assert (entry.lang, entry.card_status, entry.foreign_language) == ("sr", ADDED_STATUS, None)
+        assert (entry.lang, entry.answer.card_status, entry.answer.foreign_language) == (
+            "sr",
+            ADDED_STATUS,
+            None,
+        )
         assert len(cascade.prompts) == 1
     finally:
         await pipeline.close()
@@ -5524,12 +5561,16 @@ async def test_input_in_a_language_no_tab_teaches_is_translated_and_nothing_more
             await pipeline.join()
             done = drain(subscriber)[-1]
 
-        assert (entry.card_status, entry.action) == (FOREIGN_STATUS, FOREIGN_STATUS)
-        assert (entry.foreign_language, entry.text) == ("fr", "analysis")
+        assert (entry.answer.card_status, entry.answer.action) == (FOREIGN_STATUS, FOREIGN_STATUS)
+        assert (entry.answer.foreign_language, entry.answer.text) == ("fr", "analysis")
         assert (done.data["foreign_language"], done.data["text"]) == ("fr", "analysis")
-        assert (entry.segments, entry.shape, entry.suggestion) == ([], None, None)
-        assert (entry.audio_url, entry.no_audio) == (None, False)
-        assert (entry.detail_available, entry.paid_answer_available) == (False, False)
+        assert (entry.answer.segments, entry.answer.shape, entry.answer.suggestion) == (
+            [],
+            None,
+            None,
+        )
+        assert (entry.answer.audio_url, entry.answer.no_audio) == (None, False)
+        assert (entry.answer.detail_available, entry.answer.paid_answer_available) == (False, False)
         assert entry.lang == "en"
         assert anki.calls == []
     finally:
@@ -5567,7 +5608,7 @@ async def test_a_typed_word_the_tab_refuses_is_offered_the_target_reading(
             await pipeline.join()
             done = drain(subscriber)[-1]
 
-        assert entry.reverse_offered is offered
+        assert entry.answer.reverse_offered is offered
         assert done.data["reverse_offered"] is offered
     finally:
         await pipeline.close()
@@ -5591,22 +5632,22 @@ async def test_a_misspelling_the_answer_corrects_and_cards_is_not_offered_the_lo
         entry = await pipeline.enqueue(languages["sr"], "кнйига", False, **typed())
         await pipeline.join()
 
-        assert (entry.card_status, entry.reverse_offered) == (ADDED_STATUS, False)
+        assert (entry.answer.card_status, entry.answer.reverse_offered) == (ADDED_STATUS, False)
     finally:
         await pipeline.close()
 
 
 def test_a_new_run_of_an_entry_withdraws_the_offer_and_keeps_what_was_typed(languages):
     entry = Entry("one", "sr", "grad", typed_word="город", read_as="город")
-    entry.reverse_offered = True
-    entry.foreign_language = "fr"
+    entry.answer.reverse_offered = True
+    entry.answer.foreign_language = "fr"
 
     for kind in ("switch", "rebuild"):
         WordPipeline._reset_reused_entry(entry, languages["sr"], "grad", False, "", kind)
 
-        assert (entry.reverse_offered, entry.foreign_language) == (False, None)
+        assert (entry.answer.reverse_offered, entry.answer.foreign_language) == (False, None)
         assert (entry.typed_word, entry.read_as) == ("город", "город")
-        entry.reverse_offered = True
+        entry.answer.reverse_offered = True
 
 
 def cited_card(word, citation, **fields):
@@ -5648,7 +5689,7 @@ async def test_a_noun_is_carded_in_its_citation_and_rebuilt_by_its_headword(lang
         ("Hund", "der Hund"),
     ]
     assert cascade.prompts[1] == build_prompt(languages["de"], "Hund", "Russian", unit_intent=True)
-    assert entry.analysed_as is None
+    assert entry.answer.analysed_as is None
 
 
 async def test_an_answer_that_cites_nothing_cards_the_plain_headword(languages):
@@ -5673,7 +5714,7 @@ async def test_an_answer_that_cites_nothing_cards_the_plain_headword(languages):
     finally:
         await pipeline.close()
 
-    assert entry.card_status == ADDED_STATUS
+    assert entry.answer.card_status == ADDED_STATUS
     assert [note.card_word for note, _deck, _audio in anki.calls] == ["Hund"]
 
 
@@ -5726,8 +5767,8 @@ async def test_a_corrected_noun_is_named_as_its_card_prints_it(languages):
     finally:
         await pipeline.close()
 
-    assert entry.card_status == ADDED_STATUS
-    assert (entry.analysed_as, entry.analysed_as_card) == ("Hund", "der Hund")
+    assert entry.answer.card_status == ADDED_STATUS
+    assert (entry.answer.analysed_as, entry.answer.analysed_as_card) == ("Hund", "der Hund")
     assert [note.card_word for note, _deck, _audio in anki.calls] == ["der Hund"]
 
 
@@ -5747,10 +5788,10 @@ async def test_a_misspelled_noun_typed_with_its_article_is_kept_off_the_deck(
     finally:
         await pipeline.close()
 
-    assert (entry.card_status, entry.action) == (MISSPELLED_STATUS, "misspelled")
+    assert (entry.answer.card_status, entry.answer.action) == (MISSPELLED_STATUS, "misspelled")
     assert anki.calls == []
-    assert entry.suggestion == "die Straße"
-    assert (entry.analysed_as, entry.analysed_as_card) == (None, None)
+    assert entry.answer.suggestion == "die Straße"
+    assert (entry.answer.analysed_as, entry.answer.analysed_as_card) == (None, None)
     assert len(cascade.attested) == 1
 
 
@@ -5773,9 +5814,13 @@ async def test_a_noun_typed_with_the_wrong_gender_is_carded_with_the_right_one(
     finally:
         await pipeline.close()
 
-    assert entry.card_status == ADDED_STATUS
+    assert entry.answer.card_status == ADDED_STATUS
     assert [(note.word, note.card_word) for note, *_ in anki.calls] == [("Hund", "der Hund")]
-    assert (entry.suggestion, entry.analysed_as, entry.typo_suspected) == (None, None, False)
+    assert (entry.answer.suggestion, entry.answer.analysed_as, entry.answer.typo_suspected) == (
+        None,
+        None,
+        False,
+    )
 
 
 async def test_a_french_noun_typed_with_its_article_is_carded_once_and_announced_nowhere(
@@ -5803,9 +5848,9 @@ async def test_a_french_noun_typed_with_its_article_is_carded_once_and_announced
     finally:
         await pipeline.close()
 
-    assert entry.card_status == ADDED_STATUS
+    assert entry.answer.card_status == ADDED_STATUS
     assert [(note.word, note.card_word) for note, *_ in anki.calls] == [("maison", "la maison")]
-    assert (entry.analysed_as, entry.typo_suspected) == (None, False)
+    assert (entry.answer.analysed_as, entry.answer.typo_suspected) == (None, False)
 
 
 async def test_a_recorded_noun_typed_with_its_article_is_about_its_bare_headword(languages):
@@ -5827,4 +5872,4 @@ async def test_a_recorded_noun_typed_with_its_article_is_about_its_bare_headword
 
     ((note, _deck, _audio),) = anki.calls
     assert (note.word, note.card_word) == ("Hund", "der Hund")
-    assert (entry.analysed_as, entry.typo_suspected) == (None, False)
+    assert (entry.answer.analysed_as, entry.answer.typo_suspected) == (None, False)

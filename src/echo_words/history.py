@@ -12,26 +12,19 @@ type SegmentKind = Literal["text", "expression", "senses", "equivalents"]
 
 
 @dataclass
-class Entry:
-    """One submitted word, updated in place throughout its lifetime."""
+class Answer:
+    """Everything one run of an entry produces, and the only definition of it."""
 
-    entry_id: str
-    lang: str
-    word: str
     action: str = "pending"
-    analysis_html: str = ""
+    text: str = ""
     audio_file: str | None = None
     context_audio_file: str | None = None
     suggestion: str | None = None
     shown_spelling: str = ""
-    context: str = ""
     detail_html: str = ""
     # The deeper article is a second answer from a second model, and it is signed by
     # the model that wrote it rather than by the one that wrote the analysis above it.
     detail_model: str | None = None
-    created_at: datetime | None = None
-    language: str = ""
-    lookup_only: bool = False
     shape: AnswerKind | None = None
     segments: list[dict] = field(default_factory=list)
     segment_kind: SegmentKind | None = None
@@ -70,28 +63,10 @@ class Entry:
     # The analysis reads and only the card behind it failed. Whether to spend a paid
     # call on a second opinion is the reader's decision, so the entry offers it.
     paid_answer_available: bool = False
-    # What the reader typed in the target language, when the entry is about the source
-    # word found for it; and the target word it was read as, where that is another one.
-    typed_word: str | None = None
-    read_as: str | None = None
     # The tab's language refused the typed word, so it may be a target word instead.
     reverse_offered: bool = False
     # The code of the language the answer says the input is in, when no tab teaches it.
     foreign_language: str | None = None
-
-    def __post_init__(self) -> None:
-        if not self.shown_spelling:
-            self.shown_spelling = self.word
-        if self.created_at is None:
-            self.created_at = datetime.now(tz=UTC)
-
-    @property
-    def text(self) -> str:
-        return self.analysis_html
-
-    @text.setter
-    def text(self, value: str) -> None:
-        self.analysis_html = value
 
     @property
     def audio_url(self) -> str | None:
@@ -110,13 +85,39 @@ class Entry:
         return "done"
 
     def public(self) -> dict[str, object]:
+        """The answer as every page is told it, live or recovered."""
         value = asdict(self)
-        value["created_at"] = self.created_at.isoformat() if self.created_at else None
-        value["text"] = self.analysis_html
+        # The page is given where to play a recording, never the name of its file.
+        del value["audio_file"], value["context_audio_file"]
         value["audio_url"] = self.audio_url
         value["context_audio_url"] = self.context_audio_url
         value["status"] = self.status
         return value
+
+
+@dataclass
+class Entry:
+    """One submission: what it is about, and the answer its latest run has given."""
+
+    entry_id: str
+    lang: str
+    word: str
+    context: str = ""
+    created_at: datetime = field(default_factory=lambda: datetime.now(tz=UTC))
+    language: str = ""
+    lookup_only: bool = False
+    # What the reader typed in the target language, when the entry is about the source
+    # word found for it; and the target word it was read as, where that is another one.
+    typed_word: str | None = None
+    read_as: str | None = None
+    answer: Answer = field(default_factory=Answer)
+
+    def public(self) -> dict[str, object]:
+        """One flat record: the page never sees that the answer is kept apart."""
+        value = asdict(self)
+        del value["answer"]
+        value["created_at"] = self.created_at.isoformat()
+        return {**value, **self.answer.public()}
 
 
 class History:
@@ -156,7 +157,9 @@ class History:
         for entry_id in self.order:
             by_lang.setdefault(self.entries[entry_id].lang, []).append(entry_id)
         for ids in by_lang.values():
-            terminal = (entry_id for entry_id in ids if self.entries[entry_id].action != "pending")
+            terminal = (
+                entry_id for entry_id in ids if self.entries[entry_id].answer.action != "pending"
+            )
             for expired in islice(terminal, max(len(ids) - self.limit, 0)):
                 self.order.remove(expired)
                 self.entries.pop(expired, None)
