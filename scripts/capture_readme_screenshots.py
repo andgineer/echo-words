@@ -70,7 +70,6 @@ WORD_ENTRY = {
         "ContextRecognition",
         "ContextProduction",
     ],
-    "detail_available": True,
 }
 
 SENTENCE = "Ich traf ihn gestern, weil er mir das Buch zurückgeben wollte."
@@ -104,7 +103,6 @@ TEXT_ENTRY = {
     "segment_kind": "text",
     "card_status": "text",
     "card_kinds": [],
-    "detail_available": True,
     "detail_word": SENTENCE,
 }
 
@@ -142,7 +140,6 @@ SERBIAN_ENTRY = {
         "ContextRecognition",
         "ContextProduction",
     ],
-    "detail_available": True,
 }
 
 # The PWA keeps its history on the device, and reads this localStorage copy when

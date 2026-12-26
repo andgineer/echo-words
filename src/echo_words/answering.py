@@ -550,8 +550,3 @@ class Answering:
             "error",
             {"entry_id": entry.entry_id, "code": ANALYSIS_FAILED_CODE},
         )
-
-
-def _kept_previous_note(job: Job, stored: StoreResult) -> bool:
-    """A job meant to replace a note stored none, so the note it had still stands."""
-    return job.replace_note_id is not None and stored.note_id is None
