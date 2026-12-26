@@ -10,20 +10,18 @@ from dataclasses import dataclass, replace
 from html import escape, unescape
 from typing import Any, Literal
 
-from echo_words.languages import (
-    DEFAULT_TARGET_LANGUAGE,
+from echo_words.languages import DEFAULT_TARGET_LANGUAGE, Language
+from echo_words.sanitizer import normalize_emphasis, sanitize_html
+from echo_words.scripts import fold_for_match, sentence_is_source_language
+from echo_words.segments import Segment, fill_text_segments, parse_component_segments
+from echo_words.wording import (
     SOURCE_TOKEN,
-    Language,
-    fold_for_match,
     plain_unit,
-    sentence_is_source_language,
     split_words,
     unit_wording,
     validate_word,
     without_word_commas,
 )
-from echo_words.sanitizer import normalize_emphasis, sanitize_html
-from echo_words.segments import Segment, fill_text_segments, parse_component_segments
 
 MAX_EXAMPLES_PER_MEANING = 2
 type AnswerKind = Literal["unit", "text"]

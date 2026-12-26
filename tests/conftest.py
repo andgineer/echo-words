@@ -48,7 +48,7 @@ _DEFAULT_BEHAVIOR_BY_FILE: dict[str, tuple[str, str, str | None]] = {
     "test_echo_words.py": (_PLATFORM, "Configuration and lifecycle", "CLI startup"),
     "test_i18n.py": (_PLATFORM, "Interface language", None),
     "test_language_catalog.py": (_VOCABULARY, "Input and languages", "Language directory"),
-    "test_languages.py": (_VOCABULARY, "Input and languages", None),
+    "test_languages.py": (_VOCABULARY, "Input and languages", "Language configuration"),
     "test_llm_backend.py": (_VOCABULARY, "LLM cascade", "Free pool attempt"),
     "test_llmbroker_contract.py": (_VOCABULARY, "LLM cascade", "llmbroker contract"),
     "test_logs.py": (_PLATFORM, "Configuration and lifecycle", "Service log"),
@@ -70,10 +70,12 @@ _DEFAULT_BEHAVIOR_BY_FILE: dict[str, tuple[str, str, str | None]] = {
     "test_release_workflows.py": (_PLATFORM, "Health and deployment", "Release pipeline"),
     "test_reverse_lookup.py": (_VOCABULARY, "Answer delivery", "Reverse lookup"),
     "test_sanitizer.py": (_PLATFORM, "Answer delivery", "Safe answer HTML"),
+    "test_scripts.py": (_VOCABULARY, "Input and languages", "Input validation"),
     "test_segments.py": (_VOCABULARY, "Answer delivery", "Suggested units"),
     "test_submissions.py": (_VOCABULARY, "Input and languages", "Input validation"),
     "test_swap_prep.py": (_PLATFORM, "Health and deployment", "Production deployment"),
     "test_tasks.py": (_PLATFORM, "Health and deployment", "Production deployment"),
+    "test_wording.py": (_VOCABULARY, "Input and languages", "Input validation"),
     "test_tier_screen.py": (_VOCABULARY, "LLM cascade", "Paid tier screen"),
 }
 
@@ -169,24 +171,6 @@ _STORY_BY_FILE_AND_TEST: dict[tuple[str, str], str] = {
     ("test_backend.py", "test_calls_today_rolls_over_in_utc_when_read"): ("Daily paid-call cap"),
 }
 
-_LANGUAGE_CONFIG_TESTS = frozenset(
-    {
-        "test_load_languages_indexes_by_code",
-        "test_load_languages_keeps_optional_fields",
-        "test_load_languages_ignores_unknown_keys",
-        "test_a_table_naming_the_old_dictionary_key_keeps_its_recordings",
-        "test_an_old_table_with_no_accent_derives_the_prefix_that_serves_each_language",
-        "test_an_old_english_table_keeps_the_accent_it_named",
-        "test_a_recordings_prefix_of_its_own_outranks_the_old_dictionary_key",
-        "test_a_recordings_prefix_round_trips_through_the_editor",
-        "test_missing_file_is_a_config_error",
-        "test_broken_toml_is_a_config_error",
-        "test_table_without_languages_is_a_config_error",
-        "test_missing_required_field_is_a_config_error",
-        "test_unknown_script_is_a_config_error",
-    },
-)
-
 _NORMALIZATION_TESTS = frozenset(
     {
         "test_normalize_submission_strips_the_lookup_shortcut",
@@ -256,13 +240,8 @@ def _allure_behavior(request: pytest.FixtureRequest) -> None:
 
     epic, feature, default_story = behavior
     story = _STORY_BY_FILE_AND_TEST.get((filename, test_name), default_story)
-    if filename == "test_languages.py":
-        if test_name in _LANGUAGE_CONFIG_TESTS:
-            story = "Language configuration"
-        elif test_name in _NORMALIZATION_TESTS:
-            story = "Input normalization"
-        else:
-            story = "Input validation"
+    if filename == "test_wording.py" and test_name in _NORMALIZATION_TESTS:
+        story = "Input normalization"
 
     allure.dynamic.epic(epic)
     allure.dynamic.feature(feature)

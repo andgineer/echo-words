@@ -13,8 +13,9 @@ from echo_words.card import (
     parse_answer_payload,
     same_wording,
 )
-from echo_words.languages import Language, unit_context
+from echo_words.languages import Language
 from echo_words.prompt import extract_answer
+from echo_words.wording import unit_context
 
 # Every distinct answer the pool gave in production to the chip `bis gleich` tapped under
 # the text `Bis gleich!`, each of which the card refused while that text was its context.

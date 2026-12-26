@@ -26,7 +26,7 @@ import one_note_bench as bench
 from llmbroker import AsyncBroker
 from reverse_items import OFFER_WORDS
 
-from echo_words.languages import _SERBIAN_LATIN
+from echo_words.scripts import _SERBIAN_LATIN
 
 ARMS = ("typed", "latin")
 _CYRILLIC = re.compile("[Ѐ-ӿ]")

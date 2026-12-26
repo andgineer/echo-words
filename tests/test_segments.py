@@ -4,11 +4,16 @@ from pathlib import Path
 import pytest
 
 from echo_words.card import ParsedText
+from echo_words.languages import Language
 from echo_words.prompt import extract_answer
+from echo_words.scripts import fold_for_match
 from echo_words.segments import (
     Segment,
     fill_text_segments,
     parse_component_segments,
+    reflexive_forms,
+    reflexive_markers,
+    unit_excluded_words,
 )
 
 # Pool answers copied verbatim from the bench's recorded runs, each naming the chip it pins.
@@ -372,3 +377,17 @@ def test_a_combination_that_leaves_a_word_of_the_text_keeps_the_text(languages, 
 
     assert chip.context == recorded["submitted"]
     assert all(segment.context == recorded["submitted"] for segment in single)
+
+
+def test_serbian_closed_class_words_are_listed_once_in_the_script_matching_folds_to(languages):
+    excluded = unit_excluded_words(languages["sr"])
+
+    assert {fold_for_match(word, languages["sr"]) for word in ("не", "није", "да")} <= excluded
+
+
+def test_a_language_without_closed_class_data_gets_no_boundary_repair():
+    language = Language(code="fr", name="Français", deck="Deck", script="latin")
+
+    assert unit_excluded_words(language) == frozenset()
+    assert reflexive_forms(language) == frozenset()
+    assert reflexive_markers(language) == frozenset()

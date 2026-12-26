@@ -7,8 +7,8 @@ from contextlib import aclosing
 from echo_words.backend import Cascade, Completion
 from echo_words.broker import BackendError
 from echo_words.jobs import Job
-from echo_words.languages import plain_unit
 from echo_words.prompt import ReverseAnswer, build_reverse_prompt, parse_reverse
+from echo_words.wording import plain_unit
 
 logger = logging.getLogger(__name__)
 

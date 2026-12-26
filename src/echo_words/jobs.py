@@ -7,8 +7,9 @@ from typing import Literal
 
 from echo_words.card import AnswerKind
 from echo_words.history import Entry
-from echo_words.languages import Language, unit_wording
+from echo_words.languages import Language
 from echo_words.segments import Segment
+from echo_words.wording import unit_wording
 
 # Codes, not sentences: the client owns every user-facing wording, so a
 # stored entry re-renders in whatever interface language is picked later.

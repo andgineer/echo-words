@@ -18,13 +18,9 @@ from echo_words.broker import BackendError
 from echo_words.config import Settings
 from echo_words.events import EventHub
 from echo_words.jobs import RequestExpiredError
-from echo_words.languages import (
-    MAX_CONTEXT_LENGTH,
-    MAX_TEXT_LENGTH,
-    MAX_WORD_LENGTH,
-    load_languages,
-)
+from echo_words.languages import load_languages
 from echo_words.prompt import CARD_DELIMITER, build_prompt
+from echo_words.wording import MAX_CONTEXT_LENGTH, MAX_TEXT_LENGTH, MAX_WORD_LENGTH
 
 
 class BlockingHandle:

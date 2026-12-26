@@ -14,8 +14,9 @@ from echo_words.backend import Cascade, PaidRefusedError
 from echo_words.broker import BackendError
 from echo_words.card import AnswerKind
 from echo_words.i18n import message
-from echo_words.languages import Language, sanitize_context
+from echo_words.languages import Language
 from echo_words.prompt import Chip, Exchange, FollowUpMaterial, build_follow_up_prompt
+from echo_words.wording import sanitize_context
 
 MAX_QUESTION_CHARS = 1_000
 # Several times a card, its deeper article and a long conversation (under 10 000).

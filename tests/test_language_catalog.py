@@ -8,7 +8,8 @@ from echo_words.language_catalog import (
     VOUCHED,
     catalog_language,
 )
-from echo_words.languages import _ALLOWED_SCRIPTS, _BEYOND_LATIN, _CODE_PATTERN, _alphabet
+from echo_words.languages import _CODE_PATTERN, ALLOWED_SCRIPTS
+from echo_words.scripts import _BEYOND_LATIN, _alphabet
 
 
 def test_every_code_is_one_the_editor_would_accept():
@@ -19,7 +20,7 @@ def test_every_code_is_one_the_editor_would_accept():
 def test_every_script_is_one_the_input_validator_can_check():
     """A language whose writing it cannot read would refuse every word submitted."""
     for entry in CATALOG:
-        assert entry.script in _ALLOWED_SCRIPTS, entry.code
+        assert entry.script in ALLOWED_SCRIPTS, entry.code
 
 
 def test_no_code_is_listed_twice():

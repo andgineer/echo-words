@@ -5,17 +5,9 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
-from echo_words.languages import (
-    MAX_WORD_LENGTH,
-    Language,
-    fold_for_match,
-    reflexive_forms,
-    reflexive_markers,
-    split_words,
-    unit_context,
-    unit_excluded_words,
-    validate_word,
-)
+from echo_words.languages import Language
+from echo_words.scripts import fold_for_match
+from echo_words.wording import MAX_WORD_LENGTH, split_words, unit_context, validate_word
 
 MAX_SURFACE_LENGTH = 120
 MAX_REASON_LENGTH = 200
@@ -23,6 +15,39 @@ MIN_COMBINATION_WORDS = 2
 # Enough of a shared prefix to recognize an inflected form of a word the dictionary
 # form names: `bojim`/`bojati`, `изненадио`/`изненадити`, `looking`/`look`.
 MIN_SHARED_STEM = 3
+
+# Closed-class material a dictionary unit never carries, and the reflexive marker a
+# unit's dictionary form names. Serbian is listed in Latin only: `fold_for_match`
+# folds its Cyrillic onto Latin before any of these are consulted. A language absent
+# here gets no repair, which is why an operator may add one without touching this.
+_UNIT_EXCLUDED = {
+    "en": frozenset({"not", "never", "is", "are", "was", "were", "am", "be", "been", "being"}),
+    "de": frozenset({"nicht", "nie", "niemals"}),
+    "sr": frozenset({"ne", "nije", "da"}),
+}
+_REFLEXIVE_FORMS = {
+    "de": frozenset({"mich", "dich", "sich", "uns", "euch"}),
+    "sr": frozenset({"se"}),
+}
+_REFLEXIVE_MARKERS = {
+    "de": frozenset({"sich"}),
+    "sr": frozenset({"se"}),
+}
+
+
+def unit_excluded_words(language: Language) -> frozenset[str]:
+    """Folded words a dictionary unit does not carry: negation, subordinators, copulas."""
+    return _UNIT_EXCLUDED.get(language.code, frozenset())
+
+
+def reflexive_forms(language: Language) -> frozenset[str]:
+    """Folded reflexive pronouns as running text spells them."""
+    return _REFLEXIVE_FORMS.get(language.code, frozenset())
+
+
+def reflexive_markers(language: Language) -> frozenset[str]:
+    """Folded reflexive markers as a dictionary form spells them."""
+    return _REFLEXIVE_MARKERS.get(language.code, frozenset())
 
 
 class SegmentParseError(ValueError):

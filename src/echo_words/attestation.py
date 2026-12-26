@@ -6,9 +6,9 @@ from contextlib import aclosing, suppress
 from echo_words.backend import Cascade
 from echo_words.broker import BackendError
 from echo_words.jobs import Job
-from echo_words.languages import unit_wording
 from echo_words.prompt import Verdict, build_attestation_prompt, parse_attestation
 from echo_words.recordings import cancel_task
+from echo_words.wording import unit_wording
 
 # How long the judgement may still take once the article is complete. It is one line
 # and normally lands long before; past this the answer stands unjudged rather than the

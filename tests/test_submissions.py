@@ -5,13 +5,14 @@ from uuid import UUID
 
 import pytest
 
-from echo_words.languages import MAX_CONTEXT_LENGTH, MAX_TEXT_LENGTH, MAX_WORD_LENGTH, Language
+from echo_words.languages import Language
 from echo_words.submissions import (
     Submission,
     SubmissionRefusedError,
     SubmissionRegistry,
     read_submission,
 )
+from echo_words.wording import MAX_CONTEXT_LENGTH, MAX_TEXT_LENGTH, MAX_WORD_LENGTH
 
 
 @pytest.mark.anyio

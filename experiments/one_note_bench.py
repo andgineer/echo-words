@@ -120,13 +120,11 @@ from echo_words.follow_up import (  # noqa: E402
     reading_text,
 )
 from echo_words.language_catalog import catalog_language  # noqa: E402
-from echo_words.languages import (  # noqa: E402
-    Language,
-    fold_for_match,
-    load_languages,
+from echo_words.languages import Language, load_languages  # noqa: E402
+from echo_words.scripts import fold_for_match, sentence_is_source_language  # noqa: E402
+from echo_words.wording import (  # noqa: E402
     plain_text,
     plain_unit,
-    sentence_is_source_language,
     split_words,
     unit_context,
     validate_text,

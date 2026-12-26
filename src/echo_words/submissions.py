@@ -10,14 +10,14 @@ from uuid import UUID
 
 from echo_words.history import Entry
 from echo_words.i18n import DEFAULT_LOCALE, message
-from echo_words.languages import (
+from echo_words.languages import Language
+from echo_words.scripts import script_route
+from echo_words.wording import (
     MAX_TEXT_LENGTH,
-    Language,
     normalize_submission,
     plain_text,
     plain_unit,
     sanitize_context,
-    script_route,
     split_words,
     unit_context,
     validate_text,

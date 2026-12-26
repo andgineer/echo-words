@@ -21,7 +21,7 @@ import httpx
 import one_note_bench as bench
 from backend_bench import load_keys
 
-from echo_words.languages import fold_for_match
+from echo_words.scripts import fold_for_match
 from echo_words.prompt import parse_reverse
 
 MODEL = "jev-1.13.0"

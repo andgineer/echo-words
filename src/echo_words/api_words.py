@@ -29,9 +29,9 @@ from echo_words.follow_up import (
 )
 from echo_words.i18n import message, pick_locale
 from echo_words.jobs import DetailSubject, RequestExpiredError
-from echo_words.languages import MAX_CONTEXT_LENGTH, MAX_TEXT_LENGTH, sanitize_context
 from echo_words.prompt import MAX_COMPLETE_ANSWER_CHARS, Chip, Exchange
 from echo_words.submissions import ReverseReading, SubmissionRefusedError, read_submission
+from echo_words.wording import MAX_CONTEXT_LENGTH, MAX_TEXT_LENGTH, sanitize_context
 
 # Transport guards only, kept far above the real limits so that the short
 # localized hints stay the rejection a user actually meets.

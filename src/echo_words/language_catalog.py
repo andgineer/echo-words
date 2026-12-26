@@ -7,7 +7,7 @@ tables, and the name is what the prompt calls the source language. Neither is a
 free-text box.
 
 Only Latin- and Cyrillic-script languages are listed, because those are the
-scripts the input validator can check (``languages._ALLOWED_SCRIPTS``); a
+scripts the input validator can check (``languages.ALLOWED_SCRIPTS``); a
 language whose writing it cannot read would refuse every word submitted to it.
 
 ``name`` is the endonym, which is what reaches the prompt and labels the

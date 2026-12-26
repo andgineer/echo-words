@@ -23,8 +23,9 @@ import lameenc  # pyrefly: ignore[missing-import] - compiled extension has no ty
 from echo_words.__about__ import USER_AGENT
 from echo_words.config import Settings
 from echo_words.config import settings as default_settings
-from echo_words.languages import Language, plain_unit
+from echo_words.languages import Language
 from echo_words.voices import PIPER_VOICES, PiperVoiceFiles, VoiceFile
+from echo_words.wording import plain_unit
 
 HTTP_TIMEOUT_SECONDS = 10
 RECORDING_TIMEOUT_SECONDS = 3

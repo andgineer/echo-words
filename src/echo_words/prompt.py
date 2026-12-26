@@ -22,16 +22,9 @@ from echo_words.card import (
 )
 from echo_words.i18n import message
 from echo_words.language_catalog import catalog_language_named
-from echo_words.languages import (
-    DEFAULT_TARGET_LANGUAGE,
-    MAX_CONTEXT_LENGTH,
-    Language,
-    fold_for_match,
-    plain_unit,
-    sentence_is_source_language,
-    validate_text,
-    validate_word,
-)
+from echo_words.languages import DEFAULT_TARGET_LANGUAGE, Language
+from echo_words.scripts import fold_for_match, sentence_is_source_language
+from echo_words.wording import MAX_CONTEXT_LENGTH, plain_unit, validate_text, validate_word
 
 CARD_DELIMITER = "===CARD==="
 PAYLOAD_LOG_LIMIT = 2000

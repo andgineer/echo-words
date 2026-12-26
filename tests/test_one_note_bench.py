@@ -12,8 +12,8 @@ import pytest
 from fakes import FakeBroker, FakeDirectClient
 
 from echo_words.follow_up import follow_up_material, follow_up_prompt, reading_text
-from echo_words.languages import unit_context
 from echo_words.prompt import Chip, build_attestation_prompt, build_prompt
+from echo_words.wording import unit_context
 
 
 def _shot(shot_id: str, *, expected_kind: str = "text") -> bench.Shot:

@@ -17,7 +17,9 @@ from urllib.parse import quote_plus
 import httpx
 
 from echo_words.__about__ import USER_AGENT
-from echo_words.languages import Language, other_script, plain_unit
+from echo_words.languages import Language
+from echo_words.scripts import other_script
+from echo_words.wording import plain_unit
 
 # The English wiki documents every language, and the source-language wiki holds what
 # it has not reached yet — `вратити се` is in the Serbian wiki and not the English one.
