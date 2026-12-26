@@ -129,6 +129,10 @@ class Entry:
         value["created_at"] = self.created_at.isoformat()
         return {**value, **self.answer.public()}
 
+    def answer_event(self, **about: object) -> dict[str, object]:
+        """The whole answer for every page, with whatever changed in what it is about."""
+        return {"entry_id": self.entry_id, **about, **self.answer.public()}
+
 
 class History:
     """A bounded insertion-ordered registry whose entries retain object identity."""

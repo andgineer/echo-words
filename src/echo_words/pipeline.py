@@ -10,7 +10,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Literal, Protocol
 
-from echo_words.anki import Added
+from echo_words.anki import CardStore
 from echo_words.answer_reading import (
     analysed_as,
     corrected_headword,
@@ -26,7 +26,6 @@ from echo_words.attestation import Attestation, attest, attestation_task, refuse
 from echo_words.backend import Cascade
 from echo_words.broker import BackendError
 from echo_words.card import (
-    Note,
     ParsedAnswer,
     ParsedText,
     ParsedUnit,
@@ -93,26 +92,6 @@ logger = logging.getLogger(__name__)
 
 class Clock(Protocol):
     def __call__(self) -> float: ...
-
-
-class CardStore(Protocol):
-    async def add_note(
-        self,
-        note: Note,
-        deck: str,
-        audio_path: Path | None = None,
-    ) -> Added: ...
-
-    async def remove_note(self, note_id: int, media_filename: str | None = None) -> None: ...
-
-    async def replace_note(
-        self,
-        note_id: int,
-        note: Note,
-        deck: str,
-        audio_path: Path | None = None,
-        old_media_filename: str | None = None,
-    ) -> Added: ...
 
 
 Tabs = Callable[[], Mapping[str, Language]]
@@ -244,7 +223,7 @@ class WordPipeline:
             if kind != "rebuild":
                 entry.word = word
                 entry.answer = Answer()
-                await self._publish_answer("reset", entry)
+                await self.events.publish("reset", entry.answer_event())
         else:
             entry = Entry(
                 entry_id=entry_id or uuid.uuid4().hex,
@@ -254,11 +233,8 @@ class WordPipeline:
                 lookup_only=lookup_only,
                 context=context,
             )
-            self.history.add(entry)
+            self._register(entry)
             revision = 0
-            self._revisions[entry.entry_id] = revision
-            self._detail_revisions[entry.entry_id] = 0
-            self._drop_evicted_state()
         await self._queue.put(
             Job(
                 entry.entry_id,
@@ -286,6 +262,12 @@ class WordPipeline:
         )
         await self.events.publish("accepted", entry.public())
         return entry
+
+    def _register(self, entry: Entry) -> None:
+        self.history.add(entry)
+        self._revisions[entry.entry_id] = 0
+        self._detail_revisions[entry.entry_id] = 0
+        self._drop_evicted_state()
 
     def recent(self, limit: int = 20) -> list[dict[str, object]]:
         # A running paid call is the pipeline's state, not the page's: without it here a
@@ -317,7 +299,7 @@ class WordPipeline:
             raise BackendError(refusal)
         return await self.enqueue(
             state.language,
-            state.carded_word or state.shown_spelling,
+            state.headword,
             state.lookup_only,
             intent="unit",
             context=state.context,
@@ -399,7 +381,7 @@ class WordPipeline:
         entry, state = self._active_control(entry_id)
         if entry.answer.shape is None:
             raise BackendError(message("entry.no_detail", locale))
-        word = entry.word if entry.answer.shape == "text" else _detail_word(state)
+        word = entry.word if entry.answer.shape == "text" else state.headword
         return entry, DetailSubject(state.language, word, state.context, entry.answer.shape)
 
     def _restore_for_detail(self, entry_id: str, subject: DetailSubject) -> Entry:
@@ -413,11 +395,8 @@ class WordPipeline:
             language=subject.language.name,
             answer=Answer(action=RESTORED_ACTION, shape=subject.shape),
         )
-        self.history.add(entry)
-        self._revisions[entry_id] = 0
-        self._detail_revisions[entry_id] = 0
         self._restored_details[entry_id] = subject
-        self._drop_evicted_state()
+        self._register(entry)
         return entry
 
     async def delete_card(self, entry_id: str, *, locale: str = DEFAULT_LOCALE) -> str:
@@ -434,7 +413,7 @@ class WordPipeline:
         # not this note's to take: the word stays audible on the screen.
         answer = entry.answer
         await self.anki.remove_note(note_id, state.media_filename)
-        word = state.carded_word or state.shown_spelling
+        word = state.headword
         state.note_id = None
         state.media_filename = None
         if entry.answer is not answer:
@@ -532,16 +511,17 @@ class WordPipeline:
         entry.read_as = read_as
         entry.context = context
         entry.answer = Answer()
-        await self._publish_answer(
+        await self.events.publish(
             "reset",
-            entry,
-            word=word,
-            typed_word=typed,
-            read_as=read_as,
-            context=context,
-            # What a retry sends from here on: the wording found, as the chip or
-            # the text it now is, and no longer what was typed.
-            requested_shape=intent,
+            entry.answer_event(
+                word=word,
+                typed_word=typed,
+                read_as=read_as,
+                context=context,
+                # What a retry sends from here on: the wording found, as the chip or
+                # the text it now is, and no longer what was typed.
+                requested_shape=intent,
+            ),
         )
         return replace(
             job,
@@ -607,7 +587,7 @@ class WordPipeline:
         entry.lang = tab.code
         entry.language = tab.name
         entry.answer = Answer()
-        await self._publish_answer("moved", entry, lang=tab.code, language=tab.name)
+        await self.events.publish("moved", entry.answer_event(lang=tab.code, language=tab.name))
         # Asked once: the tab it lands on answers by its own rules and is not read again.
         return replace(job, language=tab, typed=False, shared_script=False, offers_reverse=False)
 
@@ -624,7 +604,7 @@ class WordPipeline:
             nonlocal run_begun
             entry.answer = entry.answer.rebuilding()
             run_begun = True
-            await self._publish_answer("reset", entry)
+            await self.events.publish("reset", entry.answer_event())
 
         async def reset() -> None:
             nonlocal raw, last_published, last_update_at
@@ -634,7 +614,7 @@ class WordPipeline:
             last_published = ""
             last_update_at = None
             entry.answer.text = ""
-            await self._publish_answer("reset", entry)
+            await self.events.publish("reset", entry.answer_event())
 
         attestation = Attestation(attestation_task(self.cascade, job))
         try:
@@ -873,7 +853,7 @@ class WordPipeline:
                 card_audio_path,
             )
             if answer.shape == "unit":
-                answer.detail_word = _detail_word(self._controls[job.entry_id])
+                answer.detail_word = self._controls[job.entry_id].headword
             elif answer.shape == "text":
                 answer.detail_word = entry.word
             await self._finish_entry(entry, raw, last_published, suggestion, stored)
@@ -1023,7 +1003,7 @@ class WordPipeline:
             and control.suggestion
             and control.shown_spelling.casefold() != control.input_word.casefold(),
         )
-        await self._publish_answer("done", entry)
+        await self.events.publish("done", entry.answer_event())
         self.history.trim()
         self._drop_evicted_state()
 
@@ -1106,13 +1086,6 @@ class WordPipeline:
         await self._publish_update(entry)
         return visible, now
 
-    async def _publish_answer(self, name: str, entry: Entry, **about: object) -> None:
-        """Tell every page the whole answer, with whatever changed in what it is about."""
-        await self.events.publish(
-            name,
-            {"entry_id": entry.entry_id, **about, **entry.answer.public()},
-        )
-
     async def _publish_update(self, entry: Entry) -> None:
         await self.events.publish("update", {"entry_id": entry.entry_id, "text": entry.answer.text})
 
@@ -1157,10 +1130,6 @@ class WordPipeline:
 
     def _is_detail_current(self, job: DetailJob) -> bool:
         return self._detail_revisions.get(job.entry_id) == job.revision
-
-
-def _detail_word(state: ControlState) -> str:
-    return state.carded_word or state.shown_spelling
 
 
 def _tab_refuses(job: Job, tab: Language) -> bool:

@@ -170,6 +170,26 @@ class SyncState:
     full_sync_required: bool
 
 
+class CardStore(Protocol):
+    async def add_note(
+        self,
+        note: Note,
+        deck: str,
+        audio_path: Path | None = None,
+    ) -> Added: ...
+
+    async def remove_note(self, note_id: int, media_filename: str | None = None) -> None: ...
+
+    async def replace_note(
+        self,
+        note_id: int,
+        note: Note,
+        deck: str,
+        audio_path: Path | None = None,
+        old_media_filename: str | None = None,
+    ) -> Added: ...
+
+
 class Clock(Protocol):
     def __call__(self) -> float: ...
 

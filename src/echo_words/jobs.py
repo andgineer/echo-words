@@ -104,6 +104,11 @@ class ControlState:
     carded_word: str | None = None
     equivalents: tuple[Segment, ...] = ()
 
+    @property
+    def headword(self) -> str:
+        """The wording the entry's note is about, or would be if it had one."""
+        return self.carded_word or self.shown_spelling
+
 
 @dataclass(frozen=True)
 class StoreResult:
