@@ -11,21 +11,24 @@
 | src/echo\_words/anki\_sync.py        |       78 |        6 |     92% |71, 78, 85, 101, 132, 177 |
 | src/echo\_words/answer\_reading.py   |       59 |        1 |     98% |       109 |
 | src/echo\_words/answering.py         |      289 |        9 |     97% |167-168, 183, 191, 221, 272, 521, 543, 546 |
-| src/echo\_words/api.py               |      426 |       20 |     95% |103, 148, 176, 197, 237, 480-481, 493-494, 522-523, 556-558, 562, 657, 661-662, 680-681 |
+| src/echo\_words/api.py               |       64 |        1 |     98% |        68 |
 | src/echo\_words/api\_backend.py      |       17 |        0 |    100% |           |
+| src/echo\_words/api\_languages.py    |       83 |        1 |     99% |       134 |
+| src/echo\_words/api\_status.py       |       64 |        5 |     92% |50, 54-55, 73-74 |
+| src/echo\_words/api\_words.py        |      185 |        6 |     97% |238-240, 244, 297, 318 |
 | src/echo\_words/attestation.py       |       63 |        3 |     95% |41, 60, 122 |
 | src/echo\_words/audio.py             |      262 |       21 |     92% |78, 80-82, 123, 127, 134-137, 147-148, 201-202, 404, 449-453, 459 |
 | src/echo\_words/backend.py           |      325 |        3 |     99% |446, 633-636 |
 | src/echo\_words/broker.py            |       36 |        0 |    100% |           |
 | src/echo\_words/card.py              |      344 |       19 |     94% |156-157, 211-212, 291-301, 306, 349, 354, 405, 417, 427, 549, 642, 662, 718, 739 |
-| src/echo\_words/card\_controls.py    |       63 |        1 |     98% |        63 |
+| src/echo\_words/card\_controls.py    |       63 |        0 |    100% |           |
 | src/echo\_words/config.py            |       52 |        0 |    100% |           |
 | src/echo\_words/detail.py            |      111 |        3 |     97% |76, 80, 176 |
 | src/echo\_words/events.py            |       34 |        0 |    100% |           |
 | src/echo\_words/follow\_up.py        |       84 |        1 |     99% |       170 |
 | src/echo\_words/history.py           |      117 |        0 |    100% |           |
 | src/echo\_words/i18n.py              |       23 |        0 |    100% |           |
-| src/echo\_words/jobs.py              |       64 |        0 |    100% |           |
+| src/echo\_words/jobs.py              |       66 |        0 |    100% |           |
 | src/echo\_words/language\_catalog.py |       22 |        0 |    100% |           |
 | src/echo\_words/language\_route.py   |       83 |        0 |    100% |           |
 | src/echo\_words/languages.py         |      274 |        2 |     99% |  110, 460 |
@@ -33,14 +36,15 @@
 | src/echo\_words/llm\_backend.py      |       63 |        0 |    100% |           |
 | src/echo\_words/logs.py              |       14 |        0 |    100% |           |
 | src/echo\_words/main.py              |       35 |        0 |    100% |           |
-| src/echo\_words/pipeline.py          |      120 |        4 |     97% |36, 46, 125, 259 |
+| src/echo\_words/pipeline.py          |      122 |        4 |     97% |36, 46, 125, 263 |
 | src/echo\_words/prompt.py            |      253 |        1 |     99% |       790 |
 | src/echo\_words/recordings.py        |       98 |        8 |     92% |91-94, 135-138 |
 | src/echo\_words/reverse\_lookup.py   |       61 |        2 |     97% |    36, 86 |
 | src/echo\_words/sanitizer.py         |       89 |        0 |    100% |           |
 | src/echo\_words/segments.py          |      108 |        6 |     94% |45, 77, 110, 114, 137, 209 |
+| src/echo\_words/submissions.py       |       87 |        1 |     99% |       139 |
 | src/echo\_words/voices.py            |        9 |        0 |    100% |           |
-| **TOTAL**                            | **4320** |  **135** | **97%** |           |
+| **TOTAL**                            | **4381** |  **128** | **97%** |           |
 
 
 ## Setup coverage badge
