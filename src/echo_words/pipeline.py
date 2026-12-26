@@ -87,8 +87,6 @@ _READ_AS_TAB = {"hr": "sr", "bs": "sr", "sh": "sr"}
 REQUEST_EXPIRED = "request expired"
 # An entry this process knows only because the page asked for its deeper article.
 RESTORED_ACTION = "restored"
-# The judgement has not been read yet; distinct from "read, and it said nothing".
-_PENDING = object()
 
 logger = logging.getLogger(__name__)
 
@@ -228,7 +226,6 @@ class WordPipeline:
         replace_note_id: int | None = None,
         replace_media: str | None = None,
         replaced_audio: Path | None = None,
-        replaced_card_audio: Path | None = None,
         reverse: Literal["forced", "script"] | None = None,
         typed: bool = False,
         shared_script: bool = False,
@@ -280,7 +277,6 @@ class WordPipeline:
                 replace_note_id,
                 replace_media,
                 replaced_audio,
-                replaced_card_audio,
                 reverse=reverse,
                 typed=typed,
                 shared_script=shared_script,
@@ -354,7 +350,6 @@ class WordPipeline:
             replace_note_id=state.note_id,
             replace_media=state.media_filename,
             replaced_audio=state.audio_path,
-            replaced_card_audio=state.card_audio_path,
             equivalents=state.equivalents,
         )
 

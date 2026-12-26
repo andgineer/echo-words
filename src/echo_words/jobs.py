@@ -44,7 +44,6 @@ class Job:
     replace_note_id: int | None = None
     replace_media: str | None = None
     replaced_audio: Path | None = None
-    replaced_card_audio: Path | None = None
     # Read as the target language before anything else: asked for with `!`, or written
     # in an alphabet the tab's language does not write.
     reverse: Literal["forced", "script"] | None = None
