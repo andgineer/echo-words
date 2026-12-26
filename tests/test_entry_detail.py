@@ -24,7 +24,7 @@ from echo_words.anki_store import Added
 from echo_words.backend import Cascade
 from echo_words.broker import BackendError
 from echo_words.events import Event, EventHub
-from echo_words.jobs import TEXT_STATUS, DetailSubject
+from echo_words.jobs import TEXT_STATUS, DetailSubject, RequestExpiredError
 from echo_words.pipeline import WordPipeline
 from echo_words.prompt import build_deep_translation_prompt, build_extended_prompt
 
@@ -336,7 +336,7 @@ async def test_a_restarted_server_writes_the_deeper_article_from_the_pages_copy(
             pipeline.controls.rebuild,
             pipeline.controls.delete,
         ):
-            with pytest.raises(KeyError, match="request expired"):
+            with pytest.raises(RequestExpiredError, match="request expired"):
                 await control("e1")
     finally:
         await pipeline.close()
@@ -363,7 +363,7 @@ async def test_the_pages_copy_never_outranks_what_the_process_holds(languages):
 
 async def test_a_press_without_the_pages_copy_still_expires_on_an_unknown_entry(languages):
     pipeline = WordPipeline(ScriptedCascade([]), target_lang="Russian")
-    with pytest.raises(KeyError, match="request expired"):
+    with pytest.raises(RequestExpiredError, match="request expired"):
         await pipeline.detail.request("gone")
 
 

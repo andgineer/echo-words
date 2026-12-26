@@ -17,7 +17,7 @@ from echo_words.card_controls import CardControls
 from echo_words.detail import DeeperArticle
 from echo_words.events import EventHub
 from echo_words.history import Answer, Entry, History
-from echo_words.jobs import REQUEST_EXPIRED, ControlState, DetailJob, Job, JobKind, QueueJob
+from echo_words.jobs import ControlState, DetailJob, Job, JobKind, QueueJob, RequestExpiredError
 from echo_words.language_route import LanguageRouter, Tabs
 from echo_words.languages import Language
 from echo_words.lexicon import DictionaryLookup, Usage, UsageLookup, absent_from_references
@@ -154,6 +154,10 @@ class WordPipeline:
         equivalents: tuple[Segment, ...] = (),
     ) -> Entry:
         if reuse_entry is not None:
+            # A rebuild waits for the paid model's availability, and the entry may leave
+            # the history meanwhile.
+            if reuse_entry not in self._entries:
+                raise RequestExpiredError
             entry = self._entries[reuse_entry]
             revision = self._revisions[reuse_entry] + 1
             self._revisions[reuse_entry] = revision
@@ -246,7 +250,7 @@ class WordPipeline:
         entry = self._entries.get(entry_id)
         state = self._control_states.get(entry_id)
         if entry is None or state is None or entry.answer.action == "pending":
-            raise KeyError(REQUEST_EXPIRED)
+            raise RequestExpiredError
         return entry, state
 
     async def _paid_refusal(

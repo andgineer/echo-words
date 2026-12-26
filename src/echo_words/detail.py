@@ -11,10 +11,10 @@ from echo_words.history import Answer, Entry
 from echo_words.i18n import DEFAULT_LOCALE, message
 from echo_words.jobs import (
     DETAIL_FAILED_CODE,
-    REQUEST_EXPIRED,
     ActiveControl,
     DetailJob,
     DetailSubject,
+    RequestExpiredError,
 )
 from echo_words.prompt import build_deep_translation_prompt, build_extended_prompt
 from echo_words.sanitizer import sanitize_html
@@ -73,7 +73,7 @@ class DeeperArticle:
         refusal = await self._paid_refusal(subject.language, detail=True)
         # Availability refresh yields, so another request may have queued or finished it.
         if self._entries.get(entry_id) is not entry or self._revision(entry_id) != revision:
-            raise KeyError(REQUEST_EXPIRED)
+            raise RequestExpiredError
         if entry_id in self.pending:
             return {"entry_id": entry_id, "queued": True}
         if entry.answer.detail_html:

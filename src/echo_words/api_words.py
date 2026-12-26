@@ -28,7 +28,7 @@ from echo_words.follow_up import (
     reply_events,
 )
 from echo_words.i18n import message, pick_locale
-from echo_words.jobs import DetailSubject
+from echo_words.jobs import DetailSubject, RequestExpiredError
 from echo_words.languages import (
     MAX_CONTEXT_LENGTH,
     MAX_TEXT_LENGTH,
@@ -55,6 +55,9 @@ _MAX_CHIPS_INPUT = 200
 _MAX_EXCHANGES_INPUT = 200
 
 SSE_KEEP_ALIVE_SECONDS = 15
+
+# Caught at the four controls only: anywhere else one of these is a fault, not an answer.
+_CONTROL_REFUSALS = (RequestExpiredError, BackendError)
 
 
 class WordSubmission(BaseModel):
@@ -189,14 +192,12 @@ def words_router(settings: Settings) -> APIRouter:  # noqa: C901, PLR0915
             raise HTTPException(status_code=410, detail="request expired")
         return pipeline.public_entry(entry)
 
-    @router.post("/api/words/{entry_id}/switch")
-    async def switch_word(request: Request, entry_id: str) -> dict[str, object]:
+    @router.post("/api/words/{entry_id}/switch", response_model=dict[str, object])
+    async def switch_word(request: Request, entry_id: str) -> dict[str, object] | JSONResponse:
         try:
             entry = await request.app.state.pipeline.controls.switch(entry_id)
-        except KeyError as exc:
-            raise HTTPException(status_code=410, detail="request expired") from exc
-        except ValueError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except _CONTROL_REFUSALS as exc:
+            return _control_refused(exc)
         return {"entry_id": entry.entry_id, "queued": True}
 
     @router.post("/api/words/{entry_id}/rebuild", response_model=None)
@@ -204,12 +205,8 @@ def words_router(settings: Settings) -> APIRouter:  # noqa: C901, PLR0915
         locale = pick_locale(request.headers.get("accept-language"))
         try:
             entry = await request.app.state.pipeline.controls.rebuild(entry_id, locale=locale)
-        except KeyError as exc:
-            raise HTTPException(status_code=410, detail="request expired") from exc
-        except PaidRefusedError as exc:
-            return _paid_refused(exc)
-        except BackendError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except _CONTROL_REFUSALS as exc:
+            return _control_refused(exc)
         return {"entry_id": entry.entry_id, "queued": True}
 
     @router.post("/api/words/{entry_id}/detail", response_model=None)
@@ -233,12 +230,8 @@ def words_router(settings: Settings) -> APIRouter:  # noqa: C901, PLR0915
                 locale=locale,
                 restored=restored,
             )
-        except KeyError as exc:
-            raise HTTPException(status_code=410, detail="request expired") from exc
-        except PaidRefusedError as exc:
-            return _paid_refused(exc)
-        except BackendError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except _CONTROL_REFUSALS as exc:
+            return _control_refused(exc)
 
     @router.post("/api/words/{entry_id}/ask")
     async def ask_about_word(
@@ -285,15 +278,13 @@ def words_router(settings: Settings) -> APIRouter:  # noqa: C901, PLR0915
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
-    @router.post("/api/words/{entry_id}/delete-card")
-    async def delete_word_card(request: Request, entry_id: str) -> dict[str, object]:
+    @router.post("/api/words/{entry_id}/delete-card", response_model=dict[str, object])
+    async def delete_word_card(request: Request, entry_id: str) -> dict[str, object] | JSONResponse:
         locale = pick_locale(request.headers.get("accept-language"))
         try:
             word = await request.app.state.pipeline.controls.delete(entry_id, locale=locale)
-        except KeyError as exc:
-            raise HTTPException(status_code=410, detail="request expired") from exc
-        except BackendError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except _CONTROL_REFUSALS as exc:
+            return _control_refused(exc)
         return {"deleted": word}
 
     @router.get("/api/events")
@@ -319,8 +310,13 @@ def _reverse_hint(word: str, locale: str) -> str | None:
     return None
 
 
-def _paid_refused(exc: PaidRefusedError) -> JSONResponse:
-    return JSONResponse(status_code=409, content={"detail": str(exc), "reason": exc.reason})
+def _control_refused(exc: RequestExpiredError | BackendError) -> JSONResponse:
+    if isinstance(exc, RequestExpiredError):
+        return JSONResponse(status_code=410, content={"detail": str(exc)})
+    content = {"detail": str(exc)}
+    if isinstance(exc, PaidRefusedError):
+        content["reason"] = exc.reason
+    return JSONResponse(status_code=409, content=content)
 
 
 async def _event_messages(events: EventHub) -> AsyncIterator[str]:

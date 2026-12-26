@@ -33,6 +33,7 @@ from echo_words.jobs import (
     DELETED_STATUS,
     LOOKUP_ONLY_STATUS,
     MISSPELLED_STATUS,
+    RequestExpiredError,
 )
 from echo_words.pipeline import WordPipeline
 from echo_words.prompt import MAX_COMPLETE_ANSWER_CHARS, build_attestation_prompt, build_prompt
@@ -619,7 +620,7 @@ async def test_delete_card_on_a_pending_entry_raises_the_expired_error(languages
     try:
         entry = await pipeline.enqueue(languages["en"], "word", False)
 
-        with pytest.raises(KeyError, match="request expired"):
+        with pytest.raises(RequestExpiredError, match="request expired"):
             await pipeline.controls.delete(entry.entry_id)
 
         release.set()
@@ -695,7 +696,7 @@ async def test_a_rebuild_waiting_behind_another_language_keeps_its_entry_in_a_fu
         assert entry.answer.text == "analysis for word"
         assert [item["lang"] for item in pipeline.recent()] == ["en", "de"]
         assert pipeline.recent()[0]["entry_id"] == after.entry_id
-        with pytest.raises(KeyError, match="request expired"):
+        with pytest.raises(RequestExpiredError, match="request expired"):
             await pipeline.controls.delete(entry.entry_id)
     finally:
         finish.set()
@@ -710,7 +711,7 @@ async def test_unknown_or_expired_entry_refuses_all_controls():
         pipeline.detail.request,
         pipeline.controls.delete,
     ):
-        with pytest.raises(KeyError, match="request expired"):
+        with pytest.raises(RequestExpiredError, match="request expired"):
             await request("unknown")
 
 

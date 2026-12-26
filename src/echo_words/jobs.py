@@ -24,9 +24,15 @@ DELETED_STATUS = "deleted"
 # Each is its own action too, so the counter does not take it for a lookup.
 REVERSE_NOT_A_WORD_STATUS = "reverse_not_a_word"
 FOREIGN_STATUS = "foreign"
-REQUEST_EXPIRED = "request expired"
 
 JobKind = Literal["submit", "rebuild", "switch"]
+
+
+class RequestExpiredError(Exception):
+    """The entry a control names is gone, or has nothing finished to act on."""
+
+    def __init__(self) -> None:
+        super().__init__("request expired")
 
 
 @dataclass(frozen=True)

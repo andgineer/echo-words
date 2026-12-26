@@ -60,7 +60,7 @@ class CardControls:
     async def switch(self, entry_id: str) -> Entry:
         entry, state = self._active_control(entry_id)
         if not state.suggestion:
-            raise ValueError("no correction is available")
+            raise BackendError("no correction is available")
         reverting = state.shown_spelling.casefold() != state.input_word.casefold()
         target = state.input_word if reverting else state.suggestion
         return await self._enqueue(

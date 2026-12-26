@@ -2,9 +2,10 @@ import asyncio
 import json
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from fakes import FakeBroker, FakeDirectClient, FakeHandle
@@ -16,6 +17,7 @@ from echo_words.backend import PaidRefusedError
 from echo_words.broker import BackendError
 from echo_words.config import Settings
 from echo_words.events import EventHub
+from echo_words.jobs import RequestExpiredError
 from echo_words.languages import (
     MAX_CONTEXT_LENGTH,
     MAX_TEXT_LENGTH,
@@ -401,8 +403,8 @@ def test_running_text_is_cleaned_before_it_is_validated_and_stored(client: TestC
 def test_the_control_endpoints_pass_the_interface_language_down(client: TestClient):
     russian = {"Accept-Language": "ru-RU,ru;q=0.9"}
     pipeline = client.app.state.pipeline
-    pipeline.controls.rebuild = AsyncMock(side_effect=KeyError("request expired"))
-    pipeline.detail.request = AsyncMock(side_effect=KeyError("request expired"))
+    pipeline.controls.rebuild = AsyncMock(side_effect=RequestExpiredError())
+    pipeline.detail.request = AsyncMock(side_effect=RequestExpiredError())
 
     client.post("/api/words/entry/rebuild", headers=russian)
     client.post("/api/words/entry/detail", headers=russian)
@@ -425,6 +427,51 @@ def test_a_refused_paid_call_carries_its_code_for_the_page_to_word(client: TestC
             "detail": "why, for whoever reads the response",
             "reason": reason,
         }
+
+
+CONTROLS = ("switch", "rebuild", "detail", "delete-card")
+
+
+def _every_control_raises(client: TestClient, error: Exception) -> None:
+    pipeline = client.app.state.pipeline
+    for owner, method in (
+        (pipeline.controls, "switch"),
+        (pipeline.controls, "rebuild"),
+        (pipeline.controls, "delete"),
+        (pipeline.detail, "request"),
+    ):
+        setattr(owner, method, AsyncMock(side_effect=error))
+
+
+@pytest.mark.parametrize("control", CONTROLS)
+@pytest.mark.parametrize(
+    ("error", "status", "body"),
+    [
+        (RequestExpiredError(), 410, {"detail": "request expired"}),
+        (BackendError("нечего удалять"), 409, {"detail": "нечего удалять"}),
+    ],
+)
+def test_every_control_answers_a_refusal_alike(client: TestClient, control, error, status, body):
+    _every_control_raises(client, error)
+    response = client.post(f"/api/words/e1/{control}")
+    assert (response.status_code, response.json()) == (status, body)
+
+
+@pytest.mark.parametrize("control", CONTROLS)
+@pytest.mark.parametrize("fault", [KeyError("en"), ValueError("bad"), RuntimeError("closed")])
+def test_a_fault_inside_a_control_is_not_passed_off_as_a_refusal(
+    client: TestClient, control, fault
+):
+    _every_control_raises(client, fault)
+    with pytest.raises(type(fault)):
+        client.post(f"/api/words/e1/{control}")
+
+
+def test_a_control_refusal_raised_anywhere_else_is_a_fault(client: TestClient):
+    for error in (RequestExpiredError(), BackendError("no pool")):
+        client.app.state.pipeline.recent = Mock(side_effect=error)
+        with pytest.raises(type(error)):
+            client.get("/api/words/recent")
 
 
 def test_a_missing_paid_model_refuses_the_deeper_article_by_its_code(client: TestClient):
@@ -949,3 +996,42 @@ def test_a_combination_spanning_a_typed_text_is_tapped_as_a_bare_lookup_of_its_n
         "added",
         "",
     )
+
+
+@pytest.fixture
+def carded(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> Iterator[tuple[TestClient, str]]:
+    """The app holding one finished entry whose word, spelled right, has its card."""
+    _answered_by(
+        monkeypatch,
+        FakeBroker(handles=[FakeHandle([card_in_its_sentence("table")]) for _ in range(2)]),
+    )
+    with TestClient(create_app(settings)) as live_client:
+        entry_id = submit(live_client, word="table").json()["entry_id"]
+        assert finished(live_client, entry_id)["card_status"] == "added"
+        yield live_client, entry_id
+
+
+def test_a_word_with_no_correction_refuses_the_switch(carded: tuple[TestClient, str]):
+    client, entry_id = carded
+    response = client.post(f"/api/words/{entry_id}/switch")
+    assert response.status_code == 409
+    assert response.json() == {"detail": "no correction is available"}
+
+
+def test_an_entry_that_leaves_the_history_while_its_rebuild_waits_has_expired(
+    carded: tuple[TestClient, str],
+):
+    client, entry_id = carded
+    pipeline = client.app.state.pipeline
+    pipeline.history.limit = 1
+    waited = []
+
+    async def another_word_arrives(*_args, **_kwargs):
+        waited.append(await pipeline.enqueue(client.app.state.languages["en"], "next", False))
+
+    pipeline.cascade.refresh_paid_availability = another_word_arrives
+    response = client.post(f"/api/words/{entry_id}/rebuild")
+
+    assert len(waited) == 1
+    assert response.status_code == 410
+    assert response.json() == {"detail": "request expired"}
