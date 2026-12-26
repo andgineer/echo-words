@@ -89,10 +89,11 @@ class CardControls:
         answer = entry.answer
         await self._anki.remove_note(note_id, state.media_filename)
         word = state.headword
-        state.note_id = None
-        state.media_filename = None
+        if state.note_id == note_id:
+            state.note_id = None
+            state.media_filename = None
         if entry.answer is not answer:
-            # A new run began meanwhile, and what it stores is what its own answer says.
+            await self._correct_overtaking(entry)
             return word
         answer.card_status = DELETED_STATUS
         answer.card_kinds = []
@@ -117,3 +118,15 @@ class CardControls:
             },
         )
         return word
+
+    async def _correct_overtaking(self, entry: Entry) -> None:
+        """A run that began while the removal waited says what it stored itself; only its
+        word that the old card was kept is no longer true."""
+        answer = entry.answer
+        if not answer.card_kept:
+            return
+        answer.card_kept = False
+        # A run still finishing tells the page its whole answer itself, and this event
+        # would call it finished.
+        if answer.status != "pending":
+            await self._events.publish("done", {"entry_id": entry.entry_id, "card_kept": False})

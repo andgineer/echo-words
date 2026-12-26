@@ -133,6 +133,7 @@ class Anki:
         self.removing = asyncio.Event()
         self.may_remove = asyncio.Event()
         self.may_remove.set()
+        self.removed = []
 
     async def add_note(self, *_args):
         self.note_id += 1
@@ -140,9 +141,10 @@ class Anki:
 
     replace_note = add_note
 
-    async def remove_note(self, *_args):
+    async def remove_note(self, note_id, _media_filename=None):
         self.removing.set()
         await self.may_remove.wait()
+        self.removed.append(note_id)
 
 
 async def recording(text, _language):
@@ -529,6 +531,88 @@ async def test_a_card_deleted_as_a_switch_begins_does_not_mark_the_new_answer(se
 
         assert [name for name, _data in events].count("done") == 1
         assert entry.answer.card_status == "added"
+        assert page.merged() == entry.public()
+
+
+@pytest.mark.parametrize("control", ["switch", "rebuild"])
+@pytest.mark.parametrize("stores", [False, True])
+async def test_a_removal_overtaken_by_a_finished_run_leaves_the_entry_true_to_anki(
+    settings,
+    languages,
+    control,
+    stores,
+):
+    """A sync holds the removal back while the reader has the entry answered again."""
+    second = answered("bookish") if stores else "the analysis alone"
+    broker = {
+        "handles": [FakeHandle([answered(suggestion="bookish")]), FakeHandle([second])],
+        "client": FakeDirectClient([second]),
+    }
+    async with open_page(settings, languages, **broker) as page:
+        entry = await page.pipeline.enqueue(languages["en"], WORD, False)
+        await page.settled()
+        page.anki.may_remove.clear()
+        deleting = asyncio.create_task(page.pipeline.controls.delete(entry.entry_id))
+        await page.anki.removing.wait()
+        await getattr(page.pipeline.controls, control)(entry.entry_id)
+        await page.settled()
+        assert entry.answer.card_status == ("added" if stores else "failed")
+        assert entry.answer.card_kept is not stores
+
+        page.anki.may_remove.set()
+        await deleting
+
+        told = [] if stores else [("done", {"entry_id": entry.entry_id, "card_kept": False})]
+        assert page.new() == told
+        assert entry.answer.card_kept is False
+        assert page.merged() == entry.public()
+        if stores:
+            await page.pipeline.controls.delete(entry.entry_id)
+            assert page.anki.removed == [1, 2]
+        else:
+            with pytest.raises(BackendError, match="nothing to delete"):
+                await page.pipeline.controls.delete(entry.entry_id)
+
+
+async def test_a_removal_ending_as_the_run_over_it_finishes_leaves_the_telling_to_the_run(
+    settings,
+    languages,
+):
+    """The run has already found the old card kept and is only checking the paid model."""
+    broker = {
+        "handles": [
+            FakeHandle([answered(suggestion="bookish")]),
+            FakeHandle(["the analysis alone"]),
+        ],
+    }
+    async with open_page(settings, languages, **broker) as page:
+        entry = await page.pipeline.enqueue(languages["en"], WORD, False)
+        await page.settled()
+        page.anki.may_remove.clear()
+        deleting = asyncio.create_task(page.pipeline.controls.delete(entry.entry_id))
+        await page.anki.removing.wait()
+        checking, may_answer = asyncio.Event(), asyncio.Event()
+        snapshot = page.pipeline.cascade.broker.snapshot
+
+        async def held_snapshot():
+            checking.set()
+            await may_answer.wait()
+            return await snapshot()
+
+        page.pipeline.cascade.broker.snapshot = held_snapshot
+        await page.pipeline.controls.switch(entry.entry_id)
+        await checking.wait()
+        page.new()
+        page.anki.may_remove.set()
+        await deleting
+        assert page.new() == []
+
+        may_answer.set()
+        events = await page.settled()
+
+        assert [name for name, _data in events].count("done") == 1
+        assert entry.answer.card_status == "failed"
+        assert entry.answer.card_kept is False
         assert page.merged() == entry.public()
 
 
