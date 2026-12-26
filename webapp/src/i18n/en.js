@@ -83,7 +83,8 @@ export default {
   "ask.retry": "Retry",
   "ask.cutOff": "The reply was cut off.",
   "ask.noReply": "No reply came.",
-  "ask.cap": "The daily paid-call limit is spent. Retry after midnight UTC.",
+  "paid.cap": "The daily paid-call limit is spent. Retry after midnight UTC.",
+  "paid.unavailable": "The paid model is not configured, or its API key is missing.",
   "ask.unavailable": "To use chat, configure the paid detail model and its API key.",
   "ask.unsent": "Not sent — the server could not be reached.",
 

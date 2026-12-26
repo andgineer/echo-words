@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping
 from contextlib import aclosing
 
 from echo_words.answer_reading import visible_analysis
-from echo_words.backend import Cascade, PaidRefusal
+from echo_words.backend import Cascade, PaidRefusal, told_to_the_page
 from echo_words.broker import BackendError
 from echo_words.events import EventHub
 from echo_words.history import Answer, Entry
@@ -79,7 +79,7 @@ class DeeperArticle:
         if entry.answer.detail_html:
             return {"entry_id": entry_id, "detail_html": entry.answer.detail_html, "cached": True}
         if refusal is not None:
-            raise BackendError(refusal)
+            raise refusal
         self.pending.add(entry_id)
         self._enqueue(
             DetailJob(
@@ -163,7 +163,7 @@ class DeeperArticle:
             # the reader would lose the progress strip at the first piece of ten seconds.
             await self._events.publish("detail", _detail_event(entry))
         except BackendError as exc:
-            await self._fail(job, entry, str(exc))
+            await self._fail(job, entry, told_to_the_page(exc))
         except Exception:
             # Only an event ends the strip and the live dot, so a failure that is not the
             # backend's own has to send one too: the reader would otherwise sit in front

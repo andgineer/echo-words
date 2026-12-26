@@ -302,7 +302,9 @@ def test_sentence_deep_translation_and_chat_from_an_older_entry_after_restart(
         detail = page.get_by_role("button", name="Deep translation")
         expect(detail).to_be_enabled()
         detail.click()
-        expect(page.locator(".entry-error")).to_contain_text("no paid model is configured")
+        expect(page.locator(".entry-error")).to_have_text(
+            "The paid model is not configured, or its API key is missing.",
+        )
         expect(detail).to_be_enabled()
         expect(page.locator(".delete-card")).to_have_count(0)
         _stored_once(page, ANSWER_FINISHED)

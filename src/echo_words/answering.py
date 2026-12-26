@@ -19,7 +19,7 @@ from echo_words.answer_reading import (
     visible_analysis,
 )
 from echo_words.attestation import Attestation, attest, attestation_task, refuses
-from echo_words.backend import Cascade, Completion, PaidRefusal
+from echo_words.backend import Cascade, Completion, PaidRefusal, told_to_the_page
 from echo_words.broker import BackendError
 from echo_words.card import ParsedAnswer, ParsedText, ParsedUnit
 from echo_words.events import EventHub
@@ -198,7 +198,7 @@ class Answering:
             else:
                 await self._events.publish(
                     "control_error",
-                    {"entry_id": entry.entry_id, "message": str(exc)},
+                    {"entry_id": entry.entry_id, "message": told_to_the_page(exc)},
                 )
             return None
         run.model = getattr(completion, "llm_name", None)

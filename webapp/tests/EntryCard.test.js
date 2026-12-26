@@ -439,6 +439,25 @@ describe("EntryCard", () => {
     expect(wrapper.text()).toContain("Could not finish the full entry.");
   });
 
+  it.each(["detail_error", "control_error"])(
+    "words a refused paid call from its code, in the language picked since (%s)",
+    async (where) => {
+      const wrapper = card({ ...senseEntry(), [where]: "cap" });
+      const said = () => wrapper.get(".entry-error").text();
+
+      expect(said()).toBe("The daily paid-call limit is spent. Retry after midnight UTC.");
+      locale.value = "ru";
+      await nextTick();
+      expect(said()).toBe("Суточный лимит платных запросов исчерпан. Повторите после 00:00 UTC.");
+
+      await wrapper.setProps({ entry: { ...senseEntry(), [where]: "unavailable" } });
+      expect(said()).toBe("Платная модель не настроена, или для неё нет API-ключа.");
+      locale.value = "en";
+      await nextTick();
+      expect(said()).toBe("The paid model is not configured, or its API key is missing.");
+    },
+  );
+
   it("says nothing about a running text's card, because it never had one", () => {
     const wrapper = card({ ...textEntry(), card_status: "text" });
 

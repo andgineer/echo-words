@@ -232,7 +232,7 @@ async def test_detail_refusal_leaves_the_entry_unchanged(settings, languages):
         await pipeline.close()
 
 
-async def test_queued_detail_refusal_reports_the_exact_reason_without_changing_entry(
+async def test_queued_detail_refusal_reports_its_code_without_changing_entry(
     settings,
     languages,
 ):
@@ -262,7 +262,7 @@ async def test_queued_detail_refusal_reports_the_exact_reason_without_changing_e
             "detail",
             {
                 "entry_id": entry.entry_id,
-                "error": "the daily paid-call cap (1) is spent",
+                "error": "cap",
             },
         )
     finally:

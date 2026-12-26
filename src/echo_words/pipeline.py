@@ -12,7 +12,7 @@ from typing import Literal
 
 from echo_words.anki import CardStore
 from echo_words.answering import Answering, Clock
-from echo_words.backend import Cascade
+from echo_words.backend import Cascade, PaidRefusedError
 from echo_words.card_controls import CardControls
 from echo_words.detail import DeeperArticle
 from echo_words.events import EventHub
@@ -249,9 +249,14 @@ class WordPipeline:
             raise KeyError(REQUEST_EXPIRED)
         return entry, state
 
-    async def _paid_refusal(self, language: Language, *, detail: bool = False) -> str | None:
+    async def _paid_refusal(
+        self,
+        language: Language,
+        *,
+        detail: bool = False,
+    ) -> PaidRefusedError | None:
         if self.cascade is None:
-            return "no paid model is configured"
+            return PaidRefusedError("unavailable", "no paid model is configured")
         return await self.cascade.refresh_paid_availability(language, detail=detail)
 
     def _drop_evicted_state(self) -> None:

@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from echo_words import __version__
 from echo_words.anki import SyncState
 from echo_words.api import SubmissionRegistry, create_app
-from echo_words.backend import CallRecord
+from echo_words.backend import CallRecord, PaidRefusedError
 from echo_words.broker import BackendError, paid_aliases
 from echo_words.config import Settings
 from echo_words.events import EventHub
@@ -648,6 +648,29 @@ def test_the_control_endpoints_pass_the_interface_language_down(client: TestClie
 
     assert pipeline.controls.rebuild.await_args.kwargs["locale"] == "ru"
     assert pipeline.detail.request.await_args.kwargs["locale"] == "ru"
+
+
+@pytest.mark.parametrize("reason", ["cap", "unavailable"])
+def test_a_refused_paid_call_carries_its_code_for_the_page_to_word(client: TestClient, reason):
+    pipeline = client.app.state.pipeline
+    refused = PaidRefusedError(reason, "why, for whoever reads the response")
+    pipeline.controls.rebuild = AsyncMock(side_effect=refused)
+    pipeline.detail.request = AsyncMock(side_effect=refused)
+
+    for control in ("rebuild", "detail"):
+        response = client.post(f"/api/words/e1/{control}")
+        assert response.status_code == 409
+        assert response.json() == {
+            "detail": "why, for whoever reads the response",
+            "reason": reason,
+        }
+
+
+def test_a_missing_paid_model_refuses_the_deeper_article_by_its_code(client: TestClient):
+    cascade = client.app.state.pipeline.cascade
+    cascade.settings = cascade.settings.model_copy(update={"detail_model": "", "api_model": ""})
+    response = client.post("/api/words/e1/detail", json={"lang": "en", "word": "house"})
+    assert (response.status_code, response.json()["reason"]) == (409, "unavailable")
 
 
 def test_the_detail_endpoint_hands_down_the_pages_copy_of_the_entry(client: TestClient):

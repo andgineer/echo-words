@@ -80,6 +80,12 @@ class PaidRefusedError(BackendError):
         self.reason = reason
 
 
+def told_to_the_page(exc: BackendError) -> str:
+    """The code of a refusal of our own, which the page words itself; a provider's error
+    as it came."""
+    return exc.reason if isinstance(exc, PaidRefusedError) else str(exc)
+
+
 class Completion:
     """One answer: the deltas, who produced them, and the rating hook for that call."""
 
@@ -523,7 +529,12 @@ class Completion:
 class PaidRefusal(Protocol):
     """Why a paid call would be refused just now, or ``None`` when it would not."""
 
-    async def __call__(self, language: Language, *, detail: bool = False) -> str | None: ...
+    async def __call__(
+        self,
+        language: Language,
+        *,
+        detail: bool = False,
+    ) -> PaidRefusedError | None: ...
 
 
 class Cascade:
@@ -586,12 +597,17 @@ class Cascade:
     def alias_for(self, language: Language, *, detail: bool = False) -> str:
         return detail_alias(self.settings) if detail else self.paid_alias(language)
 
-    def paid_refusal(self, language: Language, *, detail: bool = False) -> str | None:
+    def paid_refusal(
+        self,
+        language: Language,
+        *,
+        detail: bool = False,
+    ) -> PaidRefusedError | None:
         """Why the paid step cannot happen, or ``None`` when it can."""
         try:
             self._check_paid(language, detail=detail)
         except PaidRefusedError as exc:
-            return str(exc)
+            return exc
         return None
 
     def _check_paid(self, language: Language, *, detail: bool) -> None:
@@ -610,7 +626,7 @@ class Cascade:
         language: Language,
         *,
         detail: bool = False,
-    ) -> str | None:
+    ) -> PaidRefusedError | None:
         """Refresh local key diagnostics before accepting an explicit paid job."""
         try:
             snapshot = await self.broker.snapshot()

@@ -37,6 +37,7 @@ from fakes import (
 from llmbroker import UnknownCallError
 
 from echo_words.anki import Added, MisconfiguredNoteTypeError
+from echo_words.backend import PaidRefusedError
 from echo_words.broker import BackendError
 from echo_words.events import Event, EventHub
 from echo_words.jobs import (
@@ -620,7 +621,7 @@ async def test_history_overflow_keeps_queued_entries_and_the_worker_alive(langua
 
 
 async def _settle_a_refused_rebuild(pipeline, cascade, entry, _languages):
-    cascade.refusal = "the cap is spent"
+    cascade.refusal = PaidRefusedError("cap", "the cap is spent")
     with pytest.raises(BackendError, match="cap"):
         await pipeline.controls.rebuild(entry.entry_id)
     with pytest.raises(BackendError, match="cap"):

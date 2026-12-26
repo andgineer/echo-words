@@ -577,7 +577,7 @@ async def test_a_missing_paid_key_is_refused_with_llmbrokers_help_before_anythin
     serbian = languages["sr"]
     async with running(settings, languages) as broker:
         cascade = Cascade(broker, settings)
-        assert await cascade.refresh_paid_availability(serbian) == refusal
+        assert str(await cascade.refresh_paid_availability(serbian)) == refusal
         with pytest.raises(BackendError, match=re.escape(refusal)):
             cascade.stream_paid("prompt", serbian)
         with pytest.raises(BackendError) as miss:

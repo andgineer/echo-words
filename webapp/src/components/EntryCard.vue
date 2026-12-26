@@ -327,10 +327,18 @@ const errorText = computed(() =>
   props.entry.error === "analysis_failed" ? t("add.analysisFailed") : props.entry.error,
 );
 
+// A refusal to spend on the paid model comes as its code; any other error is somebody
+// else's own words and is shown as it came.
+function refusalText(error) {
+  if (error === "cap") return t("paid.cap");
+  if (error === "unavailable") return t("paid.unavailable");
+  return error;
+}
+
 const detailErrorText = computed(() =>
   props.entry.detail_error === "detail_failed"
     ? t(isText.value ? "add.deepTranslationFailed" : "add.detailFailed")
-    : props.entry.detail_error,
+    : refusalText(props.entry.detail_error),
 );
 
 const segments = computed(() => visibleSegments(props.entry));
@@ -593,7 +601,7 @@ function confirmDelete() {
     </div>
     <p v-if="entry.card_error" class="entry-error card-error">{{ entry.card_error }}</p>
     <p v-if="entry.detail_error" class="entry-error">{{ detailErrorText }}</p>
-    <p v-if="entry.control_error" class="entry-error">{{ entry.control_error }}</p>
+    <p v-if="entry.control_error" class="entry-error">{{ refusalText(entry.control_error) }}</p>
     <p v-if="expired" class="entry-error controls-expired">{{ t("add.controlsExpired") }}</p>
 
     <EntryQuestions v-if="showsDetail" :entry="entry" />

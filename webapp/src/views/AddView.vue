@@ -280,7 +280,7 @@ async function entryAction(entry, action) {
     await apiRequest(`/api/words/${entry.entry_id}/${action}`, { method: "POST" });
   } catch (e) {
     if (e.status === 410) upsertEntry({ entry_id: entry.entry_id, controls_expired: true });
-    else upsertEntry({ entry_id: entry.entry_id, control_error: e.message });
+    else upsertEntry({ entry_id: entry.entry_id, control_error: e.reason ?? e.message });
   }
 }
 
@@ -317,7 +317,7 @@ async function requestDetail(entry) {
     upsertEntry({
       entry_id: entry.entry_id,
       detail_pending: false,
-      ...(e.status === 410 ? { controls_expired: true } : { detail_error: e.message }),
+      ...(e.status === 410 ? { controls_expired: true } : { detail_error: e.reason ?? e.message }),
     });
   }
 }

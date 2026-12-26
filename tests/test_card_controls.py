@@ -328,7 +328,7 @@ async def test_queued_rebuild_refused_at_processing_time_changes_nothing(setting
             "control_error",
             {
                 "entry_id": entry.entry_id,
-                "message": "the daily paid-call cap (1) is spent",
+                "message": "cap",
             },
         )
     finally:

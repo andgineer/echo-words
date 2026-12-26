@@ -40,7 +40,7 @@ class CardControls:
             raise BackendError(message("card.no_rebuild", locale))
         refusal = await self._paid_refusal(state.language)
         if refusal is not None:
-            raise BackendError(refusal)
+            raise refusal
         return await self._enqueue(
             state.language,
             state.headword,

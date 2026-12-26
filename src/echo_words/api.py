@@ -25,7 +25,7 @@ from echo_words.audio import (
     is_audio_filename,
     prepare_configured_voices,
 )
-from echo_words.backend import Cascade
+from echo_words.backend import Cascade, PaidRefusedError
 from echo_words.broker import BackendError, create_broker
 from echo_words.card import AnswerKind
 from echo_words.config import Settings
@@ -481,23 +481,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:  # noqa: C901, PLR0
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return {"entry_id": entry.entry_id, "queued": True}
 
-    @app.post("/api/words/{entry_id}/rebuild")
-    async def rebuild_word(request: Request, entry_id: str) -> dict[str, object]:
+    @app.post("/api/words/{entry_id}/rebuild", response_model=None)
+    async def rebuild_word(request: Request, entry_id: str) -> dict[str, object] | JSONResponse:
         locale = pick_locale(request.headers.get("accept-language"))
         try:
             entry = await request.app.state.pipeline.controls.rebuild(entry_id, locale=locale)
         except KeyError as exc:
             raise HTTPException(status_code=410, detail="request expired") from exc
+        except PaidRefusedError as exc:
+            return _paid_refused(exc)
         except BackendError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return {"entry_id": entry.entry_id, "queued": True}
 
-    @app.post("/api/words/{entry_id}/detail")
+    @app.post("/api/words/{entry_id}/detail", response_model=None)
     async def detail_word(
         request: Request,
         entry_id: str,
         subject: DetailRequest | None = None,
-    ) -> dict[str, object]:
+    ) -> dict[str, object] | JSONResponse:
         locale = pick_locale(request.headers.get("accept-language"))
         restored = None
         if subject is not None and subject.word.strip():
@@ -515,6 +517,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:  # noqa: C901, PLR0
             )
         except KeyError as exc:
             raise HTTPException(status_code=410, detail="request expired") from exc
+        except PaidRefusedError as exc:
+            return _paid_refused(exc)
         except BackendError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -633,6 +637,10 @@ def _reverse_hint(word: str, locale: str) -> str | None:
     return None
 
 
+def _paid_refused(exc: PaidRefusedError) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(exc), "reason": exc.reason})
+
+
 def _resolve_language(languages: dict[str, Language], code: str, locale: str) -> Language:
     language = languages.get(code)
     if language is None:
@@ -682,7 +690,7 @@ async def _status_payload(request: Request, settings: Settings) -> dict[str, obj
             "deck": language.deck,
             "paid_alias": alias or None,
             "paid_available_today": paid_refusal is None,
-            "paid_refusal": paid_refusal,
+            "paid_refusal": None if paid_refusal is None else str(paid_refusal),
             "last_call": _call_record(last) if last is not None else fallback,
             "journal": _journal_counts(journal.get(code, {})),
         }

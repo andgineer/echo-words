@@ -658,6 +658,37 @@ describe("AddView", () => {
       expect(wrapper.get('[data-testid="chip-entry-1"]').classes()).not.toContain("running");
     });
 
+    it.each([
+      ["detail", ".detail", {}],
+      ["rebuild", ".paid-answer", { card_status: "failed", paid_answer_available: true }],
+    ])("words a paid call the server refused by its code (%s)", async (action, button, answer) => {
+      apiRequest.mockImplementation(async (path) => {
+        if (path === "/api/languages") return OPTIONS;
+        if (path === `/api/words/entry-1/${action}`) {
+          throw Object.assign(new Error("the daily paid-call cap (1) is spent"), {
+            status: 409,
+            reason: "cap",
+          });
+        }
+        throw new Error(`Unexpected request: ${path}`);
+      });
+      entries.value = [{ ...unit("entry-1", "house", "en"), ...answer }];
+      const wrapper = mount(AddView);
+      await flushPromises();
+
+      await wrapper.get(button).trigger("click");
+      await flushPromises();
+      expect(wrapper.get(".entry-error").text()).toBe(
+        "The daily paid-call limit is spent. Retry after midnight UTC.",
+      );
+
+      locale.value = "ru";
+      await flushPromises();
+      expect(wrapper.get(".entry-error").text()).toBe(
+        "Суточный лимит платных запросов исчерпан. Повторите после 00:00 UTC.",
+      );
+    });
+
     it("shows an article the backend already had without waiting on an event", async () => {
       apiRequest.mockImplementation(async (path) => {
         if (path === "/api/languages") return OPTIONS;

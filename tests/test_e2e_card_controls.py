@@ -215,7 +215,15 @@ def test_an_article_refused_under_a_spent_cap_comes_once_the_cap_allows_it(
         answered = len(app.broker.stream_calls)
         expect(detail).to_be_enabled()
         detail.click()
-        expect(page.locator(".entry-error")).to_have_text("the daily paid-call cap (1) is spent")
+        refused = page.locator(".entry-error")
+        expect(refused).to_have_text(
+            "The daily paid-call limit is spent. Retry after midnight UTC.",
+        )
+        page.locator("header select").select_option("ru")
+        expect(refused).to_have_text(
+            "Суточный лимит платных запросов исчерпан. Повторите после 00:00 UTC.",
+        )
+        page.locator("header select").select_option("en")
         expect(page.locator(".entry-detail-block")).to_have_count(0)
         expect(detail).to_be_enabled()
 

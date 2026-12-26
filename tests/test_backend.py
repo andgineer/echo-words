@@ -1074,7 +1074,7 @@ async def test_direct_missing_key_refuses_explicit_paid_work_before_it_is_queued
 
     refusal = await cascade.refresh_paid_availability(languages["en"])
 
-    assert refusal == "the paid model is missing PAID_KEY: configure it here"
+    assert str(refusal) == "the paid model is missing PAID_KEY: configure it here"
 
 
 async def test_a_missing_key_for_the_detail_model_refuses_only_the_deeper_analysis(
@@ -1092,9 +1092,8 @@ async def test_a_missing_key_for_the_detail_model_refuses_only_the_deeper_analys
         ),
     )
 
-    assert await cascade.refresh_paid_availability(languages["en"], detail=True) == (
-        "the paid model is missing SOL_KEY"
-    )
+    refusal = await cascade.refresh_paid_availability(languages["en"], detail=True)
+    assert str(refusal) == "the paid model is missing SOL_KEY"
     assert await cascade.refresh_paid_availability(languages["en"]) is None
 
 
