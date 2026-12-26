@@ -60,6 +60,7 @@ _DEFAULT_BEHAVIOR_BY_FILE: dict[str, tuple[str, str, str | None]] = {
     "test_lexicon.py": (_VOCABULARY, "Answer delivery", "Attested wording"),
     "test_recordings.py": (_VOCABULARY, "Pronunciation audio", "Recordings of an answer"),
     "test_release_workflows.py": (_PLATFORM, "Health and deployment", "Release pipeline"),
+    "test_reverse_lookup.py": (_VOCABULARY, "Answer delivery", "Reverse lookup"),
     "test_sanitizer.py": (_PLATFORM, "Answer delivery", "Safe answer HTML"),
     "test_segments.py": (_VOCABULARY, "Answer delivery", "Suggested units"),
     "test_swap_prep.py": (_PLATFORM, "Health and deployment", "Production deployment"),

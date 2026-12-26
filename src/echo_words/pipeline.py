@@ -23,7 +23,7 @@ from echo_words.answer_reading import (
     visible_analysis,
 )
 from echo_words.attestation import Attestation, attest, attestation_task, refuses
-from echo_words.backend import Cascade, Completion
+from echo_words.backend import Cascade
 from echo_words.broker import BackendError
 from echo_words.card import (
     Note,
@@ -67,12 +67,11 @@ from echo_words.prompt import (
     build_deep_translation_prompt,
     build_extended_prompt,
     build_prompt,
-    build_reverse_prompt,
     extract_answer,
-    parse_reverse,
     parse_submission_language,
 )
 from echo_words.recordings import AudioFetcher, Recordings
+from echo_words.reverse_lookup import ReverseLookup
 from echo_words.sanitizer import sanitize_html
 from echo_words.segments import Segment
 
@@ -177,7 +176,7 @@ class WordPipeline:
         self.usage = usage
         self.audio_timeout = audio_timeout
         self.target_lang = target_lang
-        self.reverse_pool_models = frozenset(reverse_pool_models)
+        self._reverse_lookup = ReverseLookup(cascade, target_lang, reverse_pool_models)
         # Read on every use: the editor replaces the table while the app runs.
         self.languages = languages
         self._clock = clock
@@ -498,7 +497,7 @@ class WordPipeline:
     async def _reverse(self, job: Job) -> Job | None:
         """Turn a submission read as the target language into its source-language job."""
         entry = self._entries[job.entry_id]
-        answer = await self._reverse_answer(job, bought=True)
+        answer = await self._reverse_lookup.answer(job, bought=True)
         if not self._is_current(job):
             return None
         if answer is None:
@@ -509,101 +508,6 @@ class WordPipeline:
             await self._finish_entry(entry, "", "", None, not_a_word)
             return None
         return await self._reversed(job, entry, answer)
-
-    async def _reverse_answer(self, job: Job, *, bought: bool) -> ReverseAnswer | None:
-        """The reverse lookup of what was typed, or None when no model gave a usable one.
-
-        `bought` is set only where nothing is on the page for the reader to keep: there the
-        paid model replaces a pool answer unasked, elsewhere such an answer counts as none.
-        """
-        if self.cascade is None:
-            return None
-        prompt = build_reverse_prompt(job.language, plain_unit(job.word), self.target_lang)
-        try:
-            answer, pool = await self._pool_reverse(self.cascade, job, prompt, bought=bought)
-        except BackendError:
-            return None
-        model = getattr(pool, "llm_name", None)
-        main = not self.reverse_pool_models or model in self.reverse_pool_models
-        # A silent pool was stepped up inside that call, and a lookup is bought once.
-        if getattr(pool, "paid", False) or (answer is not None and main):
-            return answer
-        if not bought:
-            if answer is not None:
-                logger.info(
-                    "the last-resort reverse lookup for %s is dropped:"
-                    " the pool answer came from %s",
-                    job.language.code,
-                    model or "unnamed",
-                )
-            return None
-        if self._paid_refusal(job.language) is not None:
-            return answer
-        paid = await self._paid_reverse(self.cascade, job, prompt)
-        if answer is not None and paid is not None:
-            logger.info(
-                "the paid model answers the reverse lookup for %s: the pool answer came from %s",
-                job.language.code,
-                model or "unnamed",
-            )
-        elif answer is not None:
-            logger.info(
-                "the pool answer from %s stands for the reverse lookup for %s:"
-                " the paid model gave none",
-                model or "unnamed",
-                job.language.code,
-            )
-        # A set-aside pool answer is still better than an entry that failed.
-        return answer if paid is None else paid
-
-    async def _pool_reverse(
-        self,
-        cascade: Cascade,
-        job: Job,
-        prompt: str,
-        *,
-        bought: bool,
-    ) -> tuple[ReverseAnswer | None, Completion]:
-        parts: list[str] = []
-
-        async def reset() -> None:
-            parts.clear()
-
-        def read(answer: str) -> ReverseAnswer | None:
-            return parse_reverse(answer, job.language, self.target_lang)
-
-        pool = cascade.stream_completion(
-            prompt,
-            job.language,
-            trace_id=f"{job.entry_id}-reverse",
-            on_reset=reset,
-            usable=lambda answer: read(answer) is not None,
-            # A silent pool steps a call up to the paid model by itself, and a lookup
-            # that fails beside an answer in hand is not the language's last call.
-            pool_only=not bought,
-            reported=bought,
-        )
-        async with aclosing(pool):
-            async for delta in pool:
-                parts.append(delta)
-        answer = read("".join(parts))
-        await pool.record_quality(1.0 if answer is not None else 0.0)
-        return answer, pool
-
-    async def _paid_reverse(self, cascade: Cascade, job: Job, prompt: str) -> ReverseAnswer | None:
-        parts: list[str] = []
-        try:
-            paid = cascade.stream_paid(
-                prompt,
-                job.language,
-                trace_id=f"{job.entry_id}-reverse-paid",
-            )
-            async with aclosing(paid):
-                async for delta in paid:
-                    parts.append(delta)
-        except BackendError:
-            return None
-        return parse_reverse("".join(parts), job.language, self.target_lang)
 
     async def _reversed(self, job: Job, entry: Entry, answer: ReverseAnswer) -> Job:
         """The entry and its job as the source-language wording found for what was typed.
@@ -693,7 +597,7 @@ class WordPipeline:
         # for the target's, so a single word also needs the judgement to refuse it.
         if job.intent == "unit" and not refuses(await attestation.result()):
             return _STAYS
-        answer = await self._reverse_answer(job, bought=False)
+        answer = await self._reverse_lookup.answer(job, bought=False)
         if answer is None or not self._is_current(job):
             return _STAYS
         if answer.verdict == "not_a_word":
