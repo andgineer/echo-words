@@ -1,12 +1,39 @@
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator, Iterable
 from dataclasses import replace
 from pathlib import Path
 
-from fakes import FakeDirectClient, FakeHandle, fake_cascade
-from llmbroker import NoLLMAvailableError, UnknownCallError
+import pytest
+from fakes import (
+    AUFSTEHEN,
+    DESK,
+    POOL_MISSED,
+    REFUSED,
+    SENTENCE,
+    TABLE,
+    TWO_MEANINGS,
+    Completion,
+    FakeDirectClient,
+    FakeHandle,
+    MutableAnki,
+    RecordingAnki,
+    ScriptedCascade,
+    card_with,
+    cited_card,
+    corrected_card,
+    drain,
+    example,
+    fake_cascade,
+    reverse_words,
+    stored_note,
+    text_answer,
+    typed,
+    typed_card,
+    typo_card,
+    valid_card,
+)
+from llmbroker import UnknownCallError
 
 from echo_words import pipeline as pipeline_module
 from echo_words.anki import Added, MisconfiguredNoteTypeError
@@ -36,170 +63,8 @@ from echo_words.prompt import (
     build_prompt,
 )
 
-POOL_MISSED = NoLLMAvailableError("pool exhausted", reason="timeout")
-
 pytest = __import__("pytest")
 pytestmark = pytest.mark.anyio
-
-
-class Completion:
-    def __init__(
-        self,
-        deltas: Iterable[str],
-        *,
-        error: Exception | None = None,
-        gate: asyncio.Event | None = None,
-        started: asyncio.Event | None = None,
-        reset_after: int | None = None,
-        gate_after: int | None = None,
-    ) -> None:
-        self.deltas = list(deltas)
-        self.error = error
-        self.gate = gate
-        self.started = started
-        self.reset_after = reset_after
-        self.gate_after = gate_after
-        self.on_reset = None
-        self.closed = False
-        self.scores: list[float] = []
-
-    def __aiter__(self) -> AsyncIterator[str]:
-        return self.stream()
-
-    async def stream(self) -> AsyncIterator[str]:
-        if self.started is not None:
-            self.started.set()
-        for index, delta in enumerate(self.deltas, start=1):
-            yield delta
-            if index == self.reset_after:
-                await self.on_reset()
-            if self.gate is not None and index == self.gate_after:
-                await self.gate.wait()
-        if self.gate is not None and self.gate_after is None:
-            await self.gate.wait()
-        if self.error is not None:
-            raise self.error
-
-    async def aclose(self) -> None:
-        self.closed = True
-
-    async def record_quality(self, score: float) -> None:
-        self.scores.append(score)
-
-
-class ScriptedCascade:
-    ATTESTATION_MARK = "You judge whether a wording is actually used"
-    VOUCHED = '{"used": true, "where": "everyday"}'
-
-    def __init__(
-        self,
-        completions: Iterable[Completion],
-        *,
-        refusal: str | None = None,
-        paid: Iterable[Completion] = (),
-        attestations: Iterable[str] = (),
-    ) -> None:
-        self.completions = list(completions)
-        # The parallel attestation call is answered from its own script, so a test that
-        # cares about the article does not have to know the topology of the pipeline.
-        self.attestations = list(attestations)
-        self.attested: list[str] = []
-        self.reported: list[bool] = []
-        # What the paid model answers when the cascade steps up. Scripting none is
-        # scripting a cascade with nothing to step up to, which is what most of these
-        # tests are: the pool answers and its answer stands.
-        self.paid_answers = list(paid)
-        self.calls: list[str] = []
-        self.paid_jobs: list[str] = []
-        self.refreshed_for: list[str] = []
-        self.prompts: list[str] = []
-        self.trace_ids: list[str | None] = []
-        self.active = 0
-        self.max_active = 0
-        self.refusal = refusal
-        self.paid_calls = 0
-        self.usable_checks: list[object] = []
-        self.stepped_up: list[str] = []
-
-    def stream_completion(
-        self,
-        prompt,
-        language,
-        *,
-        trace_id=None,
-        on_reset=None,
-        usable=None,
-        hand_over=None,
-        pool_only=False,
-        reported=True,
-    ):
-        self.reported.append(reported)
-        if self.ATTESTATION_MARK in prompt:
-            self.attested.append(prompt)
-            answer = self.attestations.pop(0) if self.attestations else self.VOUCHED
-            # A scripted Completion is used as it is, so a test can make the judgement
-            # land late — the case where reading it once would call it absent.
-            return answer if isinstance(answer, Completion) else Completion([answer])
-        self.calls.append(language.code)
-        self.prompts.append(prompt)
-        self.trace_ids.append(trace_id)
-        self.usable_checks.append(usable)
-        completion = self.completions.pop(0)
-        completion.on_reset = on_reset
-        original = completion.stream
-
-        async def tracked():
-            self.active += 1
-            self.max_active = max(self.max_active, self.active)
-            try:
-                answer = ""
-                async for delta in original():
-                    answer += delta
-                    yield delta
-                # The cascade's own rule, so a test asserts on the step-up instead of
-                # on the closure.
-                if not self._steps_up(answer, usable, hand_over) or not self.paid_answers:
-                    return
-                self.stepped_up.append(answer)
-                if self.refusal is not None:
-                    return
-                self.paid_calls += 1
-                if on_reset is not None:
-                    await on_reset()
-                async for delta in self.paid_answers.pop(0).stream():
-                    yield delta
-            finally:
-                self.active -= 1
-
-        completion.stream = tracked
-        return completion
-
-    @staticmethod
-    def _steps_up(answer, usable, hand_over):
-        if usable is not None and not usable(answer):
-            return True
-        return hand_over is not None and hand_over(answer)
-
-    def stream_paid(self, prompt, language, *, trace_id=None, detail=False):
-        if self.refusal is not None:
-            raise BackendError(self.refusal)
-        self.paid_calls += 1
-        self.paid_jobs.append("detail" if detail else "rebuild")
-        return self.stream_completion(prompt, language, trace_id=trace_id)
-
-    def paid_refusal(self, _language, *, detail=False):
-        return self.refusal
-
-    async def refresh_paid_availability(self, _language, *, detail=False):
-        self.refreshed_for.append("detail" if detail else "card")
-        return self.refusal
-
-
-def drain(queue: asyncio.Queue[Event]) -> list[Event]:
-    events = []
-    while not queue.empty():
-        events.append(queue.get_nowait())
-    return events
 
 
 async def test_deltas_are_throttled_cut_sanitized_and_finished(languages):
@@ -409,140 +274,6 @@ async def test_card_without_examples_is_rated_as_a_failure_without_losing_analys
         )
     finally:
         await pipeline.close()
-
-
-class RecordingAnki:
-    def __init__(self, result):
-        self.result = result
-        self.calls = []
-
-    async def add_note(self, note, deck, audio_path=None):
-        self.calls.append((note, deck, audio_path))
-        return self.result
-
-    async def remove_note(self, _note_id, _media_filename=None):
-        return None
-
-
-def example(word, *, translation="Перевод."):
-    return {
-        "text": f"Use {word} now.",
-        "translation": translation,
-        "highlighted": f"Use <b>{word}</b> now.",
-        "gapped": "Use ___ now.",
-    }
-
-
-def valid_card(word, *, segments=None, context=None, word_relation="same"):
-    meanings = None
-    if context is not None:
-        meanings = [
-            {
-                "label": "",
-                "translations": ["перевод"],
-                "examples": [
-                    {
-                        "text": context,
-                        "translation": "Перевод.",
-                        "highlighted": _highlighted_context(word, context),
-                        "gapped": _gapped_context(word, context),
-                    },
-                ],
-            },
-        ]
-    extra = (
-        {
-            "context_sense": 0,
-            "context_translation": "Перевод.",
-            # How the unit stands in this sentence: neither a separable verb nor a
-            # past tense is its lemma, and only the answer knows which words it is.
-            "context_surface": _context_surface(word, context),
-        }
-        if context is not None
-        else {}
-    )
-    return card_with(
-        word,
-        meanings=meanings,
-        segments=segments or [],
-        word_relation=word_relation,
-        **extra,
-    )
-
-
-def _context_surface(word, context):
-    if word == "aufstehen":
-        return "steht auf"
-    return "gave up" if word == "give up" and "gave up" in context else word
-
-
-def _highlighted_context(word, context):
-    if "steht" in context and "auf" in context and word == "aufstehen":
-        return context.replace("steht", "<b>steht</b>").replace("auf.", "<b>auf</b>.")
-    surface = "gave up" if word == "give up" and "gave up" in context else word
-    return context.replace(surface, f"<b>{surface}</b>")
-
-
-def _gapped_context(word, context):
-    if "steht" in context and "auf" in context and word == "aufstehen":
-        return context.replace("steht", "___").replace("auf.", "___.")
-    surface = "gave up" if word == "give up" and "gave up" in context else word
-    return context.replace(surface, "___")
-
-
-TWO_MEANINGS = [
-    {
-        "label": "учреждение",
-        "translations": ["банк"],
-        "examples": [
-            {
-                "text": "The bank opens at nine.",
-                "translation": "Банк открывается в девять.",
-                "highlighted": "The <b>bank</b> opens at nine.",
-                "gapped": "The ___ opens at nine.",
-            },
-        ],
-    },
-    {
-        "label": "берег",
-        "translations": ["берег"],
-        "examples": [
-            {
-                "text": "We sat on the bank.",
-                "translation": "Мы сидели на берегу.",
-                "highlighted": "We sat on the <b>bank</b>.",
-                "gapped": "We sat on the ___.",
-            },
-        ],
-    },
-]
-
-
-def card_with(word, meanings=None, **fields):
-    answer = {
-        "kind": "unit",
-        "word": word,
-        "word_relation": "same",
-        "suggestion": "",
-        "meanings": meanings
-        or [
-            {
-                "label": "",
-                "translations": ["перевод"],
-                "examples": [example(word)],
-            },
-        ],
-        "segments": [],
-        **fields,
-    }
-    # An answer that names a contextual sense also translates that sentence: the backend
-    # builds the context example out of the two, and carries neither on its own.
-    if "context_sense" in answer:
-        answer.setdefault("context_translation", "Перевод контекста.")
-    return f"analysis===CARD==={json.dumps(answer, ensure_ascii=False)}"
-
-
-REFUSED = '{"used": false, "where": ""}'
 
 
 async def test_a_refused_judgement_stores_nothing_and_shows_nothing(languages):
@@ -1661,34 +1392,6 @@ async def test_a_vouched_word_keeps_the_article_it_was_given(languages):
         await pipeline.close()
 
 
-def typo_card(corrected):
-    """The production shape of a suspected typo: the model corrects the spelling in
-    ``word`` and its examples are about the corrected word, not the submitted one."""
-    return card_with(
-        corrected,
-        meanings=[
-            {
-                "label": "",
-                "translations": ["перевод"],
-                "examples": [example(corrected)],
-            },
-        ],
-        word_relation="typo",
-        suggestion=corrected,
-    )
-
-
-async def stored_note(languages, answer, anki, **submission):
-    pipeline = WordPipeline(ScriptedCascade([Completion([answer])]), target_lang="ru", anki=anki)
-    pipeline.start()
-    try:
-        entry = await pipeline.enqueue(languages["en"], "bank", False, **submission)
-        await pipeline.join()
-    finally:
-        await pipeline.close()
-    return entry
-
-
 async def test_context_sense_identifies_the_carded_chip_for_display(languages):
     kinds = ("Recognition", "Recall", "ContextRecognition", "ContextProduction")
     anki = RecordingAnki(Added(1, None, kinds))
@@ -2721,44 +2424,6 @@ async def test_reuse_stops_an_active_prior_job_from_publishing_stale_results(lan
         await pipeline.close()
 
 
-class MutableAnki:
-    def __init__(self, results):
-        self.results = list(results)
-        self.calls = []
-        self.removed = []
-        self.replaced = []
-
-    async def add_note(self, note, deck, audio_path=None):
-        self.calls.append((note, deck, audio_path))
-        return self.results.pop(0)
-
-    async def remove_note(self, note_id, media_filename=None):
-        self.removed.append((note_id, media_filename))
-
-    async def replace_note(
-        self,
-        note_id,
-        note,
-        deck,
-        audio_path=None,
-        old_media_filename=None,
-    ):
-        self.replaced.append((note_id, note, deck, audio_path, old_media_filename))
-        self.calls.append((note, deck, audio_path))
-        return self.results.pop(0)
-
-
-def corrected_card(word, suggestion="", *, context=None, word_relation="same"):
-    value = valid_card(
-        word,
-        context=context,
-        word_relation="typo" if suggestion else word_relation,
-    )
-    if suggestion:
-        value = value.replace('"suggestion": ""', f'"suggestion": "{suggestion}"', 1)
-    return value.replace("analysis", f"analysis for {word}", 1)
-
-
 async def test_a_rebuild_asks_about_a_headword_by_its_words_as_its_chip_did(languages):
     cascade = ScriptedCascade(
         [
@@ -3724,19 +3389,6 @@ async def test_unknown_or_expired_entry_refuses_all_controls():
             await request("unknown")
 
 
-SENTENCE = "Er steht jeden Morgen um sechs auf."
-
-
-def text_answer(*segments: str) -> str:
-    return (
-        "Он встаёт каждое утро в шесть.===CARD==="
-        '{"kind":"text","combinations":[' + ",".join(segments) + "]}"
-    )
-
-
-AUFSTEHEN = '{"label":"aufstehen","surface":"steht … auf","why":"Trennbares Verb."}'
-
-
 def voiced_by(directory):
     """An audio fetcher that always succeeds, one cached file per text."""
     audio = directory / "pronunciation-1122334455667788990a.mp3"
@@ -4375,24 +4027,8 @@ async def test_a_running_text_entry_is_refused_as_text_not_as_a_missing_card(lan
         await pipeline.close()
 
 
-TABLE = ("table", "The book is on the table.", "table")
-DESK = ("desk", "She works at her desk.", "desk")
 NOT_A_WORD = '{"verdict": "not_a_word", "read_as": "", "equivalents": []}'
 REVERSE_MARK = "You are a bilingual dictionary from"
-
-
-def reverse_words(*equivalents, read_as="стол"):
-    return json.dumps(
-        {
-            "verdict": "word",
-            "read_as": read_as,
-            "equivalents": [
-                {"word": word, "example": sentence, "form": form}
-                for word, sentence, form in equivalents
-            ],
-        },
-        ensure_ascii=False,
-    )
 
 
 def reverse_sentence(translation):
@@ -4402,27 +4038,11 @@ def reverse_sentence(translation):
     )
 
 
-def typed_card(word, named, **fields):
-    """The answer to typed input, which also names the language the input is in."""
-    return card_with(word, submission=word, submission_language=named, **fields)
-
-
 def typed_text(named, translation="Перевод."):
     return (
         f'{translation}===CARD==={{"kind":"text","submission":"x",'
         f'"submission_language":"{named}","combinations":[]}}'
     )
-
-
-def typed(**overrides):
-    """How the API queues one typed word in an alphabet the tab and the target share."""
-    return {
-        "intent": "unit",
-        "typed": True,
-        "shared_script": True,
-        "offers_reverse": True,
-        **overrides,
-    }
 
 
 def chips(*equivalents):
@@ -5656,21 +5276,6 @@ async def test_a_misspelling_the_answer_corrects_and_cards_is_not_offered_the_lo
         assert (entry.answer.card_status, entry.answer.reverse_offered) == (ADDED_STATUS, False)
     finally:
         await pipeline.close()
-
-
-def cited_card(word, citation, **fields):
-    return card_with(
-        word,
-        meanings=[
-            {
-                "citation": citation,
-                "label": "",
-                "translations": ["собака"],
-                "examples": [example(word)],
-            },
-        ],
-        **fields,
-    )
 
 
 async def test_a_noun_is_carded_in_its_citation_and_rebuilt_by_its_headword(languages):
