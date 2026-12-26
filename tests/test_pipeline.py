@@ -39,9 +39,7 @@ from echo_words import pipeline as pipeline_module
 from echo_words.anki import Added, MisconfiguredNoteTypeError
 from echo_words.broker import BackendError
 from echo_words.events import Event, EventHub
-from echo_words.languages import Language
-from echo_words.lexicon import Usage
-from echo_words.pipeline import (
+from echo_words.jobs import (
     ADDED_STATUS,
     ANALYSIS_FAILED_CODE,
     CARD_FAILED_STATUS,
@@ -53,8 +51,10 @@ from echo_words.pipeline import (
     TEXT_STATUS,
     UNATTESTED_STATUS,
     DetailSubject,
-    WordPipeline,
 )
+from echo_words.languages import Language
+from echo_words.lexicon import Usage
+from echo_words.pipeline import WordPipeline
 from echo_words.prompt import (
     MAX_COMPLETE_ANSWER_CHARS,
     build_attestation_prompt,

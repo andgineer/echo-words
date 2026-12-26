@@ -15,7 +15,6 @@ from echo_words.anki import Added
 from echo_words.backend import Cascade, Completion
 from echo_words.broker import BackendError
 from echo_words.card import (
-    AnswerKind,
     Meaning,
     Note,
     ParsedAnswer,
@@ -27,6 +26,26 @@ from echo_words.card import (
 from echo_words.events import EventHub
 from echo_words.history import Answer, Entry, History
 from echo_words.i18n import DEFAULT_LOCALE, message
+from echo_words.jobs import (
+    ADDED_STATUS,
+    ANALYSIS_FAILED_CODE,
+    CARD_FAILED_STATUS,
+    DELETED_STATUS,
+    DETAIL_FAILED_CODE,
+    FOREIGN_STATUS,
+    LOOKUP_ONLY_STATUS,
+    MISSPELLED_STATUS,
+    REVERSE_NOT_A_WORD_STATUS,
+    TEXT_STATUS,
+    UNATTESTED_STATUS,
+    ControlState,
+    DetailJob,
+    DetailSubject,
+    Job,
+    JobKind,
+    QueueJob,
+    StoreResult,
+)
 from echo_words.languages import (
     MAX_CONTEXT_LENGTH,
     Language,
@@ -55,20 +74,6 @@ from echo_words.sanitizer import sanitize_html
 from echo_words.segments import Segment, display_text
 
 UPDATE_INTERVAL_SECONDS = 0.5
-# Codes, not sentences: the client owns every user-facing wording, so a
-# stored entry re-renders in whatever interface language is picked later.
-ANALYSIS_FAILED_CODE = "analysis_failed"
-DETAIL_FAILED_CODE = "detail_failed"
-ADDED_STATUS = "added"
-LOOKUP_ONLY_STATUS = "lookup_only"
-TEXT_STATUS = "text"
-CARD_FAILED_STATUS = "failed"
-UNATTESTED_STATUS = "unattested"
-MISSPELLED_STATUS = "misspelled"
-DELETED_STATUS = "deleted"
-# Each is its own action too, so the counter does not take it for a lookup.
-REVERSE_NOT_A_WORD_STATUS = "reverse_not_a_word"
-FOREIGN_STATUS = "foreign"
 # To the reader of a Serbian tab these are the same language, and a model names a word
 # they all spell alike by any of them.
 _READ_AS_TAB = {"hr": "sr", "bs": "sr", "sh": "sr"}
@@ -117,7 +122,6 @@ class CardStore(Protocol):
 AudioFetcher = Callable[[str, Language], Coroutine[Any, Any, Path | None]]
 DictionaryLookup = Callable[[str, Language], Coroutine[Any, Any, bool | None]]
 UsageLookup = Callable[[str, Language], Coroutine[Any, Any, Usage | None]]
-JobKind = Literal["submit", "rebuild", "switch"]
 Tabs = Callable[[], Mapping[str, Language]]
 
 
@@ -140,93 +144,6 @@ async def _no_usage(_word: str, _language: Language) -> Usage | None:
 
 
 @dataclass(frozen=True)
-class Job:
-    entry_id: str
-    revision: int
-    language: Language
-    word: str
-    lookup_only: bool
-    context: str
-    intent: Literal["unit"] | None = None
-    kind: JobKind = "submit"
-    paid_only: bool = False
-    kept_audio: Path | None = None
-    kept_card_audio: Path | None = None
-    carded_word: str | None = None
-    kept_context_audio: Path | None = None
-    replace_note_id: int | None = None
-    replace_media: str | None = None
-    replaced_audio: Path | None = None
-    replaced_card_audio: Path | None = None
-    # Read as the target language before anything else: asked for with `!`, or written
-    # in an alphabet the tab's language does not write.
-    reverse: Literal["forced", "script"] | None = None
-    # Typed by the reader rather than taken from the app's own answer, so its answer
-    # also names the language it is written in.
-    typed: bool = False
-    # The tab's language and the target write this input's alphabet alike, so only the
-    # answer can say which of the two it is.
-    shared_script: bool = False
-    offers_reverse: bool = False
-    # The other source-language words a reverse lookup found beside the one carded.
-    equivalents: tuple[Segment, ...] = ()
-
-    @property
-    def asked(self) -> str:
-        # A switch or a rebuild queues a stored spelling that may keep its `!`, while the
-        # API sends every unit by its words; the model is asked the API's shape.
-        return unit_wording(self.word) if self.intent == "unit" else self.word
-
-
-@dataclass(frozen=True)
-class DetailJob:
-    entry_id: str
-    revision: int
-    language: Language
-    word: str
-    context: str
-    shape: AnswerKind
-
-
-@dataclass(frozen=True)
-class DetailSubject:
-    """What a deeper article asks about. The page keeps it with the entry, because a
-    restart empties this process while the reader's history survives it."""
-
-    language: Language
-    word: str
-    context: str
-    shape: AnswerKind = "unit"
-
-
-@dataclass
-class ControlState:
-    input_word: str
-    suggestion: str | None
-    language: Language
-    lookup_only: bool
-    shown_spelling: str
-    context: str
-    note_id: int | None = None
-    media_filename: str | None = None
-    audio_path: Path | None = None
-    context_audio_path: Path | None = None
-    card_audio_path: Path | None = None
-    carded_word: str | None = None
-    equivalents: tuple[Segment, ...] = ()
-
-
-@dataclass(frozen=True)
-class StoreResult:
-    status: str
-    action: str
-    note_id: int | None = None
-    media_filename: str | None = None
-    error: str | None = None
-    kinds: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
 class _LineRoute:
     """Where the language an answer names sends typed input: on as another job, out as
     a language no tab teaches, or nowhere."""
@@ -238,8 +155,6 @@ class _LineRoute:
 
 
 _STAYS = _LineRoute()
-
-QueueJob = Job | DetailJob
 
 
 class WordPipeline:

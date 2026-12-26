@@ -42,6 +42,7 @@ from echo_words.follow_up import (
 )
 from echo_words.history import Entry
 from echo_words.i18n import message, pick_locale
+from echo_words.jobs import DetailSubject
 from echo_words.language_catalog import CATALOG, catalog_language_named
 from echo_words.languages import (
     MAX_CONTEXT_LENGTH,
@@ -64,7 +65,7 @@ from echo_words.languages import (
 )
 from echo_words.lexicon import Wikipedia, Wiktionary
 from echo_words.logs import configure_logging
-from echo_words.pipeline import DetailSubject, WordPipeline
+from echo_words.pipeline import WordPipeline
 from echo_words.prompt import MAX_COMPLETE_ANSWER_CHARS, Chip, Exchange
 from echo_words.voices import installable_piper_voices
 
