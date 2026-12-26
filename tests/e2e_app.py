@@ -14,6 +14,7 @@ import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import uvicorn
@@ -54,24 +55,28 @@ class LiveApp:
     settings: Settings
 
 
-def _no_lookups(monkeypatch: pytest.MonkeyPatch, audio: object = None) -> None:
-    """Silence the two boundaries an answer touches on its way to the page. Both reach
-    the network, and neither is what any of these tests is about — except where a test
-    is about the recording itself and hands one in."""
+def _no_lookups(
+    monkeypatch: pytest.MonkeyPatch,
+    audio: object = None,
+    dictionary: object = None,
+    usage: object = None,
+) -> None:
+    """Silence the boundaries an answer touches on its way to the page. All reach the
+    network, and none is what most of these tests are about — a test that is about a
+    recording or a reference hands its own in."""
 
-    async def no_audio(*_args: object, **_kwargs: object) -> None:
+    async def nothing(*_args: object, **_kwargs: object) -> None:
         return None
 
-    class NoReference:
-        async def documents(self, *_args: object, **_kwargs: object) -> None:
-            return None
-
-        async def usage(self, *_args: object, **_kwargs: object) -> None:
-            return None
-
-    monkeypatch.setattr("echo_words.api.fetch_pronunciation", audio or no_audio)
-    monkeypatch.setattr("echo_words.api.Wiktionary", NoReference)
-    monkeypatch.setattr("echo_words.api.Wikipedia", NoReference)
+    monkeypatch.setattr("echo_words.api.fetch_pronunciation", audio or nothing)
+    monkeypatch.setattr(
+        "echo_words.api.Wiktionary",
+        lambda: SimpleNamespace(documents=dictionary or nothing),
+    )
+    monkeypatch.setattr(
+        "echo_words.api.Wikipedia",
+        lambda: SimpleNamespace(usage=usage or nothing),
+    )
 
 
 def _wired_broker(script: dict, box: list[FakeBroker]) -> type[FakeBroker]:
@@ -90,6 +95,8 @@ def live_app(
     *,
     static_build: Path = BUILT_PWA,
     audio: object = None,
+    dictionary: object = None,
+    usage: object = None,
     port: int = 0,
     **script: object,
 ) -> Iterator[LiveApp]:
@@ -99,7 +106,7 @@ def live_app(
         pytest.fail(f"{BUILT_PWA}/index.html is missing — run `uv run inv build-static`")
     box: list[FakeBroker] = []
     monkeypatch.setattr("llmbroker.AsyncBroker", _wired_broker(script, box))
-    _no_lookups(monkeypatch, audio)
+    _no_lookups(monkeypatch, audio, dictionary, usage)
     served = Settings(**{**settings.model_dump(), "static_dir": static_build})
     server = uvicorn.Server(
         uvicorn.Config(
@@ -137,13 +144,14 @@ def answer(
     word: str = WORD,
     relation: str = "same",
     citation: str = "",
+    suggestion: str = "",
 ) -> str:
     """One pool answer in the shape the prompt asks for: an article, then its card."""
     card = {
         "kind": "unit",
         "word": word,
         "word_relation": relation,
-        "suggestion": word if relation == "typo" else "",
+        "suggestion": word if relation == "typo" else suggestion,
         "meanings": [
             {
                 **({"citation": citation} if citation else {}),

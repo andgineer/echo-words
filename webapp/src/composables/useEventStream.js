@@ -15,35 +15,9 @@ function detailOf(entry) {
   };
 }
 
-// What a fresh run of an entry starts from: nothing of the answer before it.
-const BLANK = {
-  text: "",
-  status: "pending",
-  error: null,
-  shape: null,
-  segments: [],
-  segment_kind: null,
-  carded_sense: null,
-  card_status: null,
-  card_kinds: [],
-  no_audio: false,
-  no_card_audio: false,
-  detail_pending: false,
-  controls_expired: false,
-};
-
-// A reverse lookup found the entry its wording, so from here it is about that wording:
-// a retry sends it, and no longer what was typed.
-const REVERSAL_FIELDS = ["word", "typed_word", "read_as", "context", "requested_shape"];
-
-function reversal(data) {
-  if (!Object.hasOwn(data, "typed_word")) return {};
-  const fields = { requested_reverse: null };
-  for (const key of REVERSAL_FIELDS) {
-    if (Object.hasOwn(data, key)) fields[key] = data[key];
-  }
-  return fields;
-}
+// What only the page keeps about a run. The answer itself, blank or not, is the
+// server's to define and arrives whole.
+const RUN_BEGUN = { detail_pending: false, controls_expired: false };
 
 function eventData(event) {
   try {
@@ -118,10 +92,11 @@ export function useEventStream({
       upsertEntry({ entry_id: data.entry_id, text });
     } else if (name === "reset") {
       upsertEntry({
-        entry_id: data.entry_id,
-        ...BLANK,
-        ...(Object.hasOwn(data, "detail_html") ? { detail_html: data.detail_html } : {}),
-        ...reversal(data),
+        ...data,
+        ...RUN_BEGUN,
+        // A reverse lookup found the entry its wording, so from here it is about that
+        // wording: a retry sends it, and no longer what was typed.
+        ...(Object.hasOwn(data, "typed_word") ? { requested_reverse: null } : {}),
       });
     } else if (name === "moved") {
       // The input is in another of the reader's languages, and is asked again there.
@@ -129,13 +104,7 @@ export function useEventStream({
       // Told first: whether the reader is looking at the entry can only be read while
       // it is still on the tab it is leaving.
       onMoved({ entryId: data.entry_id, from, to: data.lang });
-      upsertEntry({
-        entry_id: data.entry_id,
-        ...BLANK,
-        lang: data.lang,
-        language: data.language,
-        moved: true,
-      });
+      upsertEntry({ ...data, ...RUN_BEGUN, moved: true });
     } else if (name === "done") {
       upsertEntry({ ...data, status: "done", controls_expired: false });
     } else if (name === "detail") {

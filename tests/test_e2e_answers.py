@@ -16,6 +16,7 @@ from playwright.sync_api import Page, expect
 
 from echo_words.anki import NOTE_TYPE_NAME, AnkiStore, MisconfiguredNoteTypeError, collection_path
 from echo_words.config import Settings
+from echo_words.lexicon import Usage
 
 pytestmark = pytest.mark.e2e
 
@@ -394,3 +395,54 @@ def test_sense_chips_follow_the_save_result_and_survive_reload(
         expect(page.locator(".segment-label")).to_have_text(expected_chips)
         page.reload()
         expect(page.locator(".segment-label")).to_have_text(expected_chips)
+
+
+def test_a_word_no_reference_has_is_warned_of_until_a_documented_one_replaces_it(
+    page: Page,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The warning is about the wording on the card, so it stands from the moment the
+    answer lands, outlives a reload, and is gone as soon as another wording is asked for
+    rather than when that one's answer arrives."""
+    invented, documented = "bookshelfy", "bookish"
+
+    async def dictionary(word, _language):
+        return word == documented
+
+    async def usage(_word, _language):
+        return Usage(hits=0, examples=[], search_url="https://example.invalid/search")
+
+    gate = Gate()
+    handles = [
+        FakeHandle([answer(FIRST, word=invented, suggestion=documented)]),
+        FakeHandle([answer(SECOND, word=documented)], hold=gate.wait),
+    ]
+    warning = page.locator(".unverified")
+    with live_app(
+        settings,
+        monkeypatch,
+        handles=handles,
+        dictionary=dictionary,
+        usage=usage,
+    ) as app:
+        submit(page, app.url, word=invented)
+        expect(warning).to_contain_text(invented)
+        expect(warning.locator(".usage-search")).to_have_attribute(
+            "href",
+            "https://example.invalid/search",
+        )
+
+        page.reload()
+        expect(page.locator(".entry-text")).to_contain_text("the first analysis")
+        expect(warning).to_contain_text(invented)
+
+        page.locator(".correction").click()
+        expect(page.locator(".entry-text")).to_contain_text("the second analysis")
+        expect(page.locator(".pending")).to_be_visible()
+        expect(warning).to_have_count(0)
+
+        gate.open()
+        expect(page.locator(".pending")).to_have_count(0)
+        expect(page.locator(".delete-card")).to_be_visible()
+        expect(warning).to_have_count(0)

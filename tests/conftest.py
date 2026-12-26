@@ -49,6 +49,7 @@ _DEFAULT_BEHAVIOR_BY_FILE: dict[str, tuple[str, str, str | None]] = {
         "Answer delivery",
         "Production prompt benchmark",
     ),
+    "test_entry_events.py": (_PLATFORM, "Answer delivery", "Entry events"),
     "test_events.py": (_PLATFORM, "Answer delivery", "Event fan-out"),
     "test_follow_up.py": (_VOCABULARY, "Answer delivery", "Follow-up questions"),
     "test_history.py": (_PLATFORM, "Answer delivery", "History"),

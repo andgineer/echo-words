@@ -12,7 +12,6 @@ from echo_words import pipeline as pipeline_module
 from echo_words.anki import Added, MisconfiguredNoteTypeError
 from echo_words.broker import BackendError
 from echo_words.events import Event, EventHub
-from echo_words.history import Entry
 from echo_words.languages import Language
 from echo_words.lexicon import Usage
 from echo_words.pipeline import (
@@ -225,6 +224,13 @@ async def test_deltas_are_throttled_cut_sanitized_and_finished(languages):
                 "text": "<b>Word</b> &amp; meaning",
                 "suggestion": None,
                 "shown_spelling": "Word",
+                "action": "failed",
+                "status": "done",
+                "error": None,
+                "detail_html": "",
+                "detail_model": None,
+                "not_in_references": False,
+                "usage_search_url": None,
                 "card_status": CARD_FAILED_STATUS,
                 "card_kinds": [],
                 "card_error": None,
@@ -301,6 +307,13 @@ async def test_card_parse_quality_and_suggestion_are_published_after_completion(
                 "text": "analysis",
                 "suggestion": "receive",
                 "shown_spelling": "recieve",
+                "action": "failed",
+                "status": "done",
+                "error": None,
+                "detail_html": "",
+                "detail_model": None,
+                "not_in_references": False,
+                "usage_search_url": None,
                 "card_status": CARD_FAILED_STATUS,
                 "card_kinds": [],
                 "card_error": None,
@@ -363,6 +376,13 @@ async def test_card_without_examples_is_rated_as_a_failure_without_losing_analys
                 "text": "analysis",
                 "suggestion": None,
                 "shown_spelling": "word",
+                "action": "failed",
+                "status": "done",
+                "error": None,
+                "detail_html": "",
+                "detail_model": None,
+                "not_in_references": False,
+                "usage_search_url": None,
                 "card_status": CARD_FAILED_STATUS,
                 "card_kinds": [],
                 "card_error": None,
@@ -4442,16 +4462,15 @@ async def test_a_forced_reverse_cards_the_first_equivalent_and_offers_the_others
             await pipeline.join()
             events = drain(subscriber)
 
-        assert [event.data for event in events if event.name == "reset"] == [
-            {
-                "entry_id": entry.entry_id,
-                "word": "table",
-                "typed_word": "стол",
-                "read_as": None,
-                "context": TABLE[1],
-                "requested_shape": "unit",
-            },
-        ]
+        renamed = {
+            "word": "table",
+            "typed_word": "стол",
+            "read_as": None,
+            "context": TABLE[1],
+            "requested_shape": "unit",
+        }
+        (reset,) = [event.data for event in events if event.name == "reset"]
+        assert {key: reset[key] for key in renamed} == renamed
         # From here the entry is the one a tap on a chip for "table" would have made.
         assert [note.word for note, _deck, _audio in anki.calls] == ["table"]
         assert (entry.word, entry.answer.shown_spelling, entry.typed_word) == (
@@ -5352,7 +5371,9 @@ async def test_input_in_another_of_the_readers_languages_moves_to_its_tab(langua
             events = drain(subscriber)
 
         moved = [event.data for event in events if event.name == "moved"]
-        assert moved == [{"entry_id": entry.entry_id, "lang": "de", "language": "Deutsch"}]
+        assert [(data["lang"], data["language"], data["text"]) for data in moved] == [
+            ("de", "Deutsch", ""),
+        ]
         assert (entry.lang, entry.language, entry.answer.card_status) == (
             "de",
             "Deutsch",
@@ -5635,19 +5656,6 @@ async def test_a_misspelling_the_answer_corrects_and_cards_is_not_offered_the_lo
         assert (entry.answer.card_status, entry.answer.reverse_offered) == (ADDED_STATUS, False)
     finally:
         await pipeline.close()
-
-
-def test_a_new_run_of_an_entry_withdraws_the_offer_and_keeps_what_was_typed(languages):
-    entry = Entry("one", "sr", "grad", typed_word="город", read_as="город")
-    entry.answer.reverse_offered = True
-    entry.answer.foreign_language = "fr"
-
-    for kind in ("switch", "rebuild"):
-        WordPipeline._reset_reused_entry(entry, languages["sr"], "grad", False, "", kind)
-
-        assert (entry.answer.reverse_offered, entry.answer.foreign_language) == (False, None)
-        assert (entry.typed_word, entry.read_as) == ("город", "город")
-        entry.answer.reverse_offered = True
 
 
 def cited_card(word, citation, **fields):

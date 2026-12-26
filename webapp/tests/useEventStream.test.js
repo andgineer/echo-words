@@ -45,6 +45,28 @@ class FakeEventSource {
   }
 }
 
+// The empty answer as the server sends it at the start of a run.
+const BLANK_ANSWER = {
+  action: "pending",
+  status: "pending",
+  text: "",
+  error: null,
+  model: null,
+  shape: null,
+  shown_spelling: "",
+  suggestion: null,
+  segments: [],
+  segment_kind: null,
+  carded_sense: null,
+  card_status: null,
+  card_kinds: [],
+  audio_url: null,
+  not_in_references: false,
+  usage_search_url: null,
+  detail_html: "",
+  detail_model: null,
+};
+
 beforeEach(async () => {
   await labelBehavior(EPIC.APPLICATION_PLATFORM, FEATURE.ANSWER_DELIVERY, "SSE recovery");
   entries.value = [];
@@ -123,7 +145,7 @@ it("clears deeper analysis when a correction switch resets the entry", () => {
   const source = new FakeEventSource();
   useEventStream({ EventSourceClass: class { constructor() { return source; } } }).start();
 
-  source.emit("reset", { entry_id: "one", detail_html: "" });
+  source.emit("reset", { entry_id: "one", ...BLANK_ANSWER });
 
   expect(entries.value[0].detail_html).toBe("");
   expect(entries.value[0]).toMatchObject({
@@ -133,6 +155,51 @@ it("clears deeper analysis when a correction switch resets the entry", () => {
     segments: [],
     card_status: null,
     card_kinds: [],
+  });
+});
+
+it.each([
+  ["reset", {}],
+  ["moved", { lang: "de", language: "Deutsch" }],
+])("leaves nothing of the answer and all of the reader's own state on %s", (name, about) => {
+  const own = {
+    follow_up_draft: "and why",
+    follow_ups: [{ id: "q", question: "why", answer: "because", state: "done" }],
+    hidden: true,
+    requested_shape: "unit",
+    requested_reverse: "forced",
+  };
+  // As a device saved it from an earlier version, with a key the server no longer sends.
+  entries.value = [{
+    entry_id: "one",
+    word: "bookshelfy",
+    lang: "en",
+    ...own,
+    ...BLANK_ANSWER,
+    status: "done",
+    text: "old",
+    analysis_html: "old",
+    not_in_references: true,
+    usage_search_url: "https://example.invalid/search",
+    audio_url: "/api/audio/old.mp3",
+    suggestion: "bookish",
+    detail_pending: true,
+    detail_error: "detail_failed",
+    control_error: "the cap is spent",
+    controls_expired: true,
+  }];
+  useEventStream({ EventSourceClass: FakeEventSource }).start();
+
+  FakeEventSource.instances[0].emit(name, { entry_id: "one", ...about, ...BLANK_ANSWER });
+
+  expect(entries.value[0]).toMatchObject({
+    word: "bookshelfy",
+    ...own,
+    ...BLANK_ANSWER,
+    detail_pending: false,
+    controls_expired: false,
+    detail_error: "detail_failed",
+    control_error: "the cap is spent",
   });
 });
 
@@ -317,6 +384,7 @@ it("renames the entry for the word a reverse lookup found", () => {
 
   FakeEventSource.instances[0].emit("reset", {
     entry_id: "one",
+    ...BLANK_ANSWER,
     word: "table",
     typed_word: "сотл",
     read_as: "стол",
@@ -351,7 +419,7 @@ it("leaves the word and what a retry sends alone on an ordinary reset", () => {
   const stream = useEventStream({ EventSourceClass: FakeEventSource });
   stream.start();
 
-  FakeEventSource.instances[0].emit("reset", { entry_id: "one" });
+  FakeEventSource.instances[0].emit("reset", { entry_id: "one", ...BLANK_ANSWER });
 
   expect(entries.value[0]).toMatchObject({
     word: "стол",
@@ -376,7 +444,12 @@ it("moves an entry to the tab its input is written in, and says so", () => {
   const stream = useEventStream({ EventSourceClass: FakeEventSource, onMoved });
   stream.start();
 
-  FakeEventSource.instances[0].emit("moved", { entry_id: "one", lang: "de", language: "Deutsch" });
+  FakeEventSource.instances[0].emit("moved", {
+    entry_id: "one",
+    lang: "de",
+    language: "Deutsch",
+    ...BLANK_ANSWER,
+  });
 
   expect(entries.value[0]).toMatchObject({
     word: "Haus",

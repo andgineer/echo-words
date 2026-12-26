@@ -1,4 +1,6 @@
-from echo_words.history import Entry, History
+import pytest
+
+from echo_words.history import Answer, Entry, History
 
 
 def test_history_evicts_oldest_terminal_entry_at_its_bound():
@@ -88,3 +90,15 @@ def test_an_ordinary_entry_carries_none_of_it():
 
     assert (public["typed_word"], public["read_as"]) == (None, None)
     assert (public["reverse_offered"], public["foreign_language"]) == (False, None)
+
+
+@pytest.mark.parametrize("fresh", [lambda _answer: Answer(), Answer.rebuilding])
+def test_a_new_run_withdraws_the_offers_and_keeps_what_the_entry_is_about(fresh):
+    entry = Entry("one", "sr", "grad", typed_word="город", read_as="город")
+    entry.answer.reverse_offered = True
+    entry.answer.foreign_language = "fr"
+
+    entry.answer = fresh(entry.answer)
+
+    assert (entry.answer.reverse_offered, entry.answer.foreign_language) == (False, None)
+    assert (entry.typed_word, entry.read_as) == ("город", "город")

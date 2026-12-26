@@ -84,6 +84,16 @@ class Answer:
             return "error"
         return "done"
 
+    def rebuilding(self) -> "Answer":
+        """What a rebuild starts from. It asks again about the same word, so the
+        recordings and the deeper article the reader already has still belong to it."""
+        return Answer(
+            audio_file=self.audio_file,
+            context_audio_file=self.context_audio_file,
+            detail_html=self.detail_html,
+            detail_model=self.detail_model,
+        )
+
     def public(self) -> dict[str, object]:
         """The answer as every page is told it, live or recovered."""
         value = asdict(self)

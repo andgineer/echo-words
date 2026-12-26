@@ -335,14 +335,9 @@ class WordPipeline:
             # actually been admitted. Another paid job can spend the last daily
             # slot while this one waits, and a refusal must not blank the entry.
             if kind != "rebuild":
-                self._reset_reused_entry(entry, language, word, lookup_only, context, kind)
-                await self.events.publish(
-                    "reset",
-                    {
-                        "entry_id": entry.entry_id,
-                        **({"detail_html": ""} if kind == "switch" else {}),
-                    },
-                )
+                entry.word = word
+                entry.answer = Answer()
+                await self._publish_answer("reset", entry)
         else:
             entry = Entry(
                 entry_id=entry_id or uuid.uuid4().hex,
@@ -532,25 +527,30 @@ class WordPipeline:
         # The collection answers for its own media. The app's cached recording is
         # addressed by its text and shared with every entry for that wording, so it is
         # not this note's to take: the word stays audible on the screen.
+        answer = entry.answer
         await self.anki.remove_note(note_id, state.media_filename)
         word = state.carded_word or state.shown_spelling
         state.note_id = None
         state.media_filename = None
-        entry.answer.card_status = DELETED_STATUS
-        entry.answer.card_kinds = []
-        entry.answer.card_error = None
-        entry.answer.card_kept = False
-        entry.answer.no_card_audio = False
+        if entry.answer is not answer:
+            # A new run began meanwhile, and what it stores is what its own answer says.
+            return word
+        answer.card_status = DELETED_STATUS
+        answer.card_kinds = []
+        answer.card_error = None
+        answer.card_kept = False
+        answer.no_card_audio = False
+        # Only what the deletion changed: the whole answer could overwrite a newer part.
         await self.events.publish(
             "done",
             {
                 "entry_id": entry.entry_id,
-                "card_status": entry.answer.card_status,
-                "card_kinds": [],
-                "card_error": None,
-                "card_kept": False,
-                "no_card_audio": False,
-                "audio_url": entry.answer.audio_url,
+                "card_status": answer.card_status,
+                "card_kinds": answer.card_kinds,
+                "card_error": answer.card_error,
+                "card_kept": answer.card_kept,
+                "no_card_audio": answer.no_card_audio,
+                "audio_url": answer.audio_url,
             },
         )
         return word
@@ -713,23 +713,21 @@ class WordPipeline:
             )
             read_as = answer.read_as if _reads_another_word(answer.read_as, typed) else None
         intent: Literal["unit"] | None = "unit" if single else None
-        entry.word = entry.answer.shown_spelling = word
+        entry.word = word
         entry.typed_word = typed
         entry.read_as = read_as
         entry.context = context
-        entry.answer.text = ""
-        await self.events.publish(
+        entry.answer = Answer()
+        await self._publish_answer(
             "reset",
-            {
-                "entry_id": entry.entry_id,
-                "word": word,
-                "typed_word": typed,
-                "read_as": read_as,
-                "context": context,
-                # What a retry sends from here on: the wording found, as the chip or
-                # the text it now is, and no longer what was typed.
-                "requested_shape": intent,
-            },
+            entry,
+            word=word,
+            typed_word=typed,
+            read_as=read_as,
+            context=context,
+            # What a retry sends from here on: the wording found, as the chip or
+            # the text it now is, and no longer what was typed.
+            requested_shape=intent,
         )
         return replace(
             job,
@@ -792,11 +790,10 @@ class WordPipeline:
 
     async def _moved(self, job: Job, entry: Entry, tab: Language) -> Job:
         """The same input as a submission to the tab whose language it is written in."""
-        self._reset_reused_entry(entry, tab, job.word, job.lookup_only, job.context, job.kind)
-        await self.events.publish(
-            "moved",
-            {"entry_id": entry.entry_id, "lang": tab.code, "language": tab.name},
-        )
+        entry.lang = tab.code
+        entry.language = tab.name
+        entry.answer = Answer()
+        await self._publish_answer("moved", entry, lang=tab.code, language=tab.name)
         # Asked once: the tab it lands on answers by its own rules and is not read again.
         return replace(job, language=tab, typed=False, shared_script=False, offers_reverse=False)
 
@@ -820,7 +817,13 @@ class WordPipeline:
         raw = ""
         last_published = ""
         last_update_at: float | None = None
-        entry_reset = job.kind != "rebuild"
+        run_begun = job.kind != "rebuild"
+
+        async def begin_rebuild() -> None:
+            nonlocal run_begun
+            entry.answer = entry.answer.rebuilding()
+            run_begun = True
+            await self._publish_answer("reset", entry)
 
         async def reset() -> None:
             nonlocal raw, last_published, last_update_at
@@ -830,7 +833,7 @@ class WordPipeline:
             last_published = ""
             last_update_at = None
             entry.answer.text = ""
-            await self.events.publish("reset", {"entry_id": entry.entry_id})
+            await self._publish_answer("reset", entry)
 
         attestation = _Attestation(self._attestation_task(job))
         try:
@@ -894,17 +897,8 @@ class WordPipeline:
                     async for delta in completion:
                         if not self._is_current(job):
                             return None
-                        if not entry_reset:
-                            self._reset_reused_entry(
-                                entry,
-                                job.language,
-                                job.word,
-                                job.lookup_only,
-                                job.context,
-                                job.kind,
-                            )
-                            await self.events.publish("reset", {"entry_id": entry.entry_id})
-                            entry_reset = True
+                        if not run_begun:
+                            await begin_rebuild()
                         raw += delta
                         if attestation.pending:
                             # Waited for once, briefly, so the first characters are not
@@ -928,6 +922,8 @@ class WordPipeline:
                             last_published,
                             last_update_at,
                         )
+                    if not run_begun and self._is_current(job):
+                        await begin_rebuild()
                     if getattr(completion, "oversized", False):
                         parsed = None
                         quality = 0.0
@@ -935,7 +931,7 @@ class WordPipeline:
                         quality = 1.0 if complete(raw) else 0.0
                     await completion.record_quality(quality)
             except BackendError as exc:
-                if job.kind == "rebuild" and not entry_reset:
+                if job.kind == "rebuild" and not run_begun:
                     await self.events.publish(
                         "control_error",
                         {"entry_id": entry.entry_id, "message": str(exc)},
@@ -1165,6 +1161,7 @@ class WordPipeline:
         if entry is None or self.cascade is None or not self._is_detail_current(job):
             self._details_pending.discard(job.entry_id)
             return
+        answer = entry.answer
         raw = ""
         if job.shape == "text":
             prompt = build_deep_translation_prompt(job.language, job.word, self.target_lang)
@@ -1187,32 +1184,34 @@ class WordPipeline:
                     if not self._is_detail_current(job):
                         return
                     raw += delta
-                    entry.answer.detail_html = sanitize_html(visible_analysis(raw))
-                    entry.answer.detail_model = getattr(completion, "llm_name", None)
+                    answer.detail_html = sanitize_html(visible_analysis(raw))
+                    answer.detail_model = getattr(completion, "llm_name", None)
                     await self.events.publish(
                         "detail",
                         {
                             "entry_id": entry.entry_id,
-                            "text": entry.answer.detail_html,
-                            "model": entry.answer.detail_model,
+                            "text": answer.detail_html,
+                            "model": answer.detail_model,
                             "streaming": True,
                         },
                     )
+            if not self._is_detail_current(job):
+                return
             # The text arrives in pieces, so only this says the call is over: without it
             # the reader would lose the progress strip at the first piece of ten seconds.
             await self.events.publish(
                 "detail",
                 {
                     "entry_id": entry.entry_id,
-                    "text": entry.answer.detail_html,
-                    "model": entry.answer.detail_model,
+                    "text": answer.detail_html,
+                    "model": answer.detail_model,
                 },
             )
         except BackendError as exc:
             if not self._is_detail_current(job):
                 return
-            entry.answer.detail_html = ""
-            entry.answer.detail_model = None
+            answer.detail_html = ""
+            answer.detail_model = None
             await self.events.publish(
                 "detail",
                 {"entry_id": entry.entry_id, "error": str(exc)},
@@ -1222,8 +1221,8 @@ class WordPipeline:
             # backend's own has to send one too: the reader would otherwise sit in front
             # of a call that stopped running until the page is reloaded.
             if self._is_detail_current(job):
-                entry.answer.detail_html = ""
-                entry.answer.detail_model = None
+                answer.detail_html = ""
+                answer.detail_model = None
                 await self.events.publish(
                     "detail",
                     {"entry_id": entry.entry_id, "error": DETAIL_FAILED_CODE},
@@ -1363,37 +1362,7 @@ class WordPipeline:
             and control.suggestion
             and control.shown_spelling.casefold() != control.input_word.casefold(),
         )
-        await self.events.publish(
-            "done",
-            {
-                "entry_id": entry.entry_id,
-                "text": final,
-                "suggestion": suggestion,
-                "shown_spelling": answer.shown_spelling,
-                "card_status": stored.status,
-                "card_kinds": answer.card_kinds,
-                "card_error": stored.error,
-                "no_audio": answer.no_audio,
-                "no_card_audio": answer.no_card_audio,
-                "card_kept": answer.card_kept,
-                "analysed_as": answer.analysed_as,
-                "analysed_as_card": answer.analysed_as_card,
-                "typo_suspected": answer.typo_suspected,
-                "showing_other_spelling": answer.showing_other_spelling,
-                "segments": answer.segments,
-                "segment_kind": answer.segment_kind,
-                "carded_sense": answer.carded_sense,
-                "shape": answer.shape,
-                "audio_url": answer.audio_url,
-                "context_audio_url": answer.context_audio_url,
-                "model": answer.model,
-                "detail_available": answer.detail_available,
-                "detail_word": answer.detail_word,
-                "paid_answer_available": answer.paid_answer_available,
-                "reverse_offered": answer.reverse_offered,
-                "foreign_language": answer.foreign_language,
-            },
-        )
+        await self._publish_answer("done", entry)
         self.history.trim()
         self._drop_evicted_state()
 
@@ -1476,6 +1445,13 @@ class WordPipeline:
         await self._publish_update(entry)
         return visible, now
 
+    async def _publish_answer(self, name: str, entry: Entry, **about: object) -> None:
+        """Tell every page the whole answer, with whatever changed in what it is about."""
+        await self.events.publish(
+            name,
+            {"entry_id": entry.entry_id, **about, **entry.answer.public()},
+        )
+
     async def _publish_update(self, entry: Entry) -> None:
         await self.events.publish("update", {"entry_id": entry.entry_id, "text": entry.answer.text})
 
@@ -1519,53 +1495,6 @@ class WordPipeline:
         if refresh is not None:
             return await refresh(language, detail=detail)
         return self._paid_refusal(language)
-
-    @staticmethod
-    def _reset_reused_entry(  # noqa: PLR0913, PLR0917 - complete entry reset is explicit.
-        entry: Entry,
-        language: Language,
-        word: str,
-        lookup_only: bool,
-        context: str,
-        kind: JobKind,
-    ) -> None:
-        if kind != "rebuild":
-            entry.word = word
-        answer = entry.answer
-        entry.lang = language.code
-        entry.language = language.name
-        entry.lookup_only = lookup_only
-        entry.context = context
-        answer.text = ""
-        answer.action = "pending"
-        answer.card_status = None
-        answer.card_kinds = []
-        answer.card_error = None
-        answer.shape = None
-        answer.segments = []
-        answer.segment_kind = None
-        answer.carded_sense = None
-        answer.detail_available = False
-        answer.detail_word = None
-        answer.detail_model = None
-        answer.paid_answer_available = False
-        answer.no_audio = False
-        answer.no_card_audio = False
-        answer.card_kept = False
-        answer.analysed_as = None
-        answer.analysed_as_card = None
-        answer.typo_suspected = False
-        answer.showing_other_spelling = False
-        answer.reverse_offered = False
-        answer.foreign_language = None
-        answer.error = None
-        answer.model = None
-        if kind != "rebuild":
-            answer.audio_file = None
-            answer.context_audio_file = None
-        if kind == "switch":
-            answer.detail_html = ""
-            answer.detail_model = None
 
     def _drop_evicted_state(self) -> None:
         live = set(self._entries)
