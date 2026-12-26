@@ -75,6 +75,7 @@ from echo_words.prompt import (
     parse_reverse,
     parse_submission_language,
 )
+from echo_words.recordings import AudioFetcher, Recordings, cancel_task
 from echo_words.sanitizer import sanitize_html
 from echo_words.segments import Segment
 
@@ -85,7 +86,6 @@ _READ_AS_TAB = {"hr": "sr", "bs": "sr", "sh": "sr"}
 REQUEST_EXPIRED = "request expired"
 # An entry this process knows only because the page asked for its deeper article.
 RESTORED_ACTION = "restored"
-MAX_POST_GENERATION_AUDIO_WAIT_SECONDS = 10
 # How long the judgement may still take once the article is complete. It is one line
 # and normally lands long before; past this the answer stands unjudged rather than the
 # reader waiting on a call that is not coming back.
@@ -124,7 +124,6 @@ class CardStore(Protocol):
     ) -> Added: ...
 
 
-AudioFetcher = Callable[[str, Language], Coroutine[Any, Any, Path | None]]
 DictionaryLookup = Callable[[str, Language], Coroutine[Any, Any, bool | None]]
 UsageLookup = Callable[[str, Language], Coroutine[Any, Any, Usage | None]]
 Tabs = Callable[[], Mapping[str, Language]]
@@ -724,20 +723,7 @@ class WordPipeline:
     async def _answer(self, job: Job) -> Job | None:  # noqa: C901, PLR0911, PLR0912, PLR0915
         """Answer a submission in its tab's language, or hand back the job it turned into."""
         entry = self._entries[job.entry_id]
-        audio_task = None
-        context_audio_task = None
-        if job.kind != "rebuild":
-            audio_task = asyncio.create_task(
-                self.audio(job.word, job.language),
-                name=f"echo-words-audio-{job.entry_id}",
-            )
-        # The text a unit was taken from is voiced too: its card can only carry the unit.
-        context = _voiced_context(job)
-        if job.kind != "rebuild" and context:
-            context_audio_task = asyncio.create_task(
-                self.audio(context, job.language),
-                name=f"echo-words-context-audio-{job.entry_id}",
-            )
+        recordings = Recordings(self.audio, self.audio_timeout, job)
         raw = ""
         last_published = ""
         last_update_at: float | None = None
@@ -876,15 +862,7 @@ class WordPipeline:
                 parsed = None
                 audio_path = context_audio_path = card_audio_path = None
             else:
-                audio_path, context_audio_path, card_audio_path = await self._audio_paths(
-                    job,
-                    parsed,
-                    audio_task,
-                    context_audio_task,
-                    context,
-                )
-                audio_task = None
-                context_audio_task = None
+                audio_path, context_audio_path, card_audio_path = await recordings.paths(parsed)
             attested = await attestation.result()
             # A correction overrules the standalone refusal: nobody writes `recieve` —
             # being a misspelling is what that means (spec/decision-answer-shape.md).
@@ -1000,9 +978,7 @@ class WordPipeline:
                 answer.detail_word = entry.word
             await self._finish_entry(entry, raw, last_published, suggestion, stored)
         finally:
-            for pending in (audio_task, context_audio_task):
-                if pending is not None:
-                    _cancel_task(pending)
+            recordings.cancel()
             attestation.cancel()
         return None
 
@@ -1155,71 +1131,6 @@ class WordPipeline:
             raise
         finally:
             self._details_pending.discard(job.entry_id)
-
-    async def _audio_paths(  # noqa: C901, PLR0912 - three roles share one deadline.
-        self,
-        job: Job,
-        parsed: ParsedAnswer | None,
-        submitted_task: asyncio.Task[Path | None] | None,
-        context_task: asyncio.Task[Path | None] | None,
-        context: str,
-    ) -> tuple[Path | None, Path | None, Path | None]:
-        tasks: dict[asyncio.Task[Path | None], str] = {}
-        if submitted_task is not None:
-            tasks[submitted_task] = job.word
-        if context_task is not None:
-            tasks[context_task] = context
-
-        card_task: asyncio.Task[Path | None] | None = None
-        card_audio = None
-        if not job.lookup_only and isinstance(parsed, ParsedUnit):
-            headword = parsed.note.word
-            if job.carded_word and same_text(job.carded_word, headword):
-                card_audio = job.kept_card_audio
-            elif same_text(job.word, headword):
-                card_task = submitted_task
-                if card_task is None:
-                    card_audio = job.kept_audio
-            else:
-                card_task = asyncio.create_task(
-                    self.audio(headword, job.language),
-                    name=f"echo-words-card-audio-{job.entry_id}",
-                )
-                tasks[card_task] = headword
-
-        pending: set[asyncio.Task[Path | None]] = set()
-        try:
-            if tasks:
-                _done, pending = await asyncio.wait(
-                    set(tasks),
-                    timeout=min(self.audio_timeout, MAX_POST_GENERATION_AUDIO_WAIT_SECONDS),
-                )
-        except BaseException:
-            for task in tasks:
-                _cancel_task(task)
-            raise
-        for task in pending:
-            logger.warning(
-                "pronunciation timed out for %s/%r",
-                job.language.code,
-                tasks[task],
-            )
-            _cancel_task(task)
-
-        submitted_audio = job.kept_audio
-        if submitted_task is not None and submitted_task not in pending:
-            submitted_audio = _audio_result(submitted_task, job.language, job.word)
-        context_audio = job.kept_context_audio
-        if context_task is not None and context_task not in pending:
-            context_audio = _audio_result(context_task, job.language, context)
-        # No task means card_audio is already the reused file chosen above; an
-        # identity test alone would call that case a shared submitted-word task.
-        if card_task is not None:
-            if card_task is submitted_task:
-                card_audio = submitted_audio
-            elif card_task not in pending:
-                card_audio = _audio_result(card_task, job.language, parsed.note.word)
-        return submitted_audio, context_audio, card_audio
 
     async def _store_card(
         self,
@@ -1485,7 +1396,7 @@ class _Attestation:
 
     def cancel(self) -> None:
         if self._task is not None:
-            _cancel_task(self._task)
+            cancel_task(self._task)
 
 
 def _task_verdict(task: "asyncio.Task[Verdict | None]") -> Verdict | None:
@@ -1497,35 +1408,3 @@ def _task_verdict(task: "asyncio.Task[Verdict | None]") -> Verdict | None:
 def _kept_previous_note(job: Job, stored: StoreResult) -> bool:
     """A job meant to replace a note stored none, so the note it had still stands."""
     return job.replace_note_id is not None and stored.note_id is None
-
-
-def _voiced_context(job: Job) -> str:
-    """The text a unit came from, when the unit's own audio does not already cover it."""
-    return job.context if job.context and job.context != job.word else ""
-
-
-def _audio_result(task: asyncio.Task[Path | None], language: Language, text: str) -> Path | None:
-    try:
-        return task.result()
-    except asyncio.CancelledError:
-        worker = asyncio.current_task()
-        if worker is not None and worker.cancelling():
-            raise
-        return None
-    except Exception:  # noqa: BLE001
-        logger.exception("pronunciation failed for %s/%r", language.code, text)
-        return None
-
-
-def _cancel_task(task: asyncio.Task[Path | None]) -> None:
-    task.add_done_callback(_consume_audio_task)
-    if not task.done():
-        task.cancel()
-
-
-def _consume_audio_task(task: asyncio.Task[Path | None]) -> None:
-    with suppress(asyncio.CancelledError):
-        try:
-            task.result()
-        except Exception:  # noqa: BLE001
-            logger.exception("abandoned pronunciation task failed")
