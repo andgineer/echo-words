@@ -5,7 +5,10 @@
 | Name                                 |    Stmts |     Miss |   Cover |   Missing |
 |------------------------------------- | -------: | -------: | ------: | --------: |
 | src/echo\_words/\_\_about\_\_.py     |        2 |        0 |    100% |           |
-| src/echo\_words/anki.py              |      574 |       30 |     95% |128, 144, 249, 256, 263, 279, 425, 450, 473, 551, 592, 743, 779-781, 811, 831, 854, 873, 896, 901, 944, 1013, 1088-1089, 1096-1097, 1123-1125 |
+| src/echo\_words/anki\_maintenance.py |      171 |        5 |     97% |66, 82, 220, 245, 268 |
+| src/echo\_words/anki\_notes.py       |       94 |        4 |     96% |95, 184-186 |
+| src/echo\_words/anki\_store.py       |      261 |       15 |     94% |128, 279, 315-317, 347, 367, 390, 409, 432, 437, 461-462, 469-470 |
+| src/echo\_words/anki\_sync.py        |       78 |        6 |     92% |71, 78, 85, 101, 132, 177 |
 | src/echo\_words/answer\_reading.py   |       59 |        1 |     98% |       109 |
 | src/echo\_words/answering.py         |      289 |        9 |     97% |167-168, 183, 191, 221, 272, 521, 543, 546 |
 | src/echo\_words/api.py               |      426 |       20 |     95% |103, 148, 176, 197, 237, 480-481, 493-494, 522-523, 556-558, 562, 657, 661-662, 680-681 |
@@ -29,7 +32,7 @@
 | src/echo\_words/lexicon.py           |      116 |        1 |     99% |       205 |
 | src/echo\_words/llm\_backend.py      |       63 |        0 |    100% |           |
 | src/echo\_words/logs.py              |       14 |        0 |    100% |           |
-| src/echo\_words/main.py              |       34 |        0 |    100% |           |
+| src/echo\_words/main.py              |       35 |        0 |    100% |           |
 | src/echo\_words/pipeline.py          |      120 |        4 |     97% |36, 46, 125, 259 |
 | src/echo\_words/prompt.py            |      253 |        1 |     99% |       790 |
 | src/echo\_words/recordings.py        |       98 |        8 |     92% |91-94, 135-138 |
@@ -37,7 +40,7 @@
 | src/echo\_words/sanitizer.py         |       89 |        0 |    100% |           |
 | src/echo\_words/segments.py          |      108 |        6 |     94% |45, 77, 110, 114, 137, 209 |
 | src/echo\_words/voices.py            |        9 |        0 |    100% |           |
-| **TOTAL**                            | **4289** |  **135** | **97%** |           |
+| **TOTAL**                            | **4320** |  **135** | **97%** |           |
 
 
 ## Setup coverage badge
