@@ -22,6 +22,7 @@ from echo_words.answer_reading import (
     suggestion_from,
     visible_analysis,
 )
+from echo_words.attestation import Attestation, attest, attestation_task, refuses
 from echo_words.backend import Cascade, Completion
 from echo_words.broker import BackendError
 from echo_words.card import (
@@ -57,25 +58,21 @@ from echo_words.languages import (
     Language,
     plain_unit,
     split_words,
-    unit_wording,
     validate_text,
     validate_word,
 )
 from echo_words.lexicon import Usage
 from echo_words.prompt import (
     ReverseAnswer,
-    Verdict,
-    build_attestation_prompt,
     build_deep_translation_prompt,
     build_extended_prompt,
     build_prompt,
     build_reverse_prompt,
     extract_answer,
-    parse_attestation,
     parse_reverse,
     parse_submission_language,
 )
-from echo_words.recordings import AudioFetcher, Recordings, cancel_task
+from echo_words.recordings import AudioFetcher, Recordings
 from echo_words.sanitizer import sanitize_html
 from echo_words.segments import Segment
 
@@ -86,14 +83,6 @@ _READ_AS_TAB = {"hr": "sr", "bs": "sr", "sh": "sr"}
 REQUEST_EXPIRED = "request expired"
 # An entry this process knows only because the page asked for its deeper article.
 RESTORED_ACTION = "restored"
-# How long the judgement may still take once the article is complete. It is one line
-# and normally lands long before; past this the answer stands unjudged rather than the
-# reader waiting on a call that is not coming back.
-ATTESTATION_GRACE_SECONDS = 5
-# How long the first characters wait on the judgement. It normally answers well inside
-# this; past it the answer stays withheld anyway, so the wait only decides whether the
-# reader sees the article as it streams or all at once when the judgement lands.
-FIRST_PAINT_SECONDS = 2
 # The judgement has not been read yet; distinct from "read, and it said nothing".
 _PENDING = object()
 
@@ -669,7 +658,7 @@ class WordPipeline:
         job: Job,
         entry: Entry,
         raw: str,
-        attestation: "_Attestation",
+        attestation: Attestation,
     ) -> _LineRoute:
         """Where the language the answer names sends what the reader typed."""
         if not job.typed:
@@ -691,7 +680,7 @@ class WordPipeline:
         self,
         job: Job,
         entry: Entry,
-        attestation: "_Attestation",
+        attestation: Attestation,
     ) -> _LineRoute:
         """The reverse lookup of input the answer names the target's, as the last resort.
 
@@ -702,7 +691,7 @@ class WordPipeline:
             return _STAYS
         # The line alone takes a rare word of the tab spelled like a common target word
         # for the target's, so a single word also needs the judgement to refuse it.
-        if job.intent == "unit" and not _refuses(await attestation.result()):
+        if job.intent == "unit" and not refuses(await attestation.result()):
             return _STAYS
         answer = await self._reverse_answer(job, bought=False)
         if answer is None or not self._is_current(job):
@@ -745,7 +734,7 @@ class WordPipeline:
             entry.answer.text = ""
             await self._publish_answer("reset", entry)
 
-        attestation = _Attestation(self._attestation_task(job))
+        attestation = Attestation(attestation_task(self.cascade, job))
         try:
             if self.cascade is None:
                 await self._fail(job)
@@ -817,7 +806,7 @@ class WordPipeline:
                             # for, and it keeps the answer withheld until it lands.
                             if not paint_waited:
                                 paint_waited = True
-                                await attestation.lands_within(FIRST_PAINT_SECONDS)
+                                await attestation.before_first_paint()
                             attestation.poll()
                         # Nothing is shown until the wording has been vouched for, and
                         # an unfinished judgement has not vouched for anything.
@@ -871,11 +860,11 @@ class WordPipeline:
             # judgement refused is carded whenever the answer "corrects" it into a
             # second invention, which is the one case where the refusal is discarded
             # and nothing takes its place.
-            refused = _refuses(attested)
+            refused = refuses(attested)
             if refused and declares_a_typo(parsed):
                 corrected = corrected_headword(parsed, job)
-                refused = corrected is not None and _refuses(
-                    await self._attest(job, corrected, suffix="-correction"),
+                refused = corrected is not None and refuses(
+                    await attest(self.cascade, job, corrected, suffix="-correction"),
                 )
             if foreign:
                 # Ahead of the refusal: the judgement is about the tab's language, which
@@ -1016,46 +1005,6 @@ class WordPipeline:
         if found is None or found.hits:
             return False, None
         return True, found.search_url
-
-    def _attestation_task(self, job: Job) -> "asyncio.Task[Verdict | None] | None":
-        """Ask the pool in parallel whether the submitted wording is used at all.
-
-        A judgement asked on its own withholds measurably more coinages than the same
-        judgement asked at the head of the answer that has a dictionary entry to write.
-        """
-        # A rebuild is about a note the reader already has and already accepted;
-        # re-deciding that here would delete it over an action they asked for.
-        if self.cascade is None or job.intent != "unit" or job.paid_only or job.kind == "rebuild":
-            return None
-        return asyncio.create_task(
-            self._attest(job, job.word),
-            name=f"echo-words-attestation-{job.entry_id}",
-        )
-
-    async def _attest(self, job: Job, word: str, suffix: str = "") -> Verdict | None:
-        if self.cascade is None:
-            return None
-        answer = ""
-        try:
-            completion = self.cascade.stream_completion(
-                # A unit is judged by its words, and a corrected headword may keep its `!`.
-                build_attestation_prompt(job.language, unit_wording(word)),
-                job.language,
-                trace_id=f"{job.entry_id}-attestation{suffix}",
-                pool_only=True,
-                reported=False,
-            )
-            async with aclosing(completion):
-                async for delta in completion:
-                    answer += delta
-            verdict = parse_attestation(answer)
-            await completion.record_quality(1.0 if verdict is not None else 0.0)
-        except BackendError:
-            # An attestation that never arrived is not an objection; refusing on the
-            # pool's silence would withhold real words, which is the worse error.
-            return None
-        else:
-            return verdict
 
     async def _process_detail(self, job: DetailJob) -> None:
         entry = self._entries.get(job.entry_id)
@@ -1355,54 +1304,6 @@ def _detail_word(state: ControlState) -> str:
 def _tab_refuses(job: Job, tab: Language) -> bool:
     check = validate_word if job.intent == "unit" else validate_text
     return check(job.word, tab) is not None
-
-
-def _refuses(verdict: "Verdict | None | object") -> bool:
-    return isinstance(verdict, Verdict) and not verdict.used
-
-
-class _Attestation:
-    """The parallel judgement: the task, and every way of reading it without losing it.
-
-    It owns the task for the whole of a word, so the one place that ends it is the
-    caller's ``finally`` — a judgement read past its grace is still running.
-    """
-
-    def __init__(self, task: "asyncio.Task[Verdict | None] | None") -> None:
-        self._task = task
-        self._verdict: Verdict | None = None
-        self.pending = task is not None
-
-    @property
-    def refuses(self) -> bool:
-        return _refuses(self._verdict)
-
-    def poll(self) -> None:
-        """Read the judgement if it has landed, leaving it running otherwise."""
-        if self._task is not None and self._task.done():
-            self._verdict, self.pending = _task_verdict(self._task), False
-
-    async def lands_within(self, seconds: float) -> None:
-        """Give the judgement a moment to arrive; a cancellation here is not swallowed."""
-        if self._task is not None and self.pending:
-            with suppress(TimeoutError):
-                await asyncio.wait_for(asyncio.shield(self._task), seconds)
-        self.poll()
-
-    async def result(self) -> Verdict | None:
-        """The judgement, waited for only as long as it can still matter."""
-        await self.lands_within(ATTESTATION_GRACE_SECONDS)
-        return self._verdict
-
-    def cancel(self) -> None:
-        if self._task is not None:
-            cancel_task(self._task)
-
-
-def _task_verdict(task: "asyncio.Task[Verdict | None]") -> Verdict | None:
-    if not task.done() or task.cancelled() or task.exception() is not None:
-        return None
-    return task.result()
 
 
 def _kept_previous_note(job: Job, stored: StoreResult) -> bool:
