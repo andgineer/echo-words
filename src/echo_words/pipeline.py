@@ -3,7 +3,6 @@
 import asyncio
 import logging
 import time
-import unicodedata
 import uuid
 from collections.abc import Callable, Collection, Coroutine, Mapping
 from contextlib import aclosing, suppress
@@ -12,16 +11,24 @@ from pathlib import Path
 from typing import Any, Literal, Protocol
 
 from echo_words.anki import Added
+from echo_words.answer_reading import (
+    analysed_as,
+    corrected_headword,
+    declares_a_typo,
+    kept_the_misspelling,
+    reads_another_word,
+    same_text,
+    segments_for,
+    suggestion_from,
+    visible_analysis,
+)
 from echo_words.backend import Cascade, Completion
 from echo_words.broker import BackendError
 from echo_words.card import (
-    Meaning,
     Note,
     ParsedAnswer,
     ParsedText,
     ParsedUnit,
-    joined_translations,
-    same_wording,
 )
 from echo_words.events import EventHub
 from echo_words.history import Answer, Entry, History
@@ -47,7 +54,6 @@ from echo_words.jobs import (
     StoreResult,
 )
 from echo_words.languages import (
-    MAX_CONTEXT_LENGTH,
     Language,
     plain_unit,
     split_words,
@@ -57,7 +63,6 @@ from echo_words.languages import (
 )
 from echo_words.lexicon import Usage
 from echo_words.prompt import (
-    CARD_DELIMITER,
     ReverseAnswer,
     Verdict,
     build_attestation_prompt,
@@ -71,7 +76,7 @@ from echo_words.prompt import (
     parse_submission_language,
 )
 from echo_words.sanitizer import sanitize_html
-from echo_words.segments import Segment, display_text
+from echo_words.segments import Segment
 
 UPDATE_INTERVAL_SECONDS = 0.5
 # To the reader of a Serbian tab these are the same language, and a model names a word
@@ -630,7 +635,7 @@ class WordPipeline:
             others = tuple(
                 Segment(label=other.word, reason="", context=other.example) for other in rest
             )
-            read_as = answer.read_as if _reads_another_word(answer.read_as, typed) else None
+            read_as = answer.read_as if reads_another_word(answer.read_as, typed) else None
         intent: Literal["unit"] | None = "unit" if single else None
         entry.word = word
         entry.typed_word = typed
@@ -793,7 +798,7 @@ class WordPipeline:
                 refusal stays here rather than being overturned by a weaker judge.
                 """
                 read_answer(answer)
-                return parsed is not None and _declares_a_typo(parsed)
+                return parsed is not None and declares_a_typo(parsed)
 
             paint_waited = False
             try:
@@ -889,8 +894,8 @@ class WordPipeline:
             # second invention, which is the one case where the refusal is discarded
             # and nothing takes its place.
             refused = _refuses(attested)
-            if refused and _declares_a_typo(parsed):
-                corrected = _corrected_headword(parsed, job)
+            if refused and declares_a_typo(parsed):
+                corrected = corrected_headword(parsed, job)
                 refused = corrected is not None and _refuses(
                     await self._attest(job, corrected, suffix="-correction"),
                 )
@@ -921,9 +926,9 @@ class WordPipeline:
             # reader to pronounce the slip the answer just fixed.
             if (
                 card_audio_path is not None
-                and _declares_a_typo(parsed)
+                and declares_a_typo(parsed)
                 and isinstance(parsed, ParsedUnit)
-                and not _same_text(parsed.typed, parsed.note.word)
+                and not same_text(parsed.typed, parsed.note.word)
             ):
                 audio_path = card_audio_path
             answer.audio_file = audio_path.name if audio_path else None
@@ -934,13 +939,13 @@ class WordPipeline:
             answer.no_card_audio = stored.action == "added" and card_audio_path is None
             # A status that says nothing was carded must not stand over a surviving note.
             answer.card_kept = _kept_previous_note(job, stored)
-            answer.analysed_as = _analysed_as(job, parsed)
+            answer.analysed_as = analysed_as(job, parsed)
             answer.analysed_as_card = (
                 parsed.note.card_word
                 if answer.analysed_as is not None and isinstance(parsed, ParsedUnit)
                 else None
             )
-            answer.typo_suspected = _declares_a_typo(parsed)
+            answer.typo_suspected = declares_a_typo(parsed)
             absent, search_url = await self._absent_from_references(job, parsed, stored)
             answer.not_in_references = absent
             answer.usage_search_url = search_url
@@ -955,7 +960,7 @@ class WordPipeline:
                 answer.typo_suspected = False
             answer.context_audio_file = context_audio_path.name if context_audio_path else None
             suggestion = self._correction_target(job, parsed)
-            chips, segment_kind = _segments_for(parsed, job)
+            chips, segment_kind = segments_for(parsed, job)
             answer.segments = [asdict(segment) for segment in chips]
             answer.segment_kind = segment_kind
             answer.carded_sense = (
@@ -1169,9 +1174,9 @@ class WordPipeline:
         card_audio = None
         if not job.lookup_only and isinstance(parsed, ParsedUnit):
             headword = parsed.note.word
-            if job.carded_word and _same_text(job.carded_word, headword):
+            if job.carded_word and same_text(job.carded_word, headword):
                 card_audio = job.kept_card_audio
-            elif _same_text(job.word, headword):
+            elif same_text(job.word, headword):
                 card_task = submitted_task
                 if card_task is None:
                     card_audio = job.kept_audio
@@ -1227,7 +1232,7 @@ class WordPipeline:
             return StoreResult(status, "lookup")
         if not isinstance(parsed, ParsedUnit) or self.anki is None:
             return StoreResult(CARD_FAILED_STATUS, "failed")
-        if _kept_the_misspelling(job, parsed):
+        if kept_the_misspelling(job, parsed):
             # The answer called the submission misspelled and still headed itself with
             # it, so the only card it offers teaches the spelling it just called wrong.
             return StoreResult(MISSPELLED_STATUS, "misspelled")
@@ -1295,7 +1300,7 @@ class WordPipeline:
         context_audio_path: Path | None,
         card_audio_path: Path | None,
     ) -> None:
-        parsed_suggestion = _suggestion_from(parsed)
+        parsed_suggestion = suggestion_from(parsed)
         existing = self._controls.get(job.entry_id)
         if existing is None:
             existing = ControlState(
@@ -1341,7 +1346,7 @@ class WordPipeline:
                     if state.shown_spelling.casefold() != state.input_word.casefold()
                     else state.suggestion
                 )
-        return _suggestion_from(parsed)
+        return suggestion_from(parsed)
 
     async def _handle_backend_error(self, job: Job, entry: Entry, last_published: str) -> None:
         if not self._is_current(job):
@@ -1432,99 +1437,8 @@ class WordPipeline:
         return self._detail_revisions.get(job.entry_id) == job.revision
 
 
-def visible_analysis(raw: str) -> str:
-    """Hide the card payload and every partial delimiter from display."""
-    delimiter_at = raw.find(CARD_DELIMITER)
-    if delimiter_at >= 0:
-        return raw[:delimiter_at]
-    for length in range(min(len(raw), len(CARD_DELIMITER) - 1), 0, -1):
-        if raw.endswith(CARD_DELIMITER[:length]):
-            return raw[:-length]
-    return raw
-
-
 def _detail_word(state: ControlState) -> str:
     return state.carded_word or state.shown_spelling
-
-
-def _suggestion_from(parsed: ParsedAnswer | None) -> str | None:
-    return parsed.suggestion if isinstance(parsed, ParsedUnit) else None
-
-
-def _segments_for(
-    parsed: ParsedAnswer | None,
-    job: Job,
-) -> tuple[list[Segment], str | None]:
-    if job.equivalents:
-        # Ahead of anything the answer holds, and kept when there is no answer to show:
-        # each is another word for what was typed, judged afresh when it is tapped.
-        return list(job.equivalents), "equivalents"
-    if isinstance(parsed, ParsedText):
-        return parsed.segments, "text"
-    if not isinstance(parsed, ParsedUnit):
-        return [], None
-    if job.intent == "unit" or len(split_words(job.word)) == 1:
-        return _sense_segments(parsed), "senses"
-    if parsed.segments:
-        return parsed.segments, "expression"
-    return _sense_segments(parsed), "senses"
-
-
-def _sense_segments(parsed: ParsedUnit) -> list[Segment]:
-    """Offer every sense, including the one just carded, with its own example context."""
-    return [
-        Segment(
-            label=parsed.note.word,
-            reason=joined_translations(meaning.translations),
-            context=_sense_sentence(meaning),
-        )
-        for meaning in parsed.note.meanings
-    ]
-
-
-def _sense_sentence(meaning: Meaning) -> str:
-    """The sentence a tap submits as its context, or nothing beyond the context bound.
-
-    Cutting one to length would card a mangled sentence forever; a chip without a
-    sentence still reaches the deck, as an ordinary bare submission of the word.
-    """
-    for example in meaning.examples:
-        text = display_text(example.text, None)
-        if text and len(text) <= MAX_CONTEXT_LENGTH:
-            return text
-    return ""
-
-
-def _analysed_as(job: Job, parsed: ParsedAnswer | None) -> str | None:
-    """The wording the entry is about, when the answer called it a correction of what
-    was typed.
-
-    Comparing the two spellings is not how this is decided. That comparison announced a
-    normalisation as though it were an event — a German noun submitted with its article
-    is the same word, and an inflected form given its lemma is the answer doing its job
-    — so it fired on almost every submission and stopped being read, which is the one
-    thing a notice like this cannot afford. Whether the reader typed something other
-    than what they are reading about is the answer's judgement, and it makes it in
-    ``word_relation``.
-    """
-    if not _declares_a_typo(parsed) or not isinstance(parsed, ParsedUnit):
-        return None
-    # The spellings are still compared, but only to keep the notice from reading
-    # "X instead of X": an answer that calls a wording misspelled and then heads
-    # itself with that same wording has announced nothing.
-    if same_wording(parsed.note.word, parsed.typed, job.language):
-        return None
-    return parsed.note.word
-
-
-def _reads_another_word(read_as: str, typed: str) -> bool:
-    """Whether the lookup read the typed wording as a different one: its dictionary
-    form, or the word a slip was meant to be."""
-    return bool(read_as) and _folded(read_as) != _folded(typed)
-
-
-def _folded(text: str) -> str:
-    return unicodedata.normalize("NFC", text).casefold()
 
 
 def _tab_refuses(job: Job, tab: Language) -> bool:
@@ -1580,36 +1494,6 @@ def _task_verdict(task: "asyncio.Task[Verdict | None]") -> Verdict | None:
     return task.result()
 
 
-def _corrected_headword(parsed: ParsedAnswer | None, job: Job) -> str | None:
-    """The second wording a note would carry, where the answer replaced the submission.
-
-    None where it declared a misspelling and still headed itself with the submission:
-    there is no second wording to ask about, and asking the same question twice would
-    let a re-roll of it overturn the answer the first call already gave.
-    """
-    if not isinstance(parsed, ParsedUnit) or parsed.word_relation != "typo":
-        return None
-    word = parsed.note.word
-    if same_wording(word, parsed.typed, job.language):
-        return None
-    return word
-
-
-def _declares_a_typo(parsed: ParsedAnswer | None) -> bool:
-    return isinstance(parsed, ParsedUnit) and parsed.word_relation == "typo"
-
-
-def _kept_the_misspelling(job: Job, parsed: ParsedUnit) -> bool:
-    # Folded exactly as the relation itself was decided: a headword the parser called
-    # a different spelling is one, and a headword it called the same wording is the
-    # submission however its case or script is written.
-    return (
-        _declares_a_typo(parsed)
-        and parsed.suggestion is not None
-        and same_wording(parsed.note.word, parsed.typed, job.language)
-    )
-
-
 def _kept_previous_note(job: Job, stored: StoreResult) -> bool:
     """A job meant to replace a note stored none, so the note it had still stands."""
     return job.replace_note_id is not None and stored.note_id is None
@@ -1618,11 +1502,6 @@ def _kept_previous_note(job: Job, stored: StoreResult) -> bool:
 def _voiced_context(job: Job) -> str:
     """The text a unit came from, when the unit's own audio does not already cover it."""
     return job.context if job.context and job.context != job.word else ""
-
-
-def _same_text(left: str, right: str) -> bool:
-    """Compare already-normalized identities without folding meaningful case."""
-    return unicodedata.normalize("NFC", left) == unicodedata.normalize("NFC", right)
 
 
 def _audio_result(task: asyncio.Task[Path | None], language: Language, text: str) -> Path | None:

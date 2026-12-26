@@ -105,6 +105,7 @@ from backend_bench import (  # noqa: E402
 )
 from bench_items import SENTENCES  # noqa: E402
 from echo_words.anki import card_fields  # noqa: E402
+from echo_words.answer_reading import visible_analysis  # noqa: E402
 from echo_words.card import (  # noqa: E402
     CardParseError,
     ParsedAnswer,
@@ -133,7 +134,6 @@ from echo_words.languages import (  # noqa: E402
     without_word_commas,
 )
 from echo_words.llm_backend import POOL_FASTEST_OF  # noqa: E402
-from echo_words.pipeline import visible_analysis  # noqa: E402
 from echo_words.prompt import (  # noqa: E402
     CARD_DELIMITER,
     MAX_COMPLETE_ANSWER_CHARS,

@@ -24,6 +24,7 @@ _DEFAULT_BEHAVIOR_BY_FILE: dict[str, tuple[str, str, str | None]] = {
     "test_anki.py": (_VOCABULARY, "Anki cards", "Headless collection"),
     "test_audio.py": (_VOCABULARY, "Pronunciation audio", None),
     "test_voices.py": (_VOCABULARY, "Pronunciation audio", "Piper voice catalogue"),
+    "test_answer_reading.py": (_VOCABULARY, "Answer delivery", "Reading an answer"),
     "test_api.py": (_VOCABULARY, "Input and languages", None),
     "test_api_backend.py": (_VOCABULARY, "LLM cascade", "Paid attempt"),
     "test_backend.py": (_VOCABULARY, "LLM cascade", None),
