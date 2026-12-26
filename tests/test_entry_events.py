@@ -294,7 +294,7 @@ async def test_a_rebuild_keeps_the_recordings_and_the_deeper_article_alone(setti
     async with open_page(settings, languages, **broker) as page:
         entry = await page.pipeline.enqueue(languages["en"], WORD, False, context=CONTEXT)
         await page.settled()
-        await page.pipeline.request_detail(entry.entry_id)
+        await page.pipeline.detail.request(entry.entry_id)
         told = await page.settled()
 
         writer = told[-1][1]["model"]
@@ -309,7 +309,7 @@ async def test_a_rebuild_keeps_the_recordings_and_the_deeper_article_alone(setti
             "detail_html": "the deeper article",
             "detail_model": writer,
         }
-        await page.pipeline.request_rebuild(entry.entry_id)
+        await page.pipeline.controls.rebuild(entry.entry_id)
         accepted, reset, update, done = await page.settled()
 
         # Queued, it is still the old answer: the paid call may yet be refused.
@@ -339,7 +339,7 @@ async def test_a_rebuild_that_wrote_nothing_leaves_nothing_of_the_old_answer(set
         entry = await page.pipeline.enqueue(languages["en"], WORD, False)
         await page.settled()
 
-        await page.pipeline.request_rebuild(entry.entry_id)
+        await page.pipeline.controls.rebuild(entry.entry_id)
         events = await page.settled()
 
         assert [name for name, _data in events] == ["accepted", "reset", "done"]
@@ -359,11 +359,11 @@ async def test_a_switch_keeps_nothing_of_the_answer_before_it(settings, language
     async with open_page(settings, languages, **broker) as page:
         entry = await page.pipeline.enqueue(languages["en"], WORD, False)
         await page.settled()
-        await page.pipeline.request_detail(entry.entry_id)
+        await page.pipeline.detail.request(entry.entry_id)
         await page.settled()
         assert entry.answer.not_in_references
 
-        await page.pipeline.request_switch(entry.entry_id)
+        await page.pipeline.controls.switch(entry.entry_id)
         events = await page.settled()
 
         assert [name for name, _data in events] == ["reset", "accepted", "update", "done"]
@@ -402,7 +402,7 @@ async def test_a_deleted_card_is_told_as_a_change_to_the_card_alone(settings, la
         await page.settled()
         assert entry.answer.not_in_references
 
-        await page.pipeline.delete_card(entry.entry_id)
+        await page.pipeline.controls.delete(entry.entry_id)
 
         assert page.new() == [
             (
@@ -499,11 +499,11 @@ async def test_an_article_that_ends_after_a_switch_reaches_neither_page_nor_answ
     async with open_page(settings, languages, **broker) as page:
         entry = await page.pipeline.enqueue(languages["en"], WORD, False)
         await page.settled()
-        await page.pipeline.request_detail(entry.entry_id)
+        await page.pipeline.detail.request(entry.entry_id)
         await written.wait()
         page.new()
 
-        await page.pipeline.request_switch(entry.entry_id)
+        await page.pipeline.controls.switch(entry.entry_id)
         release.set()
         events = await page.settled()
 
@@ -521,10 +521,10 @@ async def test_a_card_deleted_as_a_switch_begins_does_not_mark_the_new_answer(se
         entry = await page.pipeline.enqueue(languages["en"], WORD, False)
         await page.settled()
         page.anki.may_remove.clear()
-        deleting = asyncio.create_task(page.pipeline.delete_card(entry.entry_id))
+        deleting = asyncio.create_task(page.pipeline.controls.delete(entry.entry_id))
         await page.anki.removing.wait()
 
-        await page.pipeline.request_switch(entry.entry_id)
+        await page.pipeline.controls.switch(entry.entry_id)
         page.anki.may_remove.set()
         assert await deleting == WORD
         events = await page.settled()
@@ -545,12 +545,12 @@ async def test_a_failure_is_told_by_its_code_and_a_refused_control_by_its_reason
     async with open_page(settings, languages, **broker) as page:
         entry = await page.pipeline.enqueue(languages["en"], WORD, False)
         await page.settled()
-        await page.pipeline.request_detail(entry.entry_id)
+        await page.pipeline.detail.request(entry.entry_id)
         ((name, data),) = await page.settled()
         assert (name, set(data)) == ("detail", {"entry_id", "error"})
 
         before = entry.public()
-        await page.pipeline.request_rebuild(entry.entry_id)
+        await page.pipeline.controls.rebuild(entry.entry_id)
         _accepted, (name, data) = await page.settled()
         assert (name, set(data)) == ("control_error", {"entry_id", "message"})
         assert entry.public() == before

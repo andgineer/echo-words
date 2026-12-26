@@ -6,7 +6,7 @@ from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from contextlib import aclosing, asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, Protocol
 
 from echo_words.api_backend import stream_api
 from echo_words.broker import (
@@ -518,6 +518,12 @@ class Completion:
                 f"{first_token_at:.1f} s" if first_token_at is not None else "never",
                 time.monotonic() - started,
             )
+
+
+class PaidRefusal(Protocol):
+    """Why a paid call would be refused just now, or ``None`` when it would not."""
+
+    async def __call__(self, language: Language, *, detail: bool = False) -> str | None: ...
 
 
 class Cascade:

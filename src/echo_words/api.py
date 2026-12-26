@@ -474,7 +474,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:  # noqa: C901, PLR0
     @app.post("/api/words/{entry_id}/switch")
     async def switch_word(request: Request, entry_id: str) -> dict[str, object]:
         try:
-            entry = await request.app.state.pipeline.request_switch(entry_id)
+            entry = await request.app.state.pipeline.controls.switch(entry_id)
         except KeyError as exc:
             raise HTTPException(status_code=410, detail="request expired") from exc
         except ValueError as exc:
@@ -485,7 +485,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:  # noqa: C901, PLR0
     async def rebuild_word(request: Request, entry_id: str) -> dict[str, object]:
         locale = pick_locale(request.headers.get("accept-language"))
         try:
-            entry = await request.app.state.pipeline.request_rebuild(entry_id, locale=locale)
+            entry = await request.app.state.pipeline.controls.rebuild(entry_id, locale=locale)
         except KeyError as exc:
             raise HTTPException(status_code=410, detail="request expired") from exc
         except BackendError as exc:
@@ -508,7 +508,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:  # noqa: C901, PLR0
                 subject.shape,
             )
         try:
-            return await request.app.state.pipeline.request_detail(
+            return await request.app.state.pipeline.detail.request(
                 entry_id,
                 locale=locale,
                 restored=restored,
@@ -567,7 +567,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:  # noqa: C901, PLR0
     async def delete_word_card(request: Request, entry_id: str) -> dict[str, object]:
         locale = pick_locale(request.headers.get("accept-language"))
         try:
-            word = await request.app.state.pipeline.delete_card(entry_id, locale=locale)
+            word = await request.app.state.pipeline.controls.delete(entry_id, locale=locale)
         except KeyError as exc:
             raise HTTPException(status_code=410, detail="request expired") from exc
         except BackendError as exc:

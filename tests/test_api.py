@@ -86,7 +86,7 @@ def test_a_single_unfinished_entry_can_be_recovered_without_downloading_history(
     entry_id = accepted["entry_id"]
     expected = recent_entry(client, entry_id)
     assert client.get(f"/api/words/{entry_id}").json() == expected
-    pipeline._details_pending.add(entry_id)
+    pipeline.detail.pending.add(entry_id)
     assert client.get(f"/api/words/{entry_id}").json()["detail_pending"] is True
     assert client.get("/api/words/expired").status_code == 410
 
@@ -284,20 +284,20 @@ def test_unknown_control_entries_are_expired(client: TestClient):
 
 def test_deleting_a_card_names_the_word_whose_note_went(client: TestClient):
     pipeline = client.app.state.pipeline
-    pipeline.delete_card = AsyncMock(return_value="give up")
+    pipeline.controls.delete = AsyncMock(return_value="give up")
 
     response = client.post("/api/words/entry/delete-card")
 
     assert response.status_code == 200
     assert response.json() == {"deleted": "give up"}
-    assert pipeline.delete_card.await_args.args == ("entry",)
+    assert pipeline.controls.delete.await_args.args == ("entry",)
 
 
 def test_deleting_a_card_that_is_not_there_says_so_instead_of_nothing(client: TestClient):
     """The note may have gone from Anki itself; a confirmed deletion answered with
     silence leaves the reader unable to tell that from a working button."""
     pipeline = client.app.state.pipeline
-    pipeline.delete_card = AsyncMock(side_effect=BackendError("there is nothing to delete"))
+    pipeline.controls.delete = AsyncMock(side_effect=BackendError("there is nothing to delete"))
 
     response = client.post("/api/words/entry/delete-card")
 
@@ -640,19 +640,19 @@ def test_running_text_is_cleaned_before_it_is_validated_and_stored(client: TestC
 def test_the_control_endpoints_pass_the_interface_language_down(client: TestClient):
     russian = {"Accept-Language": "ru-RU,ru;q=0.9"}
     pipeline = client.app.state.pipeline
-    pipeline.request_rebuild = AsyncMock(side_effect=KeyError("request expired"))
-    pipeline.request_detail = AsyncMock(side_effect=KeyError("request expired"))
+    pipeline.controls.rebuild = AsyncMock(side_effect=KeyError("request expired"))
+    pipeline.detail.request = AsyncMock(side_effect=KeyError("request expired"))
 
     client.post("/api/words/entry/rebuild", headers=russian)
     client.post("/api/words/entry/detail", headers=russian)
 
-    assert pipeline.request_rebuild.await_args.kwargs["locale"] == "ru"
-    assert pipeline.request_detail.await_args.kwargs["locale"] == "ru"
+    assert pipeline.controls.rebuild.await_args.kwargs["locale"] == "ru"
+    assert pipeline.detail.request.await_args.kwargs["locale"] == "ru"
 
 
 def test_the_detail_endpoint_hands_down_the_pages_copy_of_the_entry(client: TestClient):
     pipeline = client.app.state.pipeline
-    pipeline.request_detail = AsyncMock(return_value={"entry_id": "e1", "queued": True})
+    pipeline.detail.request = AsyncMock(return_value={"entry_id": "e1", "queued": True})
     languages = client.app.state.languages
 
     client.post(
@@ -661,7 +661,7 @@ def test_the_detail_endpoint_hands_down_the_pages_copy_of_the_entry(client: Test
     )
     client.post("/api/words/e1/detail")
 
-    with_copy, without = pipeline.request_detail.await_args_list
+    with_copy, without = pipeline.detail.request.await_args_list
     restored = with_copy.kwargs["restored"]
     assert restored.language == languages["en"]
     assert restored.word == "house"

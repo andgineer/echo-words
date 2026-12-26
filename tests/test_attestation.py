@@ -523,7 +523,7 @@ async def test_a_paid_rebuild_is_never_asked_for_an_attestation(settings, langua
         await pipeline.join()
         asked_once = len(cascade.broker.attestation_calls)
 
-        await pipeline.request_rebuild(entry.entry_id)
+        await pipeline.controls.rebuild(entry.entry_id)
         await pipeline.join()
 
         assert entry.answer.card_status == ADDED_STATUS

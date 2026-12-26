@@ -483,7 +483,7 @@ async def test_a_rebuild_keeps_the_audio_of_the_unit_and_of_its_text(languages, 
     try:
         entry = await pipeline.enqueue(languages["de"], "aufstehen", False, context=SENTENCE)
         await pipeline.join()
-        await pipeline.request_rebuild(entry.entry_id)
+        await pipeline.controls.rebuild(entry.entry_id)
         await pipeline.join()
 
         assert sorted(audio_calls) == sorted(["aufstehen", SENTENCE])
@@ -516,7 +516,7 @@ async def test_rebuild_fetches_new_card_audio_when_headword_case_changes(languag
     try:
         entry = await pipeline.enqueue(languages["en"], "Word", False, intent="unit")
         await pipeline.join()
-        await pipeline.request_rebuild(entry.entry_id)
+        await pipeline.controls.rebuild(entry.entry_id)
         await pipeline.join()
     finally:
         await pipeline.close()
@@ -706,7 +706,7 @@ async def test_a_rebuild_keeps_the_card_audio_of_a_headword_it_did_not_change(
     try:
         entry = await pipeline.enqueue(languages["en"], "gave up", False, intent="unit")
         await pipeline.join()
-        await pipeline.request_rebuild(entry.entry_id)
+        await pipeline.controls.rebuild(entry.entry_id)
         await pipeline.join()
     finally:
         await pipeline.close()

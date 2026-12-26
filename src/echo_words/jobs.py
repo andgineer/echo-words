@@ -1,10 +1,12 @@
 """The work the queue carries and what one piece of it leaves behind."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
 from echo_words.card import AnswerKind
+from echo_words.history import Entry
 from echo_words.languages import Language, unit_wording
 from echo_words.segments import Segment
 
@@ -22,6 +24,7 @@ DELETED_STATUS = "deleted"
 # Each is its own action too, so the counter does not take it for a lookup.
 REVERSE_NOT_A_WORD_STATUS = "reverse_not_a_word"
 FOREIGN_STATUS = "foreign"
+REQUEST_EXPIRED = "request expired"
 
 JobKind = Literal["submit", "rebuild", "switch"]
 
@@ -108,6 +111,10 @@ class ControlState:
     def headword(self) -> str:
         """The wording the entry's note is about, or would be if it had one."""
         return self.carded_word or self.shown_spelling
+
+
+# The entry whose card a control acts on, with what the control needs to know of it.
+ActiveControl = Callable[[str], tuple[Entry, ControlState]]
 
 
 @dataclass(frozen=True)

@@ -588,7 +588,7 @@ async def test_a_reference_lookup_that_raises_leaves_the_saved_card_and_its_cont
         assert len(anki.calls) == 1
         assert "reference lookup failed for en/'bookshelfy'" in caplog.messages
 
-        assert await pipeline.delete_card(entry.entry_id) == "bookshelfy"
+        assert await pipeline.controls.delete(entry.entry_id) == "bookshelfy"
         assert anki.removed == [(7, "media.mp3")]
     finally:
         await pipeline.close()
@@ -821,7 +821,7 @@ async def test_a_rebuild_that_kept_the_previous_note_asks_no_reference(languages
         assert entry.answer.not_in_references is True
         asked.clear()
 
-        await pipeline.request_rebuild(entry.entry_id)
+        await pipeline.controls.rebuild(entry.entry_id)
         await pipeline.join()
 
         assert (entry.answer.card_status, entry.answer.card_kept) == (CARD_FAILED_STATUS, True)

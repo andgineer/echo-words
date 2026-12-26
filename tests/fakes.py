@@ -700,3 +700,22 @@ def cited_card(word, citation, **fields):
         ],
         **fields,
     )
+
+
+# The free pool's own failure, kept verbatim: an answer that stops escaping Cyrillic
+# halfway through and leaves a payload no JSON parser will take.
+BROKEN_CARD = (
+    'analysis===CARD==={"word":"word","meanings":[{"label":"","pos":"\\u04гл.",'
+    '"translations":["перевод"],"examples":'
+    '[{"text":"Use word now.","translation":"Перевод."}]}]}'
+)
+
+
+REVERSE_MARK = "You are a bilingual dictionary from"
+
+
+def chips(*equivalents):
+    return [
+        {"label": word, "reason": "", "context": sentence, "surface": ""}
+        for word, sentence, _form in equivalents
+    ]

@@ -4,97 +4,27 @@ import asyncio
 import logging
 import time
 import uuid
-from collections.abc import Callable, Collection, Mapping
-from contextlib import aclosing, suppress
-from dataclasses import asdict, dataclass, replace
+from collections.abc import Collection, Mapping
+from contextlib import suppress
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import Literal
 
 from echo_words.anki import CardStore
-from echo_words.answer_reading import (
-    analysed_as,
-    corrected_headword,
-    declares_a_typo,
-    kept_the_misspelling,
-    reads_another_word,
-    same_text,
-    segments_for,
-    suggestion_from,
-    visible_analysis,
-)
-from echo_words.attestation import Attestation, attest, attestation_task, refuses
+from echo_words.answering import Answering, Clock
 from echo_words.backend import Cascade
-from echo_words.broker import BackendError
-from echo_words.card import (
-    ParsedAnswer,
-    ParsedText,
-    ParsedUnit,
-)
+from echo_words.card_controls import CardControls
+from echo_words.detail import DeeperArticle
 from echo_words.events import EventHub
 from echo_words.history import Answer, Entry, History
-from echo_words.i18n import DEFAULT_LOCALE, message
-from echo_words.jobs import (
-    ADDED_STATUS,
-    ANALYSIS_FAILED_CODE,
-    CARD_FAILED_STATUS,
-    DELETED_STATUS,
-    DETAIL_FAILED_CODE,
-    FOREIGN_STATUS,
-    LOOKUP_ONLY_STATUS,
-    MISSPELLED_STATUS,
-    REVERSE_NOT_A_WORD_STATUS,
-    TEXT_STATUS,
-    UNATTESTED_STATUS,
-    ControlState,
-    DetailJob,
-    DetailSubject,
-    Job,
-    JobKind,
-    QueueJob,
-    StoreResult,
-)
-from echo_words.languages import (
-    Language,
-    plain_unit,
-    split_words,
-    validate_text,
-    validate_word,
-)
-from echo_words.lexicon import (
-    DictionaryLookup,
-    Usage,
-    UsageLookup,
-    absent_from_references,
-)
-from echo_words.prompt import (
-    ReverseAnswer,
-    build_deep_translation_prompt,
-    build_extended_prompt,
-    build_prompt,
-    extract_answer,
-    parse_submission_language,
-)
-from echo_words.recordings import AudioFetcher, Recordings
+from echo_words.jobs import REQUEST_EXPIRED, ControlState, DetailJob, Job, JobKind, QueueJob
+from echo_words.language_route import LanguageRouter, Tabs
+from echo_words.languages import Language
+from echo_words.lexicon import DictionaryLookup, Usage, UsageLookup
+from echo_words.recordings import AudioFetcher
 from echo_words.reverse_lookup import ReverseLookup
-from echo_words.sanitizer import sanitize_html
 from echo_words.segments import Segment
 
-UPDATE_INTERVAL_SECONDS = 0.5
-# To the reader of a Serbian tab these are the same language, and a model names a word
-# they all spell alike by any of them.
-_READ_AS_TAB = {"hr": "sr", "bs": "sr", "sh": "sr"}
-REQUEST_EXPIRED = "request expired"
-# An entry this process knows only because the page asked for its deeper article.
-RESTORED_ACTION = "restored"
-
 logger = logging.getLogger(__name__)
-
-
-class Clock(Protocol):
-    def __call__(self) -> float: ...
-
-
-Tabs = Callable[[], Mapping[str, Language]]
 
 
 async def _no_audio(_word: str, _language: Language) -> Path | None:
@@ -113,20 +43,6 @@ async def _no_lookup(_word: str, _language: Language) -> bool | None:
 async def _no_usage(_word: str, _language: Language) -> Usage | None:
     """No encyclopedia configured, which says nothing about any word."""
     return None
-
-
-@dataclass(frozen=True)
-class _LineRoute:
-    """Where the language an answer names sends typed input: on as another job, out as
-    a language no tab teaches, or nowhere."""
-
-    job: Job | None = None
-    foreign: str | None = None
-    # The reverse lookup was asked and found no target word, so it is not offered again.
-    reverse_refused: bool = False
-
-
-_STAYS = _LineRoute()
 
 
 class WordPipeline:
@@ -150,26 +66,55 @@ class WordPipeline:
     ) -> None:
         self.cascade = cascade
         self.events = events or EventHub()
-        self.anki = anki
-        self.audio = audio
-        self.dictionary = dictionary
-        self.usage = usage
-        self.audio_timeout = audio_timeout
-        self.target_lang = target_lang
-        self._reverse_lookup = ReverseLookup(cascade, target_lang, reverse_pool_models)
-        # Read on every use: the editor replaces the table while the app runs.
-        self.languages = languages
-        self._clock = clock
         self._queue: asyncio.Queue[QueueJob] = asyncio.Queue()
         self.history = History(history_size)
         self._entries = self.history.entries
         self._order = self.history.order
         self._revisions: dict[str, int] = {}
-        self._detail_revisions: dict[str, int] = {}
         self._controls: dict[str, ControlState] = {}
-        self._details_pending: set[str] = set()
-        self._restored_details: dict[str, DetailSubject] = {}
         self._worker: asyncio.Task[None] | None = None
+        reverse_lookup = ReverseLookup(cascade, target_lang, reverse_pool_models)
+        self._answering = Answering(
+            cascade,
+            target_lang=target_lang,
+            events=self.events,
+            history=self.history,
+            controls=self._controls,
+            anki=anki,
+            audio=audio,
+            audio_timeout=audio_timeout,
+            dictionary=dictionary,
+            usage=usage,
+            clock=clock,
+            reverse_lookup=reverse_lookup,
+            router=LanguageRouter(
+                reverse_lookup,
+                target_lang=target_lang,
+                languages=languages,
+                events=self.events,
+                is_current=self._is_current,
+            ),
+            is_current=self._is_current,
+            paid_refusal=self._paid_refusal,
+            drop_evicted_state=self._drop_evicted_state,
+        )
+        self.detail = DeeperArticle(
+            cascade,
+            target_lang=target_lang,
+            events=self.events,
+            entries=self._entries,
+            active_control=self._active_control,
+            register=self._register,
+            paid_refusal=self._paid_refusal,
+            enqueue=self._queue.put,
+        )
+        self.controls = CardControls(
+            anki=anki,
+            events=self.events,
+            active_control=self._active_control,
+            paid_refusal=self._paid_refusal,
+            enqueue=self.enqueue,
+        )
 
     def start(self) -> None:
         if self._worker is None:
@@ -216,7 +161,7 @@ class WordPipeline:
             revision = self._revisions[reuse_entry] + 1
             self._revisions[reuse_entry] = revision
             if kind == "switch":
-                self._detail_revisions[reuse_entry] += 1
+                self.detail.supersede(reuse_entry)
             # A paid rebuild stays completely unchanged until its queued call has
             # actually been admitted. Another paid job can spend the last daily
             # slot while this one waits, and a refusal must not blank the entry.
@@ -266,7 +211,7 @@ class WordPipeline:
     def _register(self, entry: Entry) -> None:
         self.history.add(entry)
         self._revisions[entry.entry_id] = 0
-        self._detail_revisions[entry.entry_id] = 0
+        self.detail.begin(entry.entry_id)
         self._drop_evicted_state()
 
     def recent(self, limit: int = 20) -> list[dict[str, object]]:
@@ -278,831 +223,27 @@ class WordPipeline:
         ]
 
     def public_entry(self, entry: Entry) -> dict[str, object]:
-        return {**entry.public(), "detail_pending": entry.entry_id in self._details_pending}
+        return {**entry.public(), "detail_pending": entry.entry_id in self.detail.pending}
 
     def counters(self, lang: str) -> dict[str, int]:
         return self.history.counts(lang)
-
-    async def request_rebuild(self, entry_id: str, *, locale: str = DEFAULT_LOCALE) -> Entry:
-        """The paid model asked for the same word again — to rebuild a card that exists,
-        or to make one where the pool's payload could not."""
-        entry, state = self._active_control(entry_id)
-        # An entry whose card failed has no shape and no note, and is exactly the case
-        # this is for: the answer was refused a card, and the reader is buying another.
-        failed = entry.answer.card_status == CARD_FAILED_STATUS
-        if not failed and entry.answer.shape != "unit":
-            raise BackendError(message("text.no_rebuild", locale))
-        if not failed and (entry.answer.action != "added" or state.note_id is None):
-            raise BackendError(message("card.no_rebuild", locale))
-        refusal = await self._paid_refusal(state.language)
-        if refusal is not None:
-            raise BackendError(refusal)
-        return await self.enqueue(
-            state.language,
-            state.headword,
-            state.lookup_only,
-            intent="unit",
-            context=state.context,
-            reuse_entry=entry.entry_id,
-            kind="rebuild",
-            paid_only=True,
-            kept_audio=state.audio_path,
-            kept_card_audio=state.card_audio_path,
-            carded_word=state.carded_word,
-            kept_context_audio=state.context_audio_path,
-            replace_note_id=state.note_id,
-            replace_media=state.media_filename,
-            equivalents=state.equivalents,
-        )
-
-    async def request_switch(self, entry_id: str) -> Entry:
-        entry, state = self._active_control(entry_id)
-        if not state.suggestion:
-            raise ValueError("no correction is available")
-        reverting = state.shown_spelling.casefold() != state.input_word.casefold()
-        target = state.input_word if reverting else state.suggestion
-        return await self.enqueue(
-            state.language,
-            target,
-            state.lookup_only,
-            intent="unit",
-            context=state.context,
-            reuse_entry=entry.entry_id,
-            kind="switch",
-            replace_note_id=state.note_id,
-            replace_media=state.media_filename,
-            replaced_audio=state.audio_path,
-            equivalents=state.equivalents,
-        )
-
-    async def request_detail(
-        self,
-        entry_id: str,
-        *,
-        locale: str = DEFAULT_LOCALE,
-        restored: DetailSubject | None = None,
-    ) -> dict[str, object]:
-        entry, subject = self._detail_target(entry_id, restored, locale)
-        if entry_id in self._details_pending:
-            return {"entry_id": entry_id, "queued": True}
-        if entry.answer.detail_html:
-            return {"entry_id": entry_id, "detail_html": entry.answer.detail_html, "cached": True}
-        revision = self._detail_revisions[entry_id]
-        refusal = await self._paid_refusal(subject.language, detail=True)
-        # Availability refresh yields, so another request may have queued or finished it.
-        if self._detail_revisions.get(entry_id) != revision:
-            raise KeyError(REQUEST_EXPIRED)
-        if entry_id in self._details_pending:
-            return {"entry_id": entry_id, "queued": True}
-        if entry.answer.detail_html:
-            return {"entry_id": entry_id, "detail_html": entry.answer.detail_html, "cached": True}
-        if refusal is not None:
-            raise BackendError(refusal)
-        self._details_pending.add(entry_id)
-        await self._queue.put(
-            DetailJob(
-                entry_id, revision, subject.language, subject.word, subject.context, subject.shape
-            ),
-        )
-        return {"entry_id": entry_id, "queued": True}
-
-    def _detail_target(
-        self,
-        entry_id: str,
-        restored: DetailSubject | None,
-        locale: str,
-    ) -> tuple[Entry, DetailSubject]:
-        # What this process holds wins, being what the card was made from; the page's
-        # copy stands in only for an entry the process no longer has.
-        if entry_id in self._restored_details:
-            return self._entries[entry_id], self._restored_details[entry_id]
-        if restored is not None and entry_id not in self._entries:
-            return self._restore_for_detail(entry_id, restored), restored
-        entry, state = self._active_control(entry_id)
-        if entry.answer.shape is None:
-            raise BackendError(message("entry.no_detail", locale))
-        word = entry.word if entry.answer.shape == "text" else state.headword
-        return entry, DetailSubject(state.language, word, state.context, entry.answer.shape)
-
-    def _restore_for_detail(self, entry_id: str, subject: DetailSubject) -> Entry:
-        # It carries the article and nothing else: with no control state behind it,
-        # every control that would touch the card still answers that it expired.
-        entry = Entry(
-            entry_id=entry_id,
-            lang=subject.language.code,
-            word=subject.word,
-            context=subject.context,
-            language=subject.language.name,
-            answer=Answer(action=RESTORED_ACTION, shape=subject.shape),
-        )
-        self._restored_details[entry_id] = subject
-        self._register(entry)
-        return entry
-
-    async def delete_card(self, entry_id: str, *, locale: str = DEFAULT_LOCALE) -> str:
-        """Remove this entry's own note from Anki, leaving its analysis on the screen."""
-        entry, state = self._active_control(entry_id)
-        note_id = state.note_id
-        if note_id is None or self.anki is None:
-            # Refused rather than passed over in silence: the note may have gone from
-            # Anki itself, and a button that answers a confirmed deletion with nothing
-            # leaves the reader unable to tell which.
-            raise BackendError(message("card.no_delete", locale))
-        # The collection answers for its own media. The app's cached recording is
-        # addressed by its text and shared with every entry for that wording, so it is
-        # not this note's to take: the word stays audible on the screen.
-        answer = entry.answer
-        await self.anki.remove_note(note_id, state.media_filename)
-        word = state.headword
-        state.note_id = None
-        state.media_filename = None
-        if entry.answer is not answer:
-            # A new run began meanwhile, and what it stores is what its own answer says.
-            return word
-        answer.card_status = DELETED_STATUS
-        answer.card_kinds = []
-        answer.card_error = None
-        answer.card_kept = False
-        answer.no_card_audio = False
-        answer.not_in_references = False
-        answer.usage_search_url = None
-        # Only what the deletion changed: the whole answer could overwrite a newer part.
-        await self.events.publish(
-            "done",
-            {
-                "entry_id": entry.entry_id,
-                "card_status": answer.card_status,
-                "card_kinds": answer.card_kinds,
-                "card_error": answer.card_error,
-                "card_kept": answer.card_kept,
-                "no_card_audio": answer.no_card_audio,
-                "not_in_references": answer.not_in_references,
-                "usage_search_url": answer.usage_search_url,
-                "audio_url": answer.audio_url,
-            },
-        )
-        return word
 
     async def _work(self) -> None:
         while True:
             job = await self._queue.get()
             try:
                 if isinstance(job, DetailJob):
-                    await self._process_detail(job)
+                    await self.detail.run(job)
                 else:
-                    await self.process_word(job)
+                    await self._answering.run(job)
             except Exception:  # noqa: BLE001
                 logger.exception("word processing failed unexpectedly")
                 if isinstance(job, DetailJob):
-                    self._details_pending.discard(job.entry_id)
+                    self.detail.pending.discard(job.entry_id)
                 else:
-                    await self._fail(job)
+                    await self._answering.fail(job)
             finally:
                 self._queue.task_done()
-
-    async def process_word(self, job: Job) -> None:
-        """Run a job to its end, through every job it turns into on the way: a reverse
-        lookup becomes the job for the word it found, and input in another of the
-        reader's languages becomes that tab's job."""
-        step: Job | None = job
-        while step is not None and self._is_current(step):
-            if step.reverse is not None:
-                step = await self._reverse(step)
-            else:
-                step = await self._answer(step)
-
-    async def _reverse(self, job: Job) -> Job | None:
-        """Turn a submission read as the target language into its source-language job."""
-        entry = self._entries[job.entry_id]
-        answer = await self._reverse_lookup.answer(job, bought=True)
-        if not self._is_current(job):
-            return None
-        if answer is None:
-            await self._fail(job)
-            return None
-        if answer.verdict == "not_a_word":
-            not_a_word = StoreResult(REVERSE_NOT_A_WORD_STATUS, REVERSE_NOT_A_WORD_STATUS)
-            await self._finish_entry(entry, "", "", None, not_a_word)
-            return None
-        return await self._reversed(job, entry, answer)
-
-    async def _reversed(self, job: Job, entry: Entry, answer: ReverseAnswer) -> Job:
-        """The entry and its job as the source-language wording found for what was typed.
-
-        From here the entry is the one a tap on a chip for that wording would have made,
-        so everything later reads the wording found and the typed one is never spoken.
-        """
-        typed = plain_unit(job.word)
-        if answer.verdict == "sentence":
-            word, context, read_as = answer.translation, job.context, None
-            others: tuple[Segment, ...] = ()
-            single = len(split_words(word)) == 1
-            word = plain_unit(word) if single else word
-        else:
-            first, *rest = answer.equivalents
-            word, context, single = first.word, first.example, True
-            others = tuple(
-                Segment(label=other.word, reason="", context=other.example) for other in rest
-            )
-            read_as = answer.read_as if reads_another_word(answer.read_as, typed) else None
-        intent: Literal["unit"] | None = "unit" if single else None
-        entry.word = word
-        entry.typed_word = typed
-        entry.read_as = read_as
-        entry.context = context
-        entry.answer = Answer()
-        await self.events.publish(
-            "reset",
-            entry.answer_event(
-                word=word,
-                typed_word=typed,
-                read_as=read_as,
-                context=context,
-                # What a retry sends from here on: the wording found, as the chip or
-                # the text it now is, and no longer what was typed.
-                requested_shape=intent,
-            ),
-        )
-        return replace(
-            job,
-            word=word,
-            context=context,
-            intent=intent,
-            reverse=None,
-            typed=False,
-            shared_script=False,
-            offers_reverse=False,
-            equivalents=others,
-        )
-
-    async def _line_route(
-        self,
-        job: Job,
-        entry: Entry,
-        raw: str,
-        attestation: Attestation,
-    ) -> _LineRoute:
-        """Where the language the answer names sends what the reader typed."""
-        if not job.typed:
-            return _STAYS
-        named = parse_submission_language(raw, job.language, self.target_lang)
-        if named == "source":
-            return _STAYS
-        if named == "target":
-            return await self._target_reading(job, entry, attestation)
-        tabs = self.languages()
-        tab = tabs.get(named) or tabs.get(_READ_AS_TAB.get(named, ""))
-        if tab is None:
-            return _LineRoute(foreign=named)
-        if tab.code == job.language.code or _tab_refuses(job, tab):
-            return _STAYS
-        return _LineRoute(job=await self._moved(job, entry, tab))
-
-    async def _target_reading(
-        self,
-        job: Job,
-        entry: Entry,
-        attestation: Attestation,
-    ) -> _LineRoute:
-        """The reverse lookup of input the answer names the target's, as the last resort.
-
-        A wrong reverse throws away the word the reader wanted and a missed one costs
-        them a tap, so the answer in hand stands unless the lookup finds a target word.
-        """
-        if not job.shared_script:
-            return _STAYS
-        # The line alone takes a rare word of the tab spelled like a common target word
-        # for the target's, so a single word also needs the judgement to refuse it.
-        if job.intent == "unit" and not refuses(await attestation.result()):
-            return _STAYS
-        answer = await self._reverse_lookup.answer(job, bought=False)
-        if answer is None or not self._is_current(job):
-            return _STAYS
-        if answer.verdict == "not_a_word":
-            return _LineRoute(reverse_refused=True)
-        return _LineRoute(job=await self._reversed(job, entry, answer))
-
-    async def _moved(self, job: Job, entry: Entry, tab: Language) -> Job:
-        """The same input as a submission to the tab whose language it is written in."""
-        entry.lang = tab.code
-        entry.language = tab.name
-        entry.answer = Answer()
-        await self.events.publish("moved", entry.answer_event(lang=tab.code, language=tab.name))
-        # Asked once: the tab it lands on answers by its own rules and is not read again.
-        return replace(job, language=tab, typed=False, shared_script=False, offers_reverse=False)
-
-    async def _answer(self, job: Job) -> Job | None:  # noqa: C901, PLR0911, PLR0912, PLR0915
-        """Answer a submission in its tab's language, or hand back the job it turned into."""
-        entry = self._entries[job.entry_id]
-        recordings = Recordings(self.audio, self.audio_timeout, job)
-        raw = ""
-        last_published = ""
-        last_update_at: float | None = None
-        run_begun = job.kind != "rebuild"
-
-        async def begin_rebuild() -> None:
-            nonlocal run_begun
-            entry.answer = entry.answer.rebuilding()
-            run_begun = True
-            await self.events.publish("reset", entry.answer_event())
-
-        async def reset() -> None:
-            nonlocal raw, last_published, last_update_at
-            if not self._is_current(job):
-                return
-            raw = ""
-            last_published = ""
-            last_update_at = None
-            entry.answer.text = ""
-            await self.events.publish("reset", entry.answer_event())
-
-        attestation = Attestation(attestation_task(self.cascade, job))
-        try:
-            if self.cascade is None:
-                await self._fail(job)
-                return None
-            prompt = build_prompt(
-                job.language,
-                job.asked,
-                self.target_lang,
-                context=job.context,
-                unit_intent=job.intent == "unit",
-                typed=job.typed,
-            )
-            parsed: ParsedAnswer | None = None
-
-            def read_answer(answer: str) -> None:
-                nonlocal parsed
-                parsed = extract_answer(
-                    answer,
-                    job.asked,
-                    job.language,
-                    unit_intent=job.intent == "unit",
-                    context=job.context,
-                    target=self.target_lang,
-                )
-
-            def complete(answer: str) -> bool:
-                """Whether the answer is one the caller can use."""
-                read_answer(answer)
-                return parsed is not None
-
-            def hand_over(answer: str) -> bool:
-                """Whether the paid model decides instead, over a usable pool answer.
-
-                Only a declared misspelling: the paid models correct all six registered
-                ones against the pool's four, while they withhold fewer coinages, so a
-                refusal stays here rather than being overturned by a weaker judge.
-                """
-                read_answer(answer)
-                return parsed is not None and declares_a_typo(parsed)
-
-            paint_waited = False
-            try:
-                if job.paid_only:
-                    completion = self.cascade.stream_paid(
-                        prompt,
-                        job.language,
-                        trace_id=job.entry_id,
-                    )
-                else:
-                    completion = self.cascade.stream_completion(
-                        prompt,
-                        job.language,
-                        trace_id=job.entry_id,
-                        on_reset=reset,
-                        usable=complete,
-                        hand_over=hand_over,
-                    )
-                async with aclosing(completion):
-                    async for delta in completion:
-                        if not self._is_current(job):
-                            return None
-                        if not run_begun:
-                            await begin_rebuild()
-                        raw += delta
-                        if attestation.pending:
-                            # Waited for once, briefly, so the first characters are not
-                            # held back until the article's next chunk happens to
-                            # arrive; after that the judgement is read, never waited
-                            # for, and it keeps the answer withheld until it lands.
-                            if not paint_waited:
-                                paint_waited = True
-                                await attestation.before_first_paint()
-                            attestation.poll()
-                        # Nothing is shown until the wording has been vouched for, and
-                        # an unfinished judgement has not vouched for anything.
-                        # Streaming first and blanking afterwards is the reader having
-                        # seen the fabrication.
-                        withheld = attestation.pending or attestation.refuses
-                        visible = "" if withheld else sanitize_html(visible_analysis(raw))
-                        entry.answer.text = visible
-                        last_published, last_update_at = await self._publish_progress(
-                            entry,
-                            visible,
-                            last_published,
-                            last_update_at,
-                        )
-                    if not run_begun and self._is_current(job):
-                        await begin_rebuild()
-                    if getattr(completion, "oversized", False):
-                        parsed = None
-                        quality = 0.0
-                    else:
-                        quality = 1.0 if complete(raw) else 0.0
-                    await completion.record_quality(quality)
-            except BackendError as exc:
-                if job.kind == "rebuild" and not run_begun:
-                    await self.events.publish(
-                        "control_error",
-                        {"entry_id": entry.entry_id, "message": str(exc)},
-                    )
-                    return None
-                await self._handle_backend_error(job, entry, last_published)
-                return None
-            if not self._is_current(job):
-                return None
-            route = await self._line_route(job, entry, raw, attestation)
-            if route.job is not None or not self._is_current(job):
-                return route.job
-            answer = entry.answer
-            foreign = route.foreign is not None
-            if foreign:
-                # The reader is not learning this language: the answer stays as written,
-                # and nothing of it is carded, spoken in the tab's voice or offered.
-                parsed = None
-                audio_path = context_audio_path = card_audio_path = None
-            else:
-                audio_path, context_audio_path, card_audio_path = await recordings.paths(parsed)
-            attested = await attestation.result()
-            # A correction overrules the standalone refusal: nobody writes `recieve` —
-            # being a misspelling is what that means (spec/decision-answer-shape.md).
-            # What the note then carries is the correction, and the judgement never saw
-            # it, so it is asked again about that wording. Without this a coinage the
-            # judgement refused is carded whenever the answer "corrects" it into a
-            # second invention, which is the one case where the refusal is discarded
-            # and nothing takes its place.
-            refused = refuses(attested)
-            if refused and declares_a_typo(parsed):
-                corrected = corrected_headword(parsed, job)
-                refused = corrected is not None and refuses(
-                    await attest(self.cascade, job, corrected, suffix="-correction"),
-                )
-            if foreign:
-                # Ahead of the refusal: the judgement is about the tab's language, which
-                # a word of another one is rightly not used in.
-                stored = StoreResult(FOREIGN_STATUS, FOREIGN_STATUS)
-            elif refused:
-                # A refused lookup is still a lookup: it made no card either way.
-                stored = StoreResult(
-                    UNATTESTED_STATUS,
-                    "lookup" if job.lookup_only else "unattested",
-                )
-            else:
-                stored = await self._store_card(job, parsed, card_audio_path)
-            if job.kind == "switch" and _kept_previous_note(job, stored):
-                # The switch stored nothing, so the entry stays on the note it had and
-                # keeps playing the recording of the spelling that note carries.
-                audio_path = job.replaced_audio
-            if stored.status == UNATTESTED_STATUS:
-                # Speaking a string the answer would not vouch for tells the reader it
-                # is a word, which is the claim the answer refused to make. Detaching is
-                # all that is done here: a recording is addressed by its text, so the
-                # same file may already be serving another live entry.
-                audio_path = context_audio_path = card_audio_path = None
-            # A corrected misspelling is not a word anyone says, so the player must
-            # speak the headword the note was made about rather than teaching the
-            # reader to pronounce the slip the answer just fixed.
-            if (
-                card_audio_path is not None
-                and declares_a_typo(parsed)
-                and isinstance(parsed, ParsedUnit)
-                and not same_text(parsed.typed, parsed.note.word)
-            ):
-                audio_path = card_audio_path
-            answer.audio_file = audio_path.name if audio_path else None
-            answer.no_audio = audio_path is None and stored.status not in {
-                UNATTESTED_STATUS,
-                FOREIGN_STATUS,
-            }
-            answer.no_card_audio = stored.action == "added" and card_audio_path is None
-            # A status that says nothing was carded must not stand over a surviving note.
-            answer.card_kept = _kept_previous_note(job, stored)
-            answer.analysed_as = analysed_as(job, parsed)
-            answer.analysed_as_card = (
-                parsed.note.card_word
-                if answer.analysed_as is not None and isinstance(parsed, ParsedUnit)
-                else None
-            )
-            answer.typo_suspected = declares_a_typo(parsed)
-            absent, search_url = False, None
-            # Asked of the headword, being what the note teaches, and only once this run has
-            # stored one: the warning is about its card.
-            if stored.action == "added" and isinstance(parsed, ParsedUnit):
-                absent, search_url = await absent_from_references(
-                    parsed.note.word,
-                    job.language,
-                    self.dictionary,
-                    self.usage,
-                )
-            answer.not_in_references = absent
-            answer.usage_search_url = search_url
-            withheld = stored.status == UNATTESTED_STATUS
-            if withheld:
-                # Everything read out of a withheld answer goes with it: a chip is the
-                # same invention one tap away, and a detail is the article again.
-                answer.text = raw = ""
-                last_published = ""
-                parsed = None
-                answer.analysed_as = answer.analysed_as_card = None
-                answer.typo_suspected = False
-            answer.context_audio_file = context_audio_path.name if context_audio_path else None
-            suggestion = self._correction_target(job, parsed)
-            chips, segment_kind = segments_for(parsed, job)
-            answer.segments = [asdict(segment) for segment in chips]
-            answer.segment_kind = segment_kind
-            answer.carded_sense = (
-                parsed.note.sense
-                if isinstance(parsed, ParsedUnit)
-                and segment_kind == "senses"
-                and stored.status == ADDED_STATUS
-                else None
-            )
-            answer.shape = parsed.kind if parsed is not None else None
-            answer.model = getattr(completion, "llm_name", None)
-            paid_ready = (
-                await self._paid_refusal(job.language, detail=answer.shape == "text") is None
-            )
-            answer.detail_available = answer.shape is not None and paid_ready
-            # The payload failed where the article did not. The paid answer is offered
-            # rather than taken, because the analysis in front of the reader is usually
-            # a good one and only they can say it is worth replacing.
-            answer.paid_answer_available = stored.status == CARD_FAILED_STATUS and paid_ready
-            answer.foreign_language = route.foreign
-            answer.reverse_offered = (
-                job.offers_reverse
-                and not route.reverse_refused
-                and stored.status == UNATTESTED_STATUS
-            )
-            self._update_state(
-                job,
-                parsed,
-                stored,
-                audio_path,
-                context_audio_path,
-                card_audio_path,
-            )
-            if answer.shape == "unit":
-                answer.detail_word = self._controls[job.entry_id].headword
-            elif answer.shape == "text":
-                answer.detail_word = entry.word
-            await self._finish_entry(entry, raw, last_published, suggestion, stored)
-        finally:
-            recordings.cancel()
-            attestation.cancel()
-        return None
-
-    async def _process_detail(self, job: DetailJob) -> None:
-        entry = self._entries.get(job.entry_id)
-        if entry is None or self.cascade is None or not self._is_detail_current(job):
-            self._details_pending.discard(job.entry_id)
-            return
-        answer = entry.answer
-        raw = ""
-        if job.shape == "text":
-            prompt = build_deep_translation_prompt(job.language, job.word, self.target_lang)
-        else:
-            prompt = build_extended_prompt(
-                job.language,
-                job.word,
-                self.target_lang,
-                context=job.context,
-            )
-        try:
-            completion = self.cascade.stream_paid(
-                prompt,
-                job.language,
-                trace_id=f"{job.entry_id}-detail",
-                detail=True,
-            )
-            async with aclosing(completion):
-                async for delta in completion:
-                    if not self._is_detail_current(job):
-                        return
-                    raw += delta
-                    answer.detail_html = sanitize_html(visible_analysis(raw))
-                    answer.detail_model = getattr(completion, "llm_name", None)
-                    await self.events.publish(
-                        "detail",
-                        {
-                            "entry_id": entry.entry_id,
-                            "text": answer.detail_html,
-                            "model": answer.detail_model,
-                            "streaming": True,
-                        },
-                    )
-            if not self._is_detail_current(job):
-                return
-            # The text arrives in pieces, so only this says the call is over: without it
-            # the reader would lose the progress strip at the first piece of ten seconds.
-            await self.events.publish(
-                "detail",
-                {
-                    "entry_id": entry.entry_id,
-                    "text": answer.detail_html,
-                    "model": answer.detail_model,
-                },
-            )
-        except BackendError as exc:
-            if not self._is_detail_current(job):
-                return
-            answer.detail_html = ""
-            answer.detail_model = None
-            await self.events.publish(
-                "detail",
-                {"entry_id": entry.entry_id, "error": str(exc)},
-            )
-        except Exception:
-            # Only an event ends the strip and the live dot, so a failure that is not the
-            # backend's own has to send one too: the reader would otherwise sit in front
-            # of a call that stopped running until the page is reloaded.
-            if self._is_detail_current(job):
-                answer.detail_html = ""
-                answer.detail_model = None
-                await self.events.publish(
-                    "detail",
-                    {"entry_id": entry.entry_id, "error": DETAIL_FAILED_CODE},
-                )
-            raise
-        finally:
-            self._details_pending.discard(job.entry_id)
-
-    async def _store_card(
-        self,
-        job: Job,
-        parsed: ParsedAnswer | None,
-        audio_path: Path | None,
-    ) -> StoreResult:
-        if isinstance(parsed, ParsedText) or job.lookup_only:
-            status = TEXT_STATUS if isinstance(parsed, ParsedText) else LOOKUP_ONLY_STATUS
-            return StoreResult(status, "lookup")
-        if not isinstance(parsed, ParsedUnit) or self.anki is None:
-            return StoreResult(CARD_FAILED_STATUS, "failed")
-        if kept_the_misspelling(job, parsed):
-            # The answer called the submission misspelled and still headed itself with
-            # it, so the only card it offers teaches the spelling it just called wrong.
-            return StoreResult(MISSPELLED_STATUS, "misspelled")
-        note = parsed.note
-        try:
-            if job.replace_note_id is not None:
-                result = await self.anki.replace_note(
-                    job.replace_note_id,
-                    note,
-                    job.language.deck,
-                    audio_path,
-                    job.replace_media,
-                )
-            else:
-                result = await self.anki.add_note(note, job.language.deck, audio_path)
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("could not add %r to Anki", job.word)
-            return StoreResult(CARD_FAILED_STATUS, "failed", error=str(exc) or None)
-        return StoreResult(
-            ADDED_STATUS,
-            "added",
-            result.note_id,
-            result.media_filename,
-            kinds=result.kinds,
-        )
-
-    async def _finish_entry(  # noqa: PLR0913, PLR0917
-        self,
-        entry: Entry,
-        raw: str,
-        last_published: str,
-        suggestion: str | None,
-        stored: StoreResult,
-    ) -> None:
-        answer = entry.answer
-        final = sanitize_html(visible_analysis(raw))
-        answer.text = final
-        if final != last_published:
-            await self._publish_update(entry)
-        answer.action = stored.action
-        answer.card_status = stored.status
-        answer.card_kinds = list(stored.kinds)
-        answer.card_error = stored.error
-        answer.suggestion = suggestion
-        answer.shown_spelling = entry.word
-        control = self._controls.get(entry.entry_id)
-        # Which way the offer points: towards the suggestion, or back to what was
-        # typed. Without it the entry would call the learner's own spelling the
-        # usual one as soon as they switched away from it.
-        answer.showing_other_spelling = bool(
-            control
-            and control.suggestion
-            and control.shown_spelling.casefold() != control.input_word.casefold(),
-        )
-        await self.events.publish("done", entry.answer_event())
-        self.history.trim()
-        self._drop_evicted_state()
-
-    def _update_state(  # noqa: PLR0913, PLR0917 - the complete result is explicit.
-        self,
-        job: Job,
-        parsed: ParsedAnswer | None,
-        stored: StoreResult,
-        audio_path: Path | None,
-        context_audio_path: Path | None,
-        card_audio_path: Path | None,
-    ) -> None:
-        parsed_suggestion = suggestion_from(parsed)
-        existing = self._controls.get(job.entry_id)
-        if existing is None:
-            existing = ControlState(
-                input_word=job.word,
-                suggestion=parsed_suggestion,
-                language=job.language,
-                lookup_only=job.lookup_only,
-                shown_spelling=job.word,
-                context=job.context,
-            )
-            self._controls[job.entry_id] = existing
-        elif job.kind == "submit":
-            existing.input_word = job.word
-            existing.suggestion = parsed_suggestion
-        if job.kind != "rebuild":
-            existing.shown_spelling = job.word
-        existing.context_audio_path = context_audio_path
-        existing.equivalents = job.equivalents
-        replacement_failed = _kept_previous_note(job, stored)
-        if not replacement_failed:
-            existing.note_id = stored.note_id
-            existing.media_filename = stored.media_filename
-            existing.audio_path = audio_path
-            existing.card_audio_path = card_audio_path
-            existing.carded_word = parsed.note.word if isinstance(parsed, ParsedUnit) else None
-        if job.kind == "submit":
-            self.history.bump(job.language.code, stored.action)
-
-    def _correction_target(self, job: Job, parsed: ParsedAnswer | None) -> str | None:
-        if job.kind == "switch":
-            state = self._controls.get(job.entry_id)
-            if state is None or not state.suggestion:
-                return None
-            if job.word.casefold() == state.input_word.casefold():
-                return state.suggestion
-            return state.input_word
-        if job.kind == "rebuild":
-            state = self._controls.get(job.entry_id)
-            if state is not None and state.suggestion:
-                # A rebuild carries the carded headword, not the spelling on screen.
-                return (
-                    state.input_word
-                    if state.shown_spelling.casefold() != state.input_word.casefold()
-                    else state.suggestion
-                )
-        return suggestion_from(parsed)
-
-    async def _handle_backend_error(self, job: Job, entry: Entry, last_published: str) -> None:
-        if not self._is_current(job):
-            return
-        if entry.answer.text != last_published:
-            await self._publish_update(entry)
-        await self._fail(job)
-
-    async def _publish_progress(
-        self,
-        entry: Entry,
-        visible: str,
-        last_published: str,
-        last_update_at: float | None,
-    ) -> tuple[str, float | None]:
-        if visible == last_published:
-            return last_published, last_update_at
-        now = self._clock()
-        if last_update_at is not None and now - last_update_at < UPDATE_INTERVAL_SECONDS:
-            return last_published, last_update_at
-        await self._publish_update(entry)
-        return visible, now
-
-    async def _publish_update(self, entry: Entry) -> None:
-        await self.events.publish("update", {"entry_id": entry.entry_id, "text": entry.answer.text})
-
-    async def _fail(self, job: Job) -> None:
-        if not self._is_current(job):
-            return
-        entry = self._entries.get(job.entry_id)
-        if entry is None:
-            return
-        entry.answer.action = "failed"
-        entry.answer.error = ANALYSIS_FAILED_CODE
-        await self.events.publish(
-            "error",
-            {"entry_id": entry.entry_id, "code": ANALYSIS_FAILED_CODE},
-        )
-        self.history.trim()
-        self._drop_evicted_state()
 
     def _active_control(self, entry_id: str) -> tuple[Entry, ControlState]:
         entry = self._entries.get(entry_id)
@@ -1120,23 +261,8 @@ class WordPipeline:
         live = set(self._entries)
         for entry_id in set(self._revisions) - live:
             self._revisions.pop(entry_id, None)
-            self._detail_revisions.pop(entry_id, None)
             self._controls.pop(entry_id, None)
-            self._details_pending.discard(entry_id)
-            self._restored_details.pop(entry_id, None)
+            self.detail.forget(entry_id)
 
     def _is_current(self, job: Job) -> bool:
         return self._revisions.get(job.entry_id) == job.revision
-
-    def _is_detail_current(self, job: DetailJob) -> bool:
-        return self._detail_revisions.get(job.entry_id) == job.revision
-
-
-def _tab_refuses(job: Job, tab: Language) -> bool:
-    check = validate_word if job.intent == "unit" else validate_text
-    return check(job.word, tab) is not None
-
-
-def _kept_previous_note(job: Job, stored: StoreResult) -> bool:
-    """A job meant to replace a note stored none, so the note it had still stands."""
-    return job.replace_note_id is not None and stored.note_id is None
