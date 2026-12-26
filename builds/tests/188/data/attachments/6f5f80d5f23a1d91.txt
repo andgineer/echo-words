@@ -1,0 +1,2 @@
+WARNING  echo_words.lexicon:lexicon.py:203 wiktionary lookup failed for sr/'pregorijevati': Server error '503 Service Unavailable' for url 'https://sr.wiktionary.org/w/api.php?action=query&titles=pregorijevati&format=json&redirects=1'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/503

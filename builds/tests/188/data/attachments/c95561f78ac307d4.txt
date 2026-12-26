@@ -1,0 +1,1 @@
+WARNING  echo_words.anki_notes:anki_notes.py:166 could not trash orphaned Anki media 'echo-words-receive-f1655af9.mp3': trash is unavailable

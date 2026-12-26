@@ -1,0 +1,2 @@
+WARNING echo_words.answer_parser: unusable answer block for en/'bookshelfy' in context '': answer.kind must be unit or text; payload '{}'
+INFO echo_words.backend: the pool answer from pool-model is unusable for en; pool-other answers the same call instead

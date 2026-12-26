@@ -1,0 +1,1 @@
+Built /tmp/pytest-of-runner/pytest-0/test_the_suite_rebuilds_an_exi0/_static/
