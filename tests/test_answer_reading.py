@@ -24,7 +24,7 @@ from fakes import (
     valid_card,
 )
 
-from echo_words.anki import Added
+from echo_words.anki_store import Added
 from echo_words.events import EventHub
 from echo_words.jobs import ADDED_STATUS, LOOKUP_ONLY_STATUS, MISSPELLED_STATUS, TEXT_STATUS
 from echo_words.languages import Language

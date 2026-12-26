@@ -2,13 +2,18 @@
 
 import asyncio
 import json
+from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
 from contextlib import aclosing
+from pathlib import Path
 from types import SimpleNamespace
 
+from anki.sync import SyncAuth
+from anki.sync_pb2 import SyncCollectionResponse
 from llmbroker import InvalidProviderResponseError, NoLLMAvailableError, StreamReplacementError
 
 from echo_words.backend import Cascade
+from echo_words.card import Example, Meaning, Note
 from echo_words.config import Settings
 from echo_words.events import Event
 from echo_words.pipeline import WordPipeline
@@ -719,3 +724,145 @@ def chips(*equivalents):
         {"label": word, "reason": "", "context": sentence, "surface": ""}
         for word, sentence, _form in equivalents
     ]
+
+
+def make_note(
+    word: str = "receive",
+    *,
+    meanings: list[Meaning] | None = None,
+    sense: int = 0,
+) -> Note:
+    return Note(
+        word,
+        meanings
+        or [
+            Meaning(
+                label="",
+                translations=["получать", "принимать"],
+                examples=[
+                    Example(
+                        "I receive a parcel.",
+                        "Я получаю посылку.",
+                        "I <b>receive</b> a parcel.",
+                        "I ___ a parcel.",
+                    ),
+                ],
+            ),
+        ],
+        sense=sense,
+    )
+
+
+def two_meanings() -> list[Meaning]:
+    return [
+        Meaning(
+            label="money",
+            translations=["банк"],
+            examples=[
+                Example(
+                    "The bank opens at nine.",
+                    "Банк открывается в девять.",
+                    "The <b>bank</b> opens at nine.",
+                    "The ___ opens at nine.",
+                ),
+            ],
+        ),
+        Meaning(
+            label="river",
+            translations=["берег"],
+            examples=[
+                Example(
+                    "We sat on the bank.",
+                    "Мы сидели на берегу.",
+                    "We sat on the <b>bank</b>.",
+                    "We sat on the ___.",
+                ),
+            ],
+        ),
+    ]
+
+
+def local_settings(tmp_path: Path, **values: object) -> Settings:
+    return Settings(_env_file=None, data_dir=tmp_path, anki_sync=False, **values)
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.delays: list[float] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    async def sleep(self, delay: float) -> None:
+        self.delays.append(delay)
+        self.now += delay
+        await asyncio.sleep(0)
+
+
+class FakeSyncBackend:
+    def __init__(
+        self,
+        required: list[int | Exception],
+        *,
+        full_download_error: Exception | None = None,
+        full_upload_error: Exception | None = None,
+        status_required: int = SyncCollectionResponse.NO_CHANGES,
+    ) -> None:
+        self.required = deque(required)
+        self.full_download_error = full_download_error
+        self.full_upload_error = full_upload_error
+        self.status_required = status_required
+        self.login_calls: list[tuple[str, str, str | None]] = []
+        self.auths: list[SyncAuth] = []
+        self.full_downloads: list[tuple[str, int]] = []
+        self.full_uploads: list[tuple[str, int]] = []
+        # Order matters on its own: a merge after a deletion would carry none of it.
+        self.calls: list[str] = []
+
+    def login(self, _collection, username, password, endpoint):
+        self.login_calls.append((username, password, endpoint))
+        return SyncAuth(hkey="persisted-key", endpoint=endpoint or "https://login/")
+
+    def sync_collection(self, _collection, auth):
+        self.calls.append("sync")
+        self.auths.append(auth)
+        required = self.required.popleft() if self.required else SyncCollectionResponse.NO_CHANGES
+        if isinstance(required, Exception):
+            raise required
+        return SyncCollectionResponse(
+            required=required,
+            new_endpoint="https://shard/",
+            server_media_usn=42,
+        )
+
+    def sync_status(self, _collection, _auth):
+        return SyncCollectionResponse(required=self.status_required)
+
+    def full_download(self, _collection, auth, server_usn):
+        self.calls.append("download")
+        self.full_downloads.append((auth.endpoint, server_usn))
+        if self.full_download_error is not None:
+            error, self.full_download_error = self.full_download_error, None
+            raise error
+
+    def full_upload(self, _collection, auth, server_usn):
+        self.calls.append("upload")
+        self.full_uploads.append((auth.endpoint, server_usn))
+        if self.full_upload_error is not None:
+            error, self.full_upload_error = self.full_upload_error, None
+            raise error
+
+
+def synced_settings(tmp_path: Path, **values: object) -> Settings:
+    defaults = {
+        "data_dir": tmp_path,
+        "anki_sync": True,
+        "ankiweb_user": "owner@example.com",
+        "ankiweb_password": "secret",
+    }
+    defaults.update(values)
+    return Settings(
+        _env_file=None,
+        **defaults,
+    )

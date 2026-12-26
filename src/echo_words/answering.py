@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Protocol
 
-from echo_words.anki import CardStore
+from echo_words.anki_store import CardStore
 from echo_words.answer_reading import (
     analysed_as,
     corrected_headword,

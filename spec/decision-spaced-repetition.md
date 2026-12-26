@@ -78,7 +78,7 @@ Anki's own non-GUI core ships as a standalone PyPI package `anki`
 
 What changes in the backend, compared to AnkiConnect:
 
-- `anki.py` becomes a pylib wrapper instead of an httpx client — the
+- The Anki side is a pylib wrapper instead of an httpx client — the
   same operations, in-process, no localhost HTTP hop. Model/deck
   bootstrap, `[sound:...]` media, the card templates: all map 1:1.
 - **The pending queue shrinks to a sync-retry.** "Anki is not

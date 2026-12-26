@@ -6,7 +6,8 @@ import rich_click as click
 import uvicorn
 
 from echo_words import __version__
-from echo_words.anki import AnkiError, clear_sense_labels, rebuild_note_type
+from echo_words.anki_maintenance import clear_sense_labels, rebuild_note_type
+from echo_words.anki_notes import AnkiError
 from echo_words.config import Settings, settings
 
 click.rich_click.USE_MARKDOWN = True

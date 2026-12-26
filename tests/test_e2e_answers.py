@@ -14,7 +14,8 @@ from fakes import FakeDirectClient, FakeHandle, another_answer, lost_the_race
 from llmbroker import LLMTimeoutError
 from playwright.sync_api import Page, expect
 
-from echo_words.anki import NOTE_TYPE_NAME, AnkiStore, MisconfiguredNoteTypeError, collection_path
+from echo_words.anki_notes import NOTE_TYPE_NAME, MisconfiguredNoteTypeError
+from echo_words.anki_store import AnkiStore, collection_path
 from echo_words.config import Settings
 from echo_words.lexicon import Usage
 

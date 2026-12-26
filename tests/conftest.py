@@ -21,7 +21,10 @@ _VOCABULARY = "Vocabulary analysis"
 _PLATFORM = "Application platform"
 
 _DEFAULT_BEHAVIOR_BY_FILE: dict[str, tuple[str, str, str | None]] = {
-    "test_anki.py": (_VOCABULARY, "Anki cards", "Headless collection"),
+    "test_anki_maintenance.py": (_VOCABULARY, "Anki cards", "Offline maintenance"),
+    "test_anki_notes.py": (_VOCABULARY, "Anki cards", "Note type and fields"),
+    "test_anki_store.py": (_VOCABULARY, "Anki cards", "Headless collection"),
+    "test_anki_sync.py": (_VOCABULARY, "Anki cards", "AnkiWeb sync"),
     "test_audio.py": (_VOCABULARY, "Pronunciation audio", None),
     "test_voices.py": (_VOCABULARY, "Pronunciation audio", "Piper voice catalogue"),
     "test_answer_reading.py": (_VOCABULARY, "Answer delivery", "Reading an answer"),

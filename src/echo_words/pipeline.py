@@ -10,7 +10,7 @@ from functools import partial
 from pathlib import Path
 from typing import Literal
 
-from echo_words.anki import CardStore
+from echo_words.anki_store import CardStore
 from echo_words.answering import Answering, Clock
 from echo_words.backend import Cascade, PaidRefusedError
 from echo_words.card_controls import CardControls

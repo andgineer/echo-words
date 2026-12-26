@@ -17,7 +17,7 @@ from fakes import (
 )
 
 from echo_words.__about__ import USER_AGENT, __version__
-from echo_words.anki import Added
+from echo_words.anki_store import Added
 from echo_words.jobs import (
     ADDED_STATUS,
     CARD_FAILED_STATUS,

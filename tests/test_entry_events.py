@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from fakes import FakeDirectClient, FakeHandle, another_answer, fake_cascade
 
-from echo_words.anki import Added
+from echo_words.anki_store import Added
 from echo_words.broker import BackendError
 from echo_words.lexicon import Usage
 from echo_words.pipeline import WordPipeline

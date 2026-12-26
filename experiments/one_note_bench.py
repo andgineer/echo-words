@@ -104,7 +104,7 @@ from backend_bench import (  # noqa: E402
     split_answer,
 )
 from bench_items import SENTENCES  # noqa: E402
-from echo_words.anki import card_fields  # noqa: E402
+from echo_words.anki_notes import card_fields  # noqa: E402
 from echo_words.answer_reading import visible_analysis  # noqa: E402
 from echo_words.card import (  # noqa: E402
     CardParseError,

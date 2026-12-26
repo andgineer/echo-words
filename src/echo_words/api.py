@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from echo_words import __version__
-from echo_words.anki import AnkiStore
+from echo_words.anki_store import AnkiStore
 from echo_words.audio import (
     fetch_pronunciation,
     is_audio_filename,

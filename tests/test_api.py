@@ -13,7 +13,7 @@ from fakes import FakeBroker, FakeDirectClient, FakeHandle
 from fastapi.testclient import TestClient
 
 from echo_words import __version__
-from echo_words.anki import SyncState
+from echo_words.anki_store import SyncState
 from echo_words.api import SubmissionRegistry, create_app
 from echo_words.backend import CallRecord, PaidRefusedError
 from echo_words.broker import BackendError, paid_aliases

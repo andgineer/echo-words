@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import one_note_bench as bench  # noqa: E402
 from backend_bench import Pacer, drain, load_keys, log  # noqa: E402
-from echo_words.anki import card_fields  # noqa: E402
+from echo_words.anki_notes import card_fields  # noqa: E402
 from echo_words.card import ParsedText, ParsedUnit  # noqa: E402
 from echo_words.llm_backend import POOL_FASTEST_OF  # noqa: E402
 from echo_words.prompt import (  # noqa: E402
