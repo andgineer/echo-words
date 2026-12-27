@@ -508,7 +508,7 @@ async def test_a_failed_answer_says_in_the_log_which_step_failed_and_after_how_l
         client=FakeDirectClient([], error=LLMTimeoutError("direct stream timed out")),
     )
     with (
-        caplog.at_level(logging.WARNING, logger="echo_words.cascade"),
+        caplog.at_level(logging.WARNING, logger="echo_words.completion"),
         pytest.raises(BackendError),
     ):
         await drain(cascade.stream_completion("prompt", languages["en"], trace_id="entry-7"))
@@ -531,7 +531,7 @@ async def test_the_step_up_says_which_answer_it_replaces_and_why(settings, langu
         usable=lambda _answer: True,
         hand_over=lambda _answer: True,
     )
-    with caplog.at_level(logging.INFO, logger="echo_words.cascade"):
+    with caplog.at_level(logging.INFO, logger="echo_words.completion"):
         assert await drain(completion) == ["free ", "answer", "paid ", "answer"]
     assert (
         "the paid model takes over for en: the pool answer from pool-model is a declared"
@@ -557,7 +557,7 @@ async def test_an_unreadable_payload_says_in_the_log_that_the_card_was_left_fail
         usable=lambda _answer: False,
         hand_over=lambda _answer: False,
     )
-    with caplog.at_level(logging.INFO, logger="echo_words.cascade"):
+    with caplog.at_level(logging.INFO, logger="echo_words.completion"):
         assert await drain(completion) == ["free ", "answer"]
     assert "the pool answer from pool-model stands for en" in caplog.text
     assert "the card is left failed" in caplog.text

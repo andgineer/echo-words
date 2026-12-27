@@ -22,7 +22,8 @@ from echo_words.answer_reading import (
 from echo_words.attestation import Attestation, attest, attestation_task, refuses
 from echo_words.broker import BackendError
 from echo_words.card import ParsedAnswer, ParsedText, ParsedUnit
-from echo_words.cascade import Cascade, Completion, PaidRefusal, told_to_the_page
+from echo_words.cascade import Cascade, PaidRefusal, told_to_the_page
+from echo_words.completion import Completion
 from echo_words.events import EventHub
 from echo_words.history import Entry, History
 from echo_words.jobs import (

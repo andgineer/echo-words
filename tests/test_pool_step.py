@@ -6,7 +6,7 @@ from cascade_calls import ResetHook, drain, run
 from fakes import FakeDirectClient, FakeHandle, another_answer, fake_cascade, lost_the_race
 from llmbroker import InvalidProviderResponseError, UnknownCallError
 
-import echo_words.cascade as cascade_module
+import echo_words.pool_step as pool_step_module
 from echo_words.answer_parser import MAX_COMPLETE_ANSWER_CHARS
 
 pytestmark = pytest.mark.anyio
@@ -25,7 +25,7 @@ async def test_the_code_flag_switches_the_pool_adapter_back_to_one_complete_resp
     settings,
     languages,
 ):
-    monkeypatch.setattr(cascade_module, "STREAM_POOL_ANSWERS", False)
+    monkeypatch.setattr(pool_step_module, "STREAM_POOL_ANSWERS", False)
     cascade = fake_cascade(settings, handles=[FakeHandle(["free ", "answer"])])
 
     assert await run(cascade, languages["en"]) == ["free answer"]
@@ -347,7 +347,7 @@ async def test_a_failed_rating_leaves_the_streamed_answer_standing(
     cascade = fake_cascade(settings, handles=[handle])
     completion = cascade.stream_completion("prompt", languages["en"])
 
-    with caplog.at_level(logging.INFO, logger="echo_words.cascade"):
+    with caplog.at_level(logging.INFO, logger="echo_words.pool_step"):
         assert await drain(completion) == ["free ", "answer"]
         await completion.record_quality(1.0)
 
@@ -373,7 +373,7 @@ async def test_a_failed_rating_leaves_the_answer_that_won_the_race_standing(
     cascade = fake_cascade(settings, handles=[FakeHandle(error=lost, llm_name="free-slow")])
     completion = cascade.stream_completion("prompt", languages["en"])
 
-    with caplog.at_level(logging.INFO, logger="echo_words.cascade"):
+    with caplog.at_level(logging.INFO, logger="echo_words.pool_step"):
         assert await drain(completion) == ["whole answer"]
         await completion.record_quality(1.0)
 
@@ -416,7 +416,7 @@ async def test_a_failed_rating_of_the_last_unreadable_answer_leaves_it_standing(
 ):
     # The whole-answer adapter has no other answer to ask for, so only the unreadable
     # payload itself is rated here.
-    monkeypatch.setattr(cascade_module, "STREAM_POOL_ANSWERS", False)
+    monkeypatch.setattr(pool_step_module, "STREAM_POOL_ANSWERS", False)
     handle = FakeHandle(["bad"], llm_name="free-flash", rating_error=error)
     cascade = fake_cascade(settings, handles=[handle])
     completion = cascade.stream_completion(

@@ -78,7 +78,7 @@ async def test_the_paid_step_reports_whether_it_ever_wrote_a_token(
         client=FakeDirectClient([], error=LLMTimeoutError("direct stream timed out")),
     )
     with (
-        caplog.at_level(logging.INFO, logger="echo_words.cascade"),
+        caplog.at_level(logging.INFO, logger="echo_words.paid_step"),
         pytest.raises(BackendError),
     ):
         await run(cascade, languages["en"])
@@ -90,6 +90,6 @@ async def test_the_paid_step_reports_whether_it_ever_wrote_a_token(
         handles=[FakeHandle(error=POOL_MISSED)],
         client=FakeDirectClient(),
     )
-    with caplog.at_level(logging.INFO, logger="echo_words.cascade"):
+    with caplog.at_level(logging.INFO, logger="echo_words.paid_step"):
         await run(answering, languages["en"])
     assert "first token after 0.0 s" in caplog.text
