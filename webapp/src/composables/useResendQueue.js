@@ -1,4 +1,4 @@
-import { onScopeDispose, ref, watch } from "vue";
+import { onScopeDispose, ref, shallowRef, watch } from "vue";
 import { apiRequest } from "../api/_request.js";
 import { applyReceipt } from "./useEntries.js";
 import { serverReach, ServerUnreachable } from "./useServerReach.js";
@@ -12,16 +12,14 @@ export const RECHECK_INTERVAL_MS = 30_000;
 export const queuedWords = ref([]);
 export const refusedWords = ref([]);
 let flushing = null;
-// The last word that neither reached the server nor fitted into storage, and what the
-// field held when the words screen was left with it.
-export const unsaved = { body: null, field: "" };
+// What the input field holds, and the last typed word that neither reached the server nor
+// fitted into storage. A send can outlive the words screen it was made on.
+export const draft = ref("");
+export const unsaved = shallowRef(null);
 
 // Words this page has seen the end of. Storage that refuses to be written still lists
 // them, and they must not go out again.
 const settled = new Set();
-// The ids given to stored words that had none, so that one whose id could not be
-// written keeps it on the next read.
-const givenIds = new Map();
 // Refusals the page shows and storage does not hold.
 let refusedUnsaved = false;
 
@@ -44,19 +42,12 @@ function stored(key) {
   }
 }
 
-function identified(item) {
-  if (item.body.request_id) return item;
-  const key = JSON.stringify(item);
-  if (!givenIds.has(key)) givenIds.set(key, createRequestId());
-  return { ...item, body: { ...item.body, request_id: givenIds.get(key) } };
-}
-
 function loadQueue() {
   const saved = stored(STORAGE_KEY);
   if (!saved) return;
   queuedWords.value = saved
     .filter((item) => typeof item?.body?.word === "string")
-    .map(identified)
+    .map((item) => ({ ...item, body: withRequestId(item.body) }))
     .filter((item) => !settled.has(item.body.request_id));
   store(STORAGE_KEY, queuedWords.value);
 }
@@ -237,9 +228,9 @@ export function useResendQueue() {
 export function _resetForTest() {
   flushing = null;
   settled.clear();
-  givenIds.clear();
   refusedUnsaved = false;
-  Object.assign(unsaved, { body: null, field: "" });
+  draft.value = "";
+  unsaved.value = null;
   queuedWords.value = [];
   refusedWords.value = [];
 }

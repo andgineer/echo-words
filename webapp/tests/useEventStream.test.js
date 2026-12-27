@@ -565,13 +565,13 @@ describe("each unfinished entry recovers by itself", () => {
       headers: { get: () => null },
       json: async () => body,
     });
-    const fetched = vi.fn((path, { signal }) => {
+    const fetched = vi.fn((path, { signal } = {}) => {
       const id = path.split("/").at(-1);
       if (!failing || id === "answered") return Promise.resolve(reply(200, answerTo(id)));
       if (id === "expired") return Promise.resolve(reply(410, { detail: "request expired" }));
       if (id === "failed") return Promise.resolve(reply(503, { detail: "busy" }));
       return new Promise((_, reject) => {
-        signal.addEventListener("abort", () => reject(new DOMException("", "AbortError")));
+        signal?.addEventListener("abort", () => reject(new DOMException("", "AbortError")));
       });
     });
     vi.stubGlobal("fetch", fetched);

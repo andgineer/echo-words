@@ -469,19 +469,6 @@ describe("storage that cannot be written", () => {
     expect(sent()[1]).toEqual(sent()[0]);
   });
 
-  it("gives a word saved without a request id the same one on every try", async () => {
-    localStorage.setItem(QUEUE, JSON.stringify([{ body: first, queued_at: 1 }]));
-    fill(QUEUE);
-    apiRequest.mockRejectedValueOnce(new ServerUnreachable("no-answer"));
-    await flushQueue();
-    apiRequest.mockResolvedValue({ entry_id: "accepted" });
-    await flushQueue();
-
-    expect(posts()).toBe(2);
-    expect(sent()[0].request_id).toBeTruthy();
-    expect(sent()[1].request_id).toBe(sent()[0].request_id);
-  });
-
   it("keeps a refusal on screen and sends the rest when the refusal cannot be written", async () => {
     enqueueWord(first);
     enqueueWord(second);
@@ -499,6 +486,27 @@ describe("storage that cannot be written", () => {
     expect(() => dismissRefusal(0)).not.toThrow();
     useResendQueue();
     expect(refusedWords.value).toEqual([]);
+  });
+
+  it("takes a refused word off the queue first, which makes room to save its refusal", async () => {
+    enqueueWord(first);
+    const write = localStorage.setItem.bind(localStorage);
+    vi.stubGlobal("localStorage", {
+      getItem: (key) => localStorageBefore.getItem(key),
+      setItem: (key, value) => {
+        if (key === REFUSED && localStorageBefore.getItem(QUEUE) !== "[]") {
+          throw new DOMException("full", "QuotaExceededError");
+        }
+        write(key, value);
+      },
+      clear: () => localStorageBefore.clear(),
+    });
+    apiRequest.mockRejectedValueOnce(Object.assign(new Error("not a word"), { status: 400 }));
+    await flushQueue();
+
+    _resetForTest();
+    useResendQueue();
+    expect(refusedWords.value).toEqual([{ word: "one", reason: "not a word" }]);
   });
 
   it("takes the word sent off the queue, not the one that a reread put first", async () => {

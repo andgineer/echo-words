@@ -1037,9 +1037,10 @@ same prompt is not how a weak answer gets fixed.
   that line in place. Only a word the device has saved is named so: when
   its storage is full or refuses to be written, the words already saved
   stay named and are still sent, and the new one stays in the input field
-  under a message that it was neither sent nor saved. A word that did not
-  come from the field, such as a tapped chip or a retry, is named in that
-  message instead. The line stays one line and names every waiting
+  under a message that it was neither sent nor saved, also when the reader
+  has been to another screen meanwhile. A word that did not come from the
+  field, such as a tapped chip or a retry, or whose place there has been
+  typed over since, is named in that message instead. The line stays one line and names every waiting
   word by its first few characters, so a long passage never pushes the
   words typed after it out of sight; the whole of each is in the line's
   tooltip where the device shows one. They are re-sent automatically, in order, as soon

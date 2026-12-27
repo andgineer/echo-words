@@ -1457,8 +1457,7 @@ describe("AddView", () => {
       const EN = "The word was not sent, and this device has no room to save it. It stays in the field — send it again later.";
       const RU = "Слово не отправлено, и на устройстве нет места, чтобы его сохранить. Оно осталось в поле — отправьте его позже.";
 
-      function outOfReachAndFull() {
-        enqueueWord({ word: "house", lang: "en", lookup_only: false });
+      function fillStorage() {
         const kept = globalThis.localStorage;
         vi.stubGlobal("localStorage", {
           getItem: (key) => kept.getItem(key),
@@ -1467,11 +1466,55 @@ describe("AddView", () => {
           },
           clear: () => kept.clear(),
         });
+      }
+
+      function failing(error) {
         apiRequest.mockImplementation(async (path) => {
           if (path === "/api/languages") return OPTIONS;
-          throw new ServerUnreachable("no-answer");
+          throw error;
         });
       }
+
+      function outOfReachAndFull() {
+        enqueueWord({ word: "house", lang: "en", lookup_only: false });
+        fillStorage();
+        failing(new ServerUnreachable("no-answer"));
+      }
+
+      // The next word sent stays on its way until the returned call settles it.
+      function holding() {
+        let settle;
+        apiRequest.mockImplementation((path) =>
+          path === "/api/languages"
+            ? Promise.resolve(OPTIONS)
+            : new Promise((resolve, reject) => (settle = { resolve, reject })),
+        );
+        return {
+          accept: async (receipt) => {
+            settle.resolve(receipt);
+            await flushPromises();
+          },
+          fail: async () => {
+            settle.reject(new ServerUnreachable("no-answer"));
+            await flushPromises();
+          },
+        };
+      }
+
+      async function open() {
+        const wrapper = mount(AddView);
+        await flushPromises();
+        return wrapper;
+      }
+
+      async function send(wrapper, typed) {
+        await wrapper.get("#word").setValue(typed);
+        await wrapper.get(".submit").trigger("click");
+        await flushPromises();
+      }
+
+      const field = (wrapper) => wrapper.get("#word").element.value;
+      const ELSEWHERE = "“ledig” was not sent, and this device has no room to save it.";
 
       function answering() {
         apiRequest.mockImplementation(async (path, init) => {
@@ -1553,6 +1596,172 @@ describe("AddView", () => {
         );
         expect(wrapper.get("#word").element.value).toBe("something else");
         expect(wrapper.get(".segment-label").element.disabled).toBe(false);
+        wrapper.unmount();
+      });
+
+      it.each([
+        ["accepted", () => answering()],
+        ["refused", () => failing(Object.assign(new Error(LATIN), { status: 400 }))],
+        ["not saved either", () => {}],
+      ])("still holds the typed word after a tapped chip is %s", async (_, answer) => {
+        outOfReachAndFull();
+        await flushQueue();
+        entries.value = [textEntry()];
+        selected.value = "de";
+        const left = await open();
+        await send(left, "ledig");
+        answer();
+        await left.get(".segment-label").trigger("click");
+        await flushPromises();
+        expect(field(left)).toBe("ledig");
+        left.unmount();
+
+        const wrapper = await open();
+        expect(field(wrapper)).toBe("ledig");
+        expect(wrapper.get(".hint").text()).toContain(EN);
+        wrapper.unmount();
+      });
+
+      it("sends a retried card as a request of its own, and leaves the field alone", async () => {
+        outOfReachAndFull();
+        await flushQueue();
+        failing(Object.assign(new Error("Internal Server Error"), { status: 500 }));
+        selected.value = "de";
+        const wrapper = await open();
+        await send(wrapper, "ledig");
+        entries.value = [
+          { entry_id: "failed", word: "ledig", lang: "de", status: "error", error: "analysis_failed" },
+        ];
+        await flushPromises();
+        answering();
+        await wrapper.get(".retry").trigger("click");
+        await flushPromises();
+
+        const [typed, retried] = bodies("ledig");
+        expect(retried).toEqual({ ...typed, request_id: expect.any(String) });
+        expect(retried.request_id).not.toBe(typed.request_id);
+        expect(field(wrapper)).toBe("ledig");
+        wrapper.unmount();
+      });
+
+      it("is back in the field when its send failed with the words screen closed", async () => {
+        fillStorage();
+        const sending = holding();
+        const left = await open();
+        await send(left, "ledig");
+        left.unmount();
+        await sending.fail();
+
+        const wrapper = await open();
+        expect(field(wrapper)).toBe("ledig");
+        expect(wrapper.get(".hint").text()).toContain(EN);
+        expect(wrapper.find('[data-testid="what-to-check"]').exists()).toBe(true);
+        wrapper.unmount();
+      });
+
+      it("comes back to the field of a words screen opened again before its send failed", async () => {
+        fillStorage();
+        const sending = holding();
+        const left = await open();
+        await send(left, "ledig");
+        left.unmount();
+        const wrapper = await open();
+        expect(field(wrapper)).toBe("");
+        await sending.fail();
+
+        expect(field(wrapper)).toBe("ledig");
+        expect(wrapper.get(".hint").text()).toContain(EN);
+        wrapper.unmount();
+      });
+
+      it("is named in full over what was typed since, and both outlive another screen", async () => {
+        fillStorage();
+        const sending = holding();
+        const left = await open();
+        await send(left, "ledig");
+        left.unmount();
+        let wrapper = await open();
+        await wrapper.get("#word").setValue("Haus");
+        await sending.fail();
+        expect(field(wrapper)).toBe("Haus");
+        expect(wrapper.get(".hint").text()).toContain(ELSEWHERE);
+
+        wrapper.unmount();
+        wrapper = await open();
+        expect(field(wrapper)).toBe("Haus");
+        expect(wrapper.get(".hint").text()).toContain(ELSEWHERE);
+        wrapper.unmount();
+      });
+
+      it("comes back to a field emptied while it was on its way", async () => {
+        fillStorage();
+        const sending = holding();
+        const wrapper = await open();
+        await send(wrapper, "ledig");
+        await wrapper.get("#word").setValue("");
+        await sending.fail();
+
+        expect(field(wrapper)).toBe("ledig");
+        expect(wrapper.get(".hint").text()).toContain(EN);
+        wrapper.unmount();
+      });
+
+      it("is given up once the reader empties the field", async () => {
+        outOfReachAndFull();
+        const left = await open();
+        await send(left, "ledig");
+        await left.get("#word").setValue("");
+        left.unmount();
+
+        const wrapper = await open();
+        expect(field(wrapper)).toBe("");
+        expect(wrapper.find(".hint").exists()).toBe(false);
+        wrapper.unmount();
+      });
+
+      it("keeps its message when the queue empties, even in place of one about a saved word", async () => {
+        entries.value = [textEntry()];
+        selected.value = "de";
+        const sending = holding();
+        const left = await open();
+        await send(left, "ledig");
+        left.unmount();
+        failing(new ServerUnreachable("no-answer"));
+        const wrapper = await open();
+        await wrapper.get("#word").setValue("Haus");
+        await wrapper.get(".segment-label").trigger("click");
+        await flushPromises();
+        expect(wrapper.get(".hint").text()).toContain("the word is saved and will be sent later");
+        fillStorage();
+        await sending.fail();
+        expect(wrapper.get(".hint").text()).toContain(ELSEWHERE);
+
+        answering();
+        await flushQueue();
+        await flushPromises();
+        expect(mark(wrapper).exists()).toBe(false);
+        expect(wrapper.get(".hint").text()).toContain(ELSEWHERE);
+        wrapper.unmount();
+      });
+
+      it("does not take away what is typed while a word is on its way to being accepted", async () => {
+        const sending = holding();
+        const wrapper = await open();
+        await send(wrapper, "ledig");
+        await wrapper.get("#word").setValue("Haus");
+        await sending.accept({ entry_id: "one", word: "ledig", lookup_only: false });
+
+        expect(field(wrapper)).toBe("Haus");
+        wrapper.unmount();
+      });
+
+      it("does not bring back an ordinary draft", async () => {
+        const left = await open();
+        await left.get("#word").setValue("ledig");
+        left.unmount();
+
+        const wrapper = await open();
+        expect(field(wrapper)).toBe("");
         wrapper.unmount();
       });
     });

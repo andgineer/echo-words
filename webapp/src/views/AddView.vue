@@ -8,6 +8,7 @@ import { useLanguage } from "../composables/useLanguage.js";
 import { useI18n } from "../i18n/index.js";
 import { placeholder } from "../i18n/languageWording.js";
 import {
+  draft,
   enqueueWord,
   flushQueue,
   isRetryableWordError,
@@ -33,7 +34,6 @@ const { queuedWords, refusedWords, dismissRefusal } = useResendQueue();
 
 const emit = defineEmits(["navigate"]);
 
-const word = ref(unsaved.field);
 const hint = ref("");
 const hintChecks = ref(false);
 let hintQueued = false;
@@ -81,7 +81,7 @@ function pasteWord(event) {
   document.execCommand("insertText", false, text.replace(/\r\n|\r|\n/g, " "));
 }
 
-watch([word, selected], clearHint);
+watch([draft, selected], clearHint);
 
 // A hint that the word is saved for later is stale once no word is left waiting.
 watch(
@@ -105,10 +105,25 @@ function queuedHint(error) {
 // A chip's word was never in the field, and a typed one may have been typed over since,
 // so either is named in full: nothing else on the screen need hold it.
 function unsavedHint(submittedWord) {
-  return word.value.trim() === submittedWord
+  return draft.value.trim() === submittedWord
     ? t("add.notSaved")
     : t("add.notSavedElsewhere", { word: submittedWord });
 }
+
+function showUnsaved({ body, checks }) {
+  hint.value = unsavedHint(body.word);
+  hintChecks.value = checks;
+  hintQueued = false;
+}
+
+// The send may have been made on a words screen since left, so what it could not save is
+// shown by whichever one is open.
+watch(unsaved, (left) => left && showUnsaved(left), { immediate: true });
+
+// Emptying the field is how the reader gives the word up.
+watch(draft, (text) => {
+  if (!text.trim()) unsaved.value = null;
+});
 
 async function refreshLanguages() {
   try {
@@ -126,7 +141,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   // The hint itself sends the reader to another screen, and nothing else holds the word.
-  unsaved.field = unsaved.body ? word.value : "";
+  if (!unsaved.value) draft.value = "";
   stopEventStream();
   window.removeEventListener("online", refreshLanguages);
 });
@@ -176,8 +191,8 @@ function goWith(entryId, from, to) {
 }
 
 async function submit() {
-  if (busy.value || !word.value.trim() || !selected.value) return;
-  await sendWord(word.value.trim(), { typed: true });
+  if (busy.value || !draft.value.trim() || !selected.value) return;
+  await sendWord(draft.value.trim(), { typed: true });
 }
 
 async function analyseSegment(entry, segment) {
@@ -190,13 +205,22 @@ async function analyseSegment(entry, segment) {
   });
 }
 
-// A submission storage had no room for goes out again as the same one, because its
+// A typed word storage had no room for goes out again as the same submission, because its
 // first reply may only have been lost.
-function submissionOf(fields) {
-  const same = { ...fields, request_id: unsaved.body?.request_id };
-  return JSON.stringify(same) === JSON.stringify(unsaved.body)
-    ? unsaved.body
-    : withRequestId(fields);
+function typedSubmission(fields) {
+  const left = unsaved.value?.body;
+  const same = { ...fields, request_id: left?.request_id };
+  return JSON.stringify(same) === JSON.stringify(left) ? left : withRequestId(fields);
+}
+
+function forgetUnsaved(body) {
+  if (unsaved.value?.body.request_id === body.request_id) unsaved.value = null;
+}
+
+// The word is safe elsewhere; what the reader has typed since is theirs.
+function clearField(body) {
+  forgetUnsaved(body);
+  if (draft.value.trim() === body.word) draft.value = "";
 }
 
 async function sendWord(
@@ -206,13 +230,14 @@ async function sendWord(
   busy.value = true;
   clearHint();
   removedId.value = "";
-  const body = submissionOf({
+  const fields = {
     word: submittedWord,
     lang,
     lookup_only: lookupOnly,
     ...(context ? { context } : {}),
     ...(shape ? { shape } : {}),
-  });
+  };
+  const body = typed ? typedSubmission(fields) : withRequestId(fields);
   try {
     // Words saved during an outage go out first, so the cards keep the order they were
     // typed in; a server the first of them could not reach would not take this one.
@@ -240,22 +265,25 @@ async function sendWord(
     // the send, so the reader was left behind and is taken along here.
     const landed = entries.value.find((entry) => entry.entry_id === accepted.entry_id)?.lang;
     if (landed && landed !== lang) goWith(accepted.entry_id, lang, landed);
-    unsaved.body = null;
-    word.value = "";
+    if (typed) clearField(body);
   } catch (e) {
-    if (isRetryableWordError(e)) {
-      const saved = enqueueWord(body);
-      unsaved.body = saved ? null : body;
-      if (saved) word.value = "";
-      // The field may have been emptied while the word was on its way.
-      else if (typed && !word.value.trim()) word.value = submittedWord;
-      await nextTick();
-      hint.value = saved ? t(queuedHint(e)) : unsavedHint(submittedWord);
-      hintChecks.value = e instanceof ServerUnreachable && e.kind !== "offline";
-      hintQueued = saved;
-    } else {
-      unsaved.body = null;
+    const checks = e instanceof ServerUnreachable && e.kind !== "offline";
+    if (!isRetryableWordError(e)) {
+      forgetUnsaved(body);
       hint.value = e.message;
+    } else if (enqueueWord(body)) {
+      if (typed) clearField(body);
+      await nextTick();
+      hint.value = t(queuedHint(e));
+      hintChecks.value = checks;
+      hintQueued = true;
+    } else if (typed) {
+      // The field may have been emptied, or its screen left, while the word was on its way.
+      // It is filled first, because a change of it clears the hint the next line brings.
+      if (!draft.value.trim()) draft.value = submittedWord;
+      unsaved.value = { body, checks };
+    } else {
+      showUnsaved({ body, checks });
     }
   } finally {
     busy.value = false;
@@ -359,7 +387,7 @@ async function requestDetail(entry) {
   <section class="card">
     <input
       id="word"
-      v-model="word"
+      v-model="draft"
       type="text"
       autocomplete="off"
       autocapitalize="none"
