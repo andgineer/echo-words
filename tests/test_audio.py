@@ -25,6 +25,7 @@ def mock_client(handler):
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
 
+ORT_SWITCH = "ORT_DISABLE_TELEMETRY"
 COMMONS = "https://upload.wikimedia.org/wikipedia/commons/transcoded"
 
 
@@ -1175,12 +1176,13 @@ async def test_voice_preparation_loads_no_more_voices_than_the_cache_holds(
     assert (models / "third.onnx").is_file()
 
 
-def test_the_speech_runtime_starts_no_telemetry_under_the_tests(tmp_path):
+def test_the_app_starts_no_telemetry_of_the_speech_runtime(tmp_path):
     """Its uploader leaves a device id and an event store in the home directory on import."""
+    inherited = {name: value for name, value in os.environ.items() if name != ORT_SWITCH}
     subprocess.run(
-        [sys.executable, "-c", "import onnxruntime"],
+        [sys.executable, "-c", "import echo_words.api, onnxruntime"],
         cwd=tmp_path,
-        env={**os.environ, "HOME": str(tmp_path), "TMPDIR": str(tmp_path)},
+        env={**inherited, "HOME": str(tmp_path), "TMPDIR": str(tmp_path)},
         check=True,
     )
 

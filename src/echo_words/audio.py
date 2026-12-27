@@ -27,6 +27,9 @@ from echo_words.languages import Language
 from echo_words.voices import PIPER_VOICES, PiperVoiceFiles, VoiceFile
 from echo_words.wording import plain_unit
 
+# onnxruntime, under Piper, uploads usage events to Microsoft; it reads this once, when it loads.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
+
 HTTP_TIMEOUT_SECONDS = 10
 RECORDING_TIMEOUT_SECONDS = 3
 _COMMONS_URL = (
