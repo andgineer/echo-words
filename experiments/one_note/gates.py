@@ -25,7 +25,11 @@ CLICK_FIXTURES = 6
 EXPRESSION_FIXTURES = 3
 
 MIN_USABLE_INITIAL = 142
+USABLE_INITIAL_FLOORS = {"smoke": 27, "confirmation": 73, "full": MIN_USABLE_INITIAL}
 MIN_TEXT_BRANCH = 23
+TEXT_BRANCH_FLOORS = {"smoke": 19, "confirmation": MIN_TEXT_BRANCH, "full": MIN_TEXT_BRANCH}
+# Rare real wording kept, and unused wording refused.
+WORDING_FLOORS = {"smoke": 2, "confirmation": 3, "full": 3}
 MIN_BARE_CARDABLE = 8
 # The floor sits at the bottom of the measured spread rather than inside it. Six
 # full runs answering every text shot, re-scored through the boundary repair, have
@@ -332,8 +336,6 @@ def quality_counts(
 
 
 def quality_gates(counts: dict[str, int], tier: str) -> dict[str, bool]:
-    usable_min = {"smoke": 27, "confirmation": 73, "full": MIN_USABLE_INITIAL}[tier]
-    text_min = 19 if tier == "smoke" else MIN_TEXT_BRANCH
     # What the free pool's own first answer manages, which is all this arm sees.
     # Production is measurably better than this number: a declared misspelling is
     # settled by the paid model at six of six, and an undetected one that the
@@ -349,16 +351,16 @@ def quality_gates(counts: dict[str, int], tier: str) -> dict[str, bool]:
     # in some, and a floor above the minimum reddens on that draw rather than on a
     # change. It still separates a working judgement from an absent one, which measures
     # two of six twice.
-    attested_min = 2 if tier == "smoke" else 3
-    unused_min = 2 if tier == "smoke" else 3
     return {
-        "usable initial results": counts["usable_initial"] >= usable_min,
+        "usable initial results": counts["usable_initial"]
+        >= USABLE_INITIAL_FLOORS[tier],
         "obvious hard verdict errors": not counts["usable_verdicts"]
         or hard_verdict_rate_ok(
             counts["hard_verdict_errors"],
             counts["usable_verdicts"],
         ),
-        "known text reaches text branch": counts["text_branch"] >= text_min,
+        "known text reaches text branch": counts["text_branch"]
+        >= TEXT_BRANCH_FLOORS[tier],
         "bare units are cardable": counts["bare_cardable"] >= MIN_BARE_CARDABLE,
         "registered units cardable": counts["cardable_units"] >= MIN_CARDABLE_UNITS,
         "successful click cases": counts["click_success"] >= MIN_CLICK_SUCCESS,
@@ -373,8 +375,8 @@ def quality_gates(counts: dict[str, int], tier: str) -> dict[str, bool]:
         # is asking for a contract its prompt does not carry.
         "a selected unit is never answered as text": counts["unit_intent_wrong_branch"]
         == 0,
-        "rare real wording still cards": counts["attested_kept"] >= attested_min,
-        "unused wording is refused": counts["unused_refused"] >= unused_min,
+        "rare real wording still cards": counts["attested_kept"] >= WORDING_FLOORS[tier],
+        "unused wording is refused": counts["unused_refused"] >= WORDING_FLOORS[tier],
     }
 
 

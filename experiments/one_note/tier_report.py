@@ -4,7 +4,6 @@ from collections import Counter
 from pathlib import Path
 
 from one_note.fixtures import (
-    attestation_ids_for_tier,
     attested_ids_for_tier,
     canonical_ids_for_tier,
     cyrillic_ids_for_tier,
@@ -23,8 +22,10 @@ from one_note.gates import (
     MIN_CARDABLE_UNITS,
     MIN_CLICK_SUCCESS,
     MIN_EXPRESSION_SUCCESS,
-    MIN_TEXT_BRANCH,
     REGISTERED_UNITS,
+    TEXT_BRANCH_FLOORS,
+    USABLE_INITIAL_FLOORS,
+    WORDING_FLOORS,
     deterministic_gates,
     quality_counts,
     quality_gates,
@@ -122,59 +123,12 @@ def report_arm(
     report_verdict(verdict_rows)
 
 
-def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
-    arms = read_arms(out, attempts)
-    initial_jobs = initial_shots()
-    canonical_jobs = {shot.shot_id: shot for shot in initial_jobs}
-    print(f"{len(attempts)} recorded attempts across {len(arms)} prompt arms\n")
-    for index, arm in enumerate(arms, start=1):
-        report_arm(list(arm.values()), index, canonical_jobs)
-
-    current = read(out, attempts)
-    wanted_initial = initial_jobs_for_tier(tier)
-    wanted_ids = {shot.shot_id for shot in wanted_initial}
-    rows = [
-        row
-        for row in current.values()
-        if row.shot_id in wanted_ids
-        or row.shot_id in CLICK_IDS
-        or row.shot_id.removeprefix("correction-") in wanted_ids
-    ]
-    current_initial = [row for row in rows if row.kind not in {"context", "correction"}]
-    corrections = [row for row in rows if row.kind == "correction"]
-    missing = wanted_ids - {
-        row.shot_id for row in current_initial
-    }
-    text_rows = [row for row in current_initial if row.kind == "text"]
-    actual_text_rows = [
-        row for row in text_rows if row.metrics.get("actual_kind") == "text"
-    ]
-    vocab_rows = [row for row in rows if row.kind in {"bare", "context"}]
-    context_rows = [row for row in rows if row.kind == "context"]
-    verdict_rows = [row for row in current_initial if row.kind == "verdict"]
-    required_morph = [row for row in vocab_rows if row.expects_morphology]
-    counts = quality_counts(current_initial, context_rows, corrections)
-    hard = deterministic_gates(current_initial, context_rows, tier, corrections)
-    quality = quality_gates(counts, tier)
-    canonical_total = len(canonical_ids_for_tier(tier))
-    typo_total = len(typo_ids_for_tier(tier))
-    attested_total = len(attested_ids_for_tier(tier))
-    attestation_total = len(attestation_ids_for_tier(tier))
-    neighbour_total = len(neighbour_ids_for_tier(tier))
-    cyrillic_total = len(cyrillic_ids_for_tier(tier))
-    initial_total = (
-        canonical_total
-        + typo_total
-        + attested_total
-        + attestation_total
-        + neighbour_total
-        + cyrillic_total
-    )
-    usable_min = {"smoke": 27, "confirmation": 73, "full": 142}[tier]
-
-    print(f"AUTOMATED SCREEN — {tier.upper()} TIER")
-    print("Fresh-agent semantic review of the concrete review packet is mandatory before acceptance.")
-    print("Record the prompt-bound review decision in a checked-in decision spec.\n")
+def _print_availability(
+    current_initial: list[Shot], wanted_ids: set[str], usable: int, tier: str,
+) -> None:
+    missing = wanted_ids - {row.shot_id for row in current_initial}
+    # The word lists are asked on the full tier but counted in no total.
+    initial_total = len(wanted_ids - wordlist_ids_for_tier(tier))
     print("CURRENT ATTEMPTS AND AVAILABILITY")
     print(f"  tier initial IDs              {len(current_initial)}/{initial_total}")
     print(
@@ -188,25 +142,66 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
         f"/{initial_total}",
     )
     print(
-        f"  usable canonical results      {counts['usable_initial']}"
-        f"/{canonical_total}",
+        f"  usable canonical results      {usable}"
+        f"/{len(canonical_ids_for_tier(tier))}",
     )
     if missing:
         print("  missing current IDs           " + ", ".join(sorted(missing)))
     print()
 
+
+def _print_contracts(hard: dict[str, bool]) -> None:
     print("DETERMINISTIC CONTRACTS — ZERO TOLERANCE")
     for name, passed in hard.items():
         print(f"  {'PASS' if passed else 'FAIL':4}  {name}")
     print()
 
+
+def _print_quality_diagnostics(counts: dict[str, int], tier: str) -> None:
+    wordlist_total = len(wordlist_ids_for_tier(tier))
+    if wordlist_total:
+        print(
+            f"  word list carded as a unit    {counts['wordlist_carded']}/{wordlist_total}"
+            f"  ·  reader keeps chips {counts['wordlist_chipped']}/{wordlist_total}"
+            "  (diagnostic, gates nothing)",
+        )
+    cyrillic_total = len(cyrillic_ids_for_tier(tier))
+    if cyrillic_total:
+        print(
+            "  a Cyrillic source language cards "
+            f"{counts['cyrillic_cardable']}/{cyrillic_total}"
+            "  ·  examples dropped for a letter it cannot spell "
+            f"{counts['cyrillic_foreign_letter_examples']}"
+            "  (diagnostic; the sentences themselves are the reviewer's to read)",
+        )
+    ordinary_total = sum(1 for i in attested_ids_for_tier(tier) if ATTESTED_BY_ID[i].ordinary)
+    if ordinary_total:
+        print(
+            "  ordinary real wording still cards "
+            f"{counts['ordinary_kept']}/{ordinary_total}  (diagnostic, gates nothing)",
+        )
+    if counts["tables_printed"]:
+        print(
+            "  forms tables naming a grammatical category "
+            f"{counts['tables_naming_terms']}/{counts['tables_printed']}"
+            "  (diagnostic, gates nothing)",
+        )
+
+
+def _print_quality(
+    counts: dict[str, int],
+    quality: dict[str, bool],
+    tier: str,
+    current_initial: list[Shot],
+    wanted_initial: list[Shot],
+) -> None:
     print("MODEL QUALITY — AGGREGATE THRESHOLDS")
     quality_lines = (
         (
             "usable initial results",
             counts["usable_initial"],
-            canonical_total,
-            f">= {usable_min}",
+            len(canonical_ids_for_tier(tier)),
+            f">= {USABLE_INITIAL_FLOORS[tier]}",
         ),
         (
             "obvious hard verdict errors",
@@ -218,7 +213,7 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
             "known text reaches text branch",
             counts["text_branch"],
             sum(row.kind == "text" for row in wanted_initial),
-            f">= {19 if tier == 'smoke' else MIN_TEXT_BRANCH}",
+            f">= {TEXT_BRANCH_FLOORS[tier]}",
         ),
         (
             "bare units are cardable",
@@ -247,7 +242,7 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
         (
             "a misspelling is never carded",
             counts["typo_carded_misspelling"],
-            typo_total,
+            len(typo_ids_for_tier(tier)),
             "== 0",
         ),
         (
@@ -274,42 +269,16 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
                 for i in attested_ids_for_tier(tier)
                 if ATTESTED_BY_ID[i].attested and not ATTESTED_BY_ID[i].ordinary
             ),
-            f">= {2 if tier == 'smoke' else 3}",
+            f">= {WORDING_FLOORS[tier]}",
         ),
         (
             "unused wording is refused",
             counts["unused_refused"],
             sum(1 for i in attested_ids_for_tier(tier) if not ATTESTED_BY_ID[i].attested),
-            f">= {2 if tier == 'smoke' else 3}",
+            f">= {WORDING_FLOORS[tier]}",
         ),
     )
-    wordlist_total = len(wordlist_ids_for_tier(tier))
-    if wordlist_total:
-        print(
-            f"  word list carded as a unit    {counts['wordlist_carded']}/{wordlist_total}"
-            f"  ·  reader keeps chips {counts['wordlist_chipped']}/{wordlist_total}"
-            "  (diagnostic, gates nothing)",
-        )
-    if cyrillic_total:
-        print(
-            "  a Cyrillic source language cards "
-            f"{counts['cyrillic_cardable']}/{cyrillic_total}"
-            "  ·  examples dropped for a letter it cannot spell "
-            f"{counts['cyrillic_foreign_letter_examples']}"
-            "  (diagnostic; the sentences themselves are the reviewer's to read)",
-        )
-    ordinary_total = sum(1 for i in attested_ids_for_tier(tier) if ATTESTED_BY_ID[i].ordinary)
-    if ordinary_total:
-        print(
-            "  ordinary real wording still cards "
-            f"{counts['ordinary_kept']}/{ordinary_total}  (diagnostic, gates nothing)",
-        )
-    if counts["tables_printed"]:
-        print(
-            "  forms tables naming a grammatical category "
-            f"{counts['tables_naming_terms']}/{counts['tables_printed']}"
-            "  (diagnostic, gates nothing)",
-        )
+    _print_quality_diagnostics(counts, tier)
     for name, numerator, denominator, threshold in quality_lines:
         passed = quality[name]
         print(
@@ -318,6 +287,12 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
         )
     print()
 
+
+def _print_diagnostics(current_initial: list[Shot], context_rows: list[Shot]) -> None:
+    text_rows = [row for row in current_initial if row.kind == "text"]
+    actual_text_rows = [
+        row for row in text_rows if row.metrics.get("actual_kind") == "text"
+    ]
     print("DIAGNOSTICS — NOT QUALITY GATES")
     labelled = [
         row
@@ -365,6 +340,13 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
     print(f"  article/verdict agreement     {ratio([r for r in current_initial if usable_result(r)], 'article_matches')}")
     print(f"  strict article format         {ratio(current_initial, 'format_ok')}\n")
 
+
+def _print_vocab(current_initial: list[Shot], context_rows: list[Shot]) -> None:
+    vocab_rows = [
+        *(row for row in current_initial if row.kind == "bare"),
+        *context_rows,
+    ]
+    required_morph = [row for row in vocab_rows if row.expects_morphology]
     print("VOCAB/CLICK DETAIL")
     print(f"  parseable unit payload        {ratio(vocab_rows, 'payload_valid')}")
     print(f"  every meaning cardable        {ratio(vocab_rows, 'meanings_valid')}")
@@ -393,12 +375,16 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
     print(f"  expression parts exact        {ratio(expression_rows, 'expression_parts_exact')}")
     print(f"  expression contexts exact     {ratio(expression_rows, 'expression_contexts_exact')}\n")
 
+
+def _print_registered_units(counts: dict[str, int]) -> None:
     print("REGISTERED UNITS")
     print(f"  cardable units                {counts['cardable_units']}/{REGISTERED_UNITS}")
     print(f"  distinct units found          {counts['registered_units']}/{REGISTERED_UNITS}")
     print(f"  measured spread across runs   {CARDABLE_UNITS_SPREAD[0]}-{CARDABLE_UNITS_SPREAD[1]}")
     print(f"  floor, at the spread's bottom {MIN_CARDABLE_UNITS}\n")
 
+
+def _print_typos(current_initial: list[Shot]) -> None:
     typo_rows = [row for row in current_initial if row.kind == "typo"]
     print("TYPO DETAIL — diagnostics; the reader's outcome is gated above")
     print(f"  entry is about the right word {ratio(typo_rows, 'typo_word_exact')}")
@@ -407,6 +393,8 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
     print(f"  no redundant suggestion       {ratio(typo_rows, 'typo_suggestion_exact')}")
     print(f"  named as a typo and corrected {ratio(typo_rows, 'typo_success')}\n")
 
+
+def _print_neighbours(current_initial: list[Shot]) -> None:
     neighbour_rows = [row for row in current_initial if row.kind == "neighbour"]
     wanted = [row for row in neighbour_rows if NEIGHBOUR_BY_ID[row.shot_id].neighbour]
     ordinary = [row for row in neighbour_rows if not NEIGHBOUR_BY_ID[row.shot_id].neighbour]
@@ -416,6 +404,8 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
     print(f"  ordinary word left alone      "
           f"{sum(not row.metrics.get('neighbour_offered') for row in ordinary)}/{len(ordinary)}\n")
 
+
+def _print_corrections(corrections: list[Shot]) -> None:
     print("SECOND JUDGEMENT — the correction put in place of a refused wording")
     print(f"  corrections asked about       {len(corrections)}")
     print(
@@ -423,6 +413,8 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
         f"{sum(not judgement_refused(row) for row in corrections)}/{len(corrections)}\n",
     )
 
+
+def _print_serbian(current_initial: list[Shot], wanted_initial: list[Shot]) -> None:
     serbian = [row for row in current_initial if row.lang == "sr" and row.kind != "typo"]
     serbian_verdicts = [row for row in serbian if row.kind == "verdict"]
     print("SERBIAN SLICE — REPORT ONLY")
@@ -442,6 +434,8 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
     print(f"  hard verdict errors           {ratio(serbian_verdicts, 'hard_verdict_error')}")
     print(f"  article format clean          {ratio(serbian, 'format_ok')}")
 
+
+def _print_latency(rows: list[Shot]) -> None:
     answered = [row for row in rows if not row.error and row.t_total is not None]
     times = [row.t_total for row in answered if row.t_total is not None]
     if times:
@@ -456,6 +450,46 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
     print(f"  races replaced {len(replaced)}/{len(rows)}")
     for row in replaced:
         print(f"    {row.shot_id}: {row.replaced_from} -> {row.answered_by}")
+
+
+def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
+    arms = read_arms(out, attempts)
+    canonical_jobs = {shot.shot_id: shot for shot in initial_shots()}
+    print(f"{len(attempts)} recorded attempts across {len(arms)} prompt arms\n")
+    for index, arm in enumerate(arms, start=1):
+        report_arm(list(arm.values()), index, canonical_jobs)
+
+    current = read(out, attempts)
+    wanted_initial = initial_jobs_for_tier(tier)
+    wanted_ids = {shot.shot_id for shot in wanted_initial}
+    rows = [
+        row
+        for row in current.values()
+        if row.shot_id in wanted_ids
+        or row.shot_id in CLICK_IDS
+        or row.shot_id.removeprefix("correction-") in wanted_ids
+    ]
+    current_initial = [row for row in rows if row.kind not in {"context", "correction"}]
+    context_rows = [row for row in rows if row.kind == "context"]
+    corrections = [row for row in rows if row.kind == "correction"]
+    counts = quality_counts(current_initial, context_rows, corrections)
+    hard = deterministic_gates(current_initial, context_rows, tier, corrections)
+    quality = quality_gates(counts, tier)
+
+    print(f"AUTOMATED SCREEN — {tier.upper()} TIER")
+    print("Fresh-agent semantic review of the concrete review packet is mandatory before acceptance.")
+    print("Record the prompt-bound review decision in a checked-in decision spec.\n")
+    _print_availability(current_initial, wanted_ids, counts["usable_initial"], tier)
+    _print_contracts(hard)
+    _print_quality(counts, quality, tier, current_initial, wanted_initial)
+    _print_diagnostics(current_initial, context_rows)
+    _print_vocab(current_initial, context_rows)
+    _print_registered_units(counts)
+    _print_typos(current_initial)
+    _print_neighbours(current_initial)
+    _print_corrections(corrections)
+    _print_serbian(current_initial, wanted_initial)
+    _print_latency(rows)
 
     packet_path = write_review_packet(
         out,
