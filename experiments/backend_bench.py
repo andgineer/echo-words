@@ -65,7 +65,7 @@ MAX_SEGMENTS = 5
 ALLOWED_TAGS = {"b", "i"}
 # Shapes whose items are running text and take the sentence prompt, not the card one.
 SENTENCE_SHAPES = {"sentence"}
-# languages.py, ported: a segment label is LLM output that one tap turns into a
+# wording.py and scripts.py, ported: a segment label is LLM output that one tap turns into a
 # canonical word, so it is held to the same rule as typed input or it is dropped.
 SCRIPTS = {"en": {"latin"}, "de": {"latin"}, "sr": {"latin", "cyrillic"}}
 EXTRA_WORD_CHARS = frozenset(" -\u2019'")
@@ -228,7 +228,7 @@ def validate_meaning(index: int, meaning: object) -> list[str]:
 
 
 def validate_card(card: dict) -> list[str]:
-    """The M2 card.py contract, applied here so the spike measures what will ship."""
+    """The card_parser.py contract, applied here so the spike measures what will ship."""
     meanings = card.get("meanings")
     if not isinstance(meanings, list) or not meanings:
         return ["meanings missing or empty"]

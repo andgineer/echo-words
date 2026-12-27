@@ -64,7 +64,7 @@ uv run python experiments/jev_attestation_bench.py report \
 
 The reporter checks the frozen manifest against current prompts and fixtures;
 it refuses to blend a different design with these results. The benchmark's pool
-arm calls `one_note_bench.run_batch`, preserving its production prompt, stream
+arm calls `one_note.running.run_batch`, preserving its production prompt, stream
 handling and race behavior.
 
 ## Run another measurement

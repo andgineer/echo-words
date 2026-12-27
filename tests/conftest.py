@@ -127,15 +127,6 @@ _STORY_BY_FILE_AND_TEST: dict[tuple[str, str], str] = {
     ("test_backend.py", "test_a_pool_that_says_nothing_in_time_steps_up_invisibly"): (
         "Paid recovery"
     ),
-    ("test_backend.py", "test_a_pool_that_outlives_the_budget_steps_up_with_a_reset"): (
-        "Paid recovery"
-    ),
-    ("test_backend.py", "test_a_pool_answer_the_caller_cannot_use_steps_up_with_a_reset"): (
-        "Paid recovery"
-    ),
-    ("test_backend.py", "test_an_answer_the_caller_cannot_use_is_stepped_up_to_exactly_once"): (
-        "Paid recovery"
-    ),
     ("test_backend.py", "test_a_pool_answer_the_caller_can_use_never_steps_up"): "Cascade routing",
     ("test_backend.py", "test_an_unusable_answer_stands_when_there_is_nothing_to_step_up_to"): (
         "Paid recovery"
@@ -162,9 +153,6 @@ _STORY_BY_FILE_AND_TEST: dict[tuple[str, str], str] = {
     ),
     ("test_backend.py", "test_without_a_paid_alias_a_pool_miss_is_a_failure"): ("Paid recovery"),
     ("test_backend.py", "test_without_a_paid_alias_a_deeper_analysis_is_refused"): (
-        "Explicit paid requests"
-    ),
-    ("test_backend.py", "test_the_deeper_analysis_goes_straight_to_the_paid_model"): (
         "Explicit paid requests"
     ),
     ("test_backend.py", "test_a_step_up_spends_from_the_same_wallet_as_the_deeper_analysis"): (
