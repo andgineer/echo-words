@@ -202,12 +202,26 @@ Move out of `pipeline.py`, each with its tests out of `test_pipeline.py`:
   `two_requests_poc.py`.
 - Proof: `report` and the review packet are identical before and after for a
   recorded smoke, confirmation and full run.
+
+### 11 · The model calls
+
+- `backend.py` is split, although it does one job: at its size it is hard to
+  maintain. Four responsibilities: whether a paid call is allowed, the day's
+  count and the last call's record; one answer from first step to last; the
+  free pool's step (streaming, a replacement that wins the race, the next
+  answer of the same call, the rating); the paid step. The state that one class
+  now shares between its steps goes to the step that owns it. No import cycle,
+  not even for types.
+- `test_backend.py` splits with its subject.
+- Proof: with a fake broker, old and new code make the same calls in the same
+  order, count the same paid calls, deliver the same text and resets, and give
+  the same ratings, records, errors and log lines. No prompt or parser changes,
+  so no model is asked.
 - In the last commit move anything lasting into the decision specs, delete
-  this plan and restore "No plan is open" in `CLAUDE.md`.
+  this plan and make `CLAUDE.md` name the plans that are still open, if any.
 
 ## Decided, not to be reopened
 
-- `backend.py` is not split: it is long and does one job.
 - The operator set these aside as too unlikely to matter: a deeper article
   requested after a restart while the server's history is full; a retry sent
   as ordinary text after a missed event of a failed reverse lookup; the
