@@ -22,7 +22,14 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
-import one_note_bench as bench
+from backend_bench import load_keys
+from one_note.derived_shots import correction_shots, offer_correction_shots
+from one_note.fixtures import initial_jobs_for_tier, offer_shots
+from one_note.gates import offer_outcome
+from one_note.metrics import complete, judgement_refused
+from one_note.recordings import _select_canonical, read_attempts
+from one_note.running import pending, run_batch
+from one_note.shots import JUDGEMENT_KINDS, Shot, assert_no_prompt_drift
 from llmbroker import AsyncBroker
 from reverse_items import OFFER_WORDS
 
@@ -56,16 +63,16 @@ def _in_capitals(text: str, index: int) -> bool:
     return after.isupper() if after.isalpha() else before.isupper()
 
 
-def typed_jobs() -> list[bench.Shot]:
+def typed_jobs() -> list[Shot]:
     serbian = [
         shot
-        for shot in bench.initial_jobs_for_tier("full")
+        for shot in initial_jobs_for_tier("full")
         if shot.lang == "sr" and _CYRILLIC.search(shot.source + shot.context)
     ]
-    return [*serbian, *bench.offer_shots()]
+    return [*serbian, *offer_shots()]
 
 
-def jobs(arm: str) -> list[bench.Shot]:
+def jobs(arm: str) -> list[Shot]:
     typed = typed_jobs()
     if arm == "typed":
         return typed
@@ -75,18 +82,18 @@ def jobs(arm: str) -> list[bench.Shot]:
     ]
 
 
-def answers(out: Path, arm: str, wanted: list[bench.Shot]) -> dict[str, bench.Shot]:
-    return bench._select_canonical(bench.read_attempts(out / arm), {s.shot_id: s for s in wanted})
+def answers(out: Path, arm: str, wanted: list[Shot]) -> dict[str, Shot]:
+    return _select_canonical(read_attempts(out / arm), {s.shot_id: s for s in wanted})
 
 
-def second_judgements(out: Path, arm: str) -> list[bench.Shot]:
+def second_judgements(out: Path, arm: str) -> list[Shot]:
     rows = answers(out, arm, jobs(arm))
-    return [*bench.correction_shots(rows), *bench.offer_correction_shots(rows)]
+    return [*correction_shots(rows), *offer_correction_shots(rows)]
 
 
 async def ask_in_pairs(args, out: Path, broker: AsyncBroker, wanted: dict[str, list]) -> None:
     todo = {
-        arm: {s.shot_id: s for s in bench.pending(wanted[arm], answers(out, arm, wanted[arm]), True)}
+        arm: {s.shot_id: s for s in pending(wanted[arm], answers(out, arm, wanted[arm]), True)}
         for arm in ARMS
     }
     order = list(dict.fromkeys(shot.shot_id for arm in ARMS for shot in wanted[arm]))
@@ -96,15 +103,15 @@ async def ask_in_pairs(args, out: Path, broker: AsyncBroker, wanted: dict[str, l
             shot = todo[arm].get(shot_id)
             if shot is None:
                 continue
-            await bench.run_batch(args, out / arm, broker, [shot])
+            await run_batch(args, out / arm, broker, [shot])
             silent = silent + 1 if shot.error or not shot.text else 0
             if silent >= 3:
                 raise RuntimeError("three answerless calls in a row: the pool is exhausted; resume later")
 
 
 async def run(out: Path) -> None:
-    bench.assert_no_prompt_drift()
-    os.environ.update(bench.load_keys())
+    assert_no_prompt_drift()
+    os.environ.update(load_keys())
     args = SimpleNamespace(concurrency=1, pace=2.0, wait=180.0, paid="")
     broker = AsyncBroker(home=out / "llmbroker")
     try:
@@ -126,7 +133,7 @@ def _scripts(texts: list[str]) -> dict[str, int]:
     return dict(counted)
 
 
-def _summary(shot: bench.Shot | None) -> dict | None:
+def _summary(shot: Shot | None) -> dict | None:
     if shot is None:
         return None
     payload = shot.payload or {}
@@ -141,8 +148,8 @@ def _summary(shot: bench.Shot | None) -> dict | None:
         "answered_by": shot.answered_by,
         "error": shot.error,
         "seconds": shot.t_total,
-        "complete": bench.complete(shot),
-        "judgement_refused": bench.judgement_refused(shot) if shot.kind in bench.JUDGEMENT_KINDS else None,
+        "complete": complete(shot),
+        "judgement_refused": judgement_refused(shot) if shot.kind in JUDGEMENT_KINDS else None,
         "word": payload.get("word"),
         "word_relation": shot.metrics.get("word_relation"),
         "verdict_correct": shot.metrics.get("verdict_correct"),
@@ -182,7 +189,7 @@ def report(out: Path) -> dict:
         "arms": {
             arm: {
                 "answered": sum(1 for sid in ids if sid in rows[arm] and rows[arm][sid].text),
-                "complete": sum(1 for sid in ids if sid in rows[arm] and bench.complete(rows[arm][sid])),
+                "complete": sum(1 for sid in ids if sid in rows[arm] and complete(rows[arm][sid])),
                 "models": dict(Counter(rows[arm][sid].answered_by for sid in ids if sid in rows[arm])),
                 "verdict_correct": sum(
                     bool(rows[arm][sid].metrics.get("verdict_correct"))
@@ -194,11 +201,11 @@ def report(out: Path) -> dict:
                     rows[arm][sid].source
                     for sid in ids
                     if sid in rows[arm]
-                    and rows[arm][sid].kind in bench.JUDGEMENT_KINDS
-                    and bench.judgement_refused(rows[arm][sid])
+                    and rows[arm][sid].kind in JUDGEMENT_KINDS
+                    and judgement_refused(rows[arm][sid])
                 ),
                 "offer_outcomes": {
-                    word: bench.offer_outcome(rows[arm], slug) for slug, word in OFFER_WORDS
+                    word: offer_outcome(rows[arm], slug) for slug, word in OFFER_WORDS
                 },
                 "example_scripts": dict(
                     sum(

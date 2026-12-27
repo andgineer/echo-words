@@ -22,7 +22,13 @@ from types import SimpleNamespace
 from urllib.parse import quote
 
 import httpx
-import one_note_bench as bench
+from echo_words.answer_parser import parse_attestation
+from echo_words.llm_backend import POOL_FASTEST_OF
+from echo_words.prompt import build_attestation_prompt
+from one_note.languages import LANGUAGES
+from one_note.running import run_batch
+from one_note.shots import Shot
+from one_note.tier_cases import ATTESTED_CASES, TYPO_CASES
 from backend_bench import load_keys
 from bench_items import ITEMS
 from llmbroker import AsyncBroker
@@ -57,10 +63,10 @@ def fixtures() -> list[dict]:
             "label_basis": "Existing repository fixture; constructed and typo slices are policy challenges.",
         })
 
-    for case in bench.ATTESTED_CASES:
+    for case in ATTESTED_CASES:
         add(case.shot_id, case.lang, case.submitted,
             "real" if case.attested else "constructed", case.attested)
-    for case in bench.TYPO_CASES:
+    for case in TYPO_CASES:
         add(case.shot_id, case.lang, case.submitted, "typo", False)
         add(f"corrected-{case.shot_id}", case.lang, case.suggestion, "real", True)
     for lang, items in ITEMS.items():
@@ -75,7 +81,7 @@ def fixtures() -> list[dict]:
 def jev_request(case: dict) -> dict:
     return {
         "model": MODEL,
-        "state": {"source_language": bench.LANGUAGES[case["lang"]].name,
+        "state": {"source_language": LANGUAGES[case["lang"]].name,
                   "wording": case["word"]},
         "questions": {"used": {"type": "noul", "instructions": INSTRUCTIONS}},
     }
@@ -90,11 +96,11 @@ def prepare(out: Path) -> dict:
     design = {
         "tier": "attestation-44-v1", "cases": cases, "threshold": 0.5,
         "abstention_band": [0.1, 0.9], "pace_seconds": 5, "pool_wait_seconds": 60,
-        "pool_fastest_of": bench.POOL_FASTEST_OF,
+        "pool_fastest_of": POOL_FASTEST_OF,
         "requests": {
             case["id"]: {
                 "jev": jev_request(case),
-                "pool": bench.build_attestation_prompt(bench.LANGUAGES[case["lang"]], case["word"]),
+                "pool": build_attestation_prompt(LANGUAGES[case["lang"]], case["word"]),
             } for case in cases
         },
     }
@@ -153,11 +159,11 @@ async def ask_jev(client: httpx.AsyncClient, request: dict) -> dict:
 
 
 async def ask_pool(broker: AsyncBroker, case: dict, out: Path) -> dict:
-    shot = bench.Shot(case["id"], "attestation", case["lang"], case["word"])
+    shot = Shot(case["id"], "attestation", case["lang"], case["word"])
     args = SimpleNamespace(concurrency=1, pace=0, paid="", wait=60)
     started = time.monotonic()
-    await bench.run_batch(args, out / "pool", broker, [shot])
-    verdict = bench.parse_attestation(shot.text) if not shot.error else None
+    await run_batch(args, out / "pool", broker, [shot])
+    verdict = parse_attestation(shot.text) if not shot.error else None
     return {
         "used": verdict.used if verdict else None, "model": shot.answered_by,
         "probability": None, "seconds": time.monotonic() - started,

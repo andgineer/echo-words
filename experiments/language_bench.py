@@ -17,31 +17,37 @@ from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
-import one_note_bench as bench
+from backend_bench import load_keys
+from one_note.fixtures import language_shots
+from one_note.languages import LANGUAGES
+from one_note.metrics import complete
+from one_note.recordings import _select_canonical, read_attempts
+from one_note.running import pending, run_batch
+from one_note.shots import Shot, assert_no_prompt_drift, language_id
 from language_items import LANGUAGE_CASES
 from llmbroker import AsyncBroker
 
 
-def answers(out: Path) -> dict[str, bench.Shot]:
-    jobs = {shot.shot_id: shot for shot in bench.language_shots()}
-    return bench._select_canonical(bench.read_attempts(out), jobs)
+def answers(out: Path) -> dict[str, Shot]:
+    jobs = {shot.shot_id: shot for shot in language_shots()}
+    return _select_canonical(read_attempts(out), jobs)
 
 
 async def run(out: Path) -> None:
-    bench.assert_no_prompt_drift()
-    os.environ.update(bench.load_keys())
+    assert_no_prompt_drift()
+    os.environ.update(load_keys())
     args = SimpleNamespace(concurrency=1, pace=2.0, wait=180.0, paid="")
     broker = AsyncBroker(home=out / "llmbroker")
     try:
-        await bench.run_batch(args, out, broker, bench.pending(bench.language_shots(), answers(out), True))
+        await run_batch(args, out, broker, pending(language_shots(), answers(out), True))
     finally:
         await broker.aclose()
 
 
 def report(out: Path) -> dict:
     rows = answers(out)
-    cases = {bench.language_id(case): case for case in LANGUAGE_CASES}
-    named = {sid: rows[sid].metrics.get("submission_language") for sid in cases if sid in rows and bench.complete(rows[sid])}
+    cases = {language_id(case): case for case in LANGUAGE_CASES}
+    named = {sid: rows[sid].metrics.get("submission_language") for sid in cases if sid in rows and complete(rows[sid])}
 
     def ids(expected: str | None = None, *, other: bool = False) -> list[str]:
         return [
@@ -71,7 +77,7 @@ def report(out: Path) -> dict:
     items = [
         {
             "id": sid,
-            "tab": bench.LANGUAGES[case.lang].name,
+            "tab": LANGUAGES[case.lang].name,
             "target": case.target,
             "typed": case.text,
             "expected": case.expected,

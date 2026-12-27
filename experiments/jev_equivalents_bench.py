@@ -18,7 +18,8 @@ import time
 from pathlib import Path
 
 import httpx
-import one_note_bench as bench
+from one_note.languages import LANGUAGES, TARGET_NAME
+from one_note.shots import REVERSE_KIND
 from backend_bench import load_keys
 
 from echo_words.scripts import fold_for_match
@@ -56,15 +57,15 @@ QUESTIONS = {
 
 
 def extract(out: Path) -> list[dict]:
-    serbian = bench.LANGUAGES["sr"]
+    serbian = LANGUAGES["sr"]
     pairs: list[dict] = []
     seen: set[tuple[str, str]] = set()
     for run in RUNS:
         for line in (Path(__file__).parent / run / "answers.jsonl").read_text().splitlines():
             row = json.loads(line)
-            if row["lang"] != "sr" or row["kind"] != bench.REVERSE_KIND or not row["text"]:
+            if row["lang"] != "sr" or row["kind"] != REVERSE_KIND or not row["text"]:
                 continue
-            answer = parse_reverse(row["text"], serbian, bench.TARGET_NAME)
+            answer = parse_reverse(row["text"], serbian, TARGET_NAME)
             if answer is None or answer.verdict != "word":
                 continue
             for position, equivalent in enumerate(answer.equivalents):

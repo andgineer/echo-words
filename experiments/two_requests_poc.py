@@ -31,7 +31,20 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 sys.path.insert(0, str(Path(__file__).parent))
 
-import one_note_bench as bench  # noqa: E402
+from one_note.article_cases import ARTICLE_BY_ID  # noqa: E402
+from one_note.fixtures import article_shots, initial_jobs_for_tier  # noqa: E402
+from one_note.languages import LANGUAGES, TARGET_NAME  # noqa: E402
+from one_note.metrics import format_ok, score  # noqa: E402
+from one_note.recordings import read  # noqa: E402
+from one_note.shots import (  # noqa: E402
+    ARTICLE_KIND,
+    WHOLE_CHIP_KIND,
+    Shot,
+    _unit_intent,
+    prompt_fingerprint,
+    prompt_for,
+)
+from one_note.unit_metrics import _rejection  # noqa: E402
 from backend_bench import Pacer, drain, load_keys, log  # noqa: E402
 from echo_words.anki_notes import card_fields  # noqa: E402
 from echo_words.card import ParsedText, ParsedUnit  # noqa: E402
@@ -229,28 +242,28 @@ _EXPLAIN_OPEN_PROMPT = "\n\n".join(
 )
 
 
-def _typed(shot: bench.Shot) -> bool:
+def _typed(shot: Shot) -> bool:
     # The same reading of "what the reader typed" as the bench's prompt_for; render
     # asserts both agree by rebuilding the baseline prompt from it.
-    return shot.kind not in {"context", bench.WHOLE_CHIP_KIND} and not (
-        shot.kind == bench.ARTICLE_KIND and shot.context
+    return shot.kind not in {"context", WHOLE_CHIP_KIND} and not (
+        shot.kind == ARTICLE_KIND and shot.context
     )
 
 
-def _request(shot: bench.Shot, verb_unit: str, verb_open: str) -> str:
-    if bench._unit_intent(shot):
+def _request(shot: Shot, verb_unit: str, verb_open: str) -> str:
+    if _unit_intent(shot):
         line = f'{verb_unit}: "{shot.source}"'
         return f'{line}\nContext: "{shot.context}"' if shot.context else line
     return f'{verb_open}: "{shot.source}"'
 
 
-def card_prompt(shot: bench.Shot) -> str:
-    language = bench.LANGUAGES[shot.lang]
+def card_prompt(shot: Shot) -> str:
+    language = LANGUAGES[shot.lang]
     typed = _typed(shot)
-    template = _CARD_SELECTED_PROMPT if bench._unit_intent(shot) else _CARD_OPEN_PROMPT
+    template = _CARD_SELECTED_PROMPT if _unit_intent(shot) else _CARD_OPEN_PROMPT
     return template.format(
         source_lang=language.name,
-        target_lang=bench.TARGET_NAME,
+        target_lang=TARGET_NAME,
         request=_request(
             shot,
             "Make a card for this selected unit",
@@ -269,8 +282,8 @@ def card_prompt(shot: bench.Shot) -> str:
             _CARD_LANGUAGE.format(
                 source_lang=language.name,
                 source_code=language.code,
-                target_lang=bench.TARGET_NAME,
-                target_code=_quoted_code(bench.TARGET_NAME),
+                target_lang=TARGET_NAME,
+                target_code=_quoted_code(TARGET_NAME),
             )
             if typed
             else ""
@@ -278,12 +291,12 @@ def card_prompt(shot: bench.Shot) -> str:
     )
 
 
-def explanation_prompt(shot: bench.Shot) -> str:
-    language = bench.LANGUAGES[shot.lang]
-    template = _EXPLAIN_SELECTED_PROMPT if bench._unit_intent(shot) else _EXPLAIN_OPEN_PROMPT
+def explanation_prompt(shot: Shot) -> str:
+    language = LANGUAGES[shot.lang]
+    template = _EXPLAIN_SELECTED_PROMPT if _unit_intent(shot) else _EXPLAIN_OPEN_PROMPT
     return template.format(
         source_lang=language.name,
-        target_lang=bench.TARGET_NAME,
+        target_lang=TARGET_NAME,
         source_hints=language.prompt_hints or "",
         request=_request(shot, "Explain this selected unit", "Analyse this submitted text"),
     )
@@ -296,22 +309,22 @@ def fingerprint(prompt: str) -> str:
     return hashlib.sha256(prompt.encode()).hexdigest()[:12]
 
 
-def fixtures() -> list[bench.Shot]:
-    smoke = [shot for shot in bench.initial_jobs_for_tier("smoke") if shot.kind in SMOKE_KINDS]
-    return [*bench.article_shots(), *smoke]
+def fixtures() -> list[Shot]:
+    smoke = [shot for shot in initial_jobs_for_tier("smoke") if shot.kind in SMOKE_KINDS]
+    return [*article_shots(), *smoke]
 
 
 def assert_baseline_parameters() -> None:
     for shot in fixtures():
         rebuilt = build_prompt(
-            bench.LANGUAGES[shot.lang],
+            LANGUAGES[shot.lang],
             shot.source,
-            bench.TARGET_NAME,
+            TARGET_NAME,
             context=shot.context,
-            unit_intent=bench._unit_intent(shot),
+            unit_intent=_unit_intent(shot),
             typed=_typed(shot),
         )
-        if rebuilt != bench.prompt_for(shot):
+        if rebuilt != prompt_for(shot):
             raise SystemExit(f"{shot.shot_id}: the split reads the request unlike the baseline")
 
 
@@ -327,19 +340,19 @@ def render(out: Path) -> None:
     lines = []
     for shot_id in shown:
         shot = by_id[shot_id]
-        baseline = bench.prompt_for(shot)
+        baseline = prompt_for(shot)
         card, explanation = card_prompt(shot), explanation_prompt(shot)
         (out / f"prompt-{shot_id}-card.txt").write_text(card + "\n", encoding="utf-8")
         (out / f"prompt-{shot_id}-explanation.txt").write_text(explanation + "\n", encoding="utf-8")
         (out / f"prompt-{shot_id}-baseline.txt").write_text(baseline + "\n", encoding="utf-8")
         lines.append(
             f"{shot_id} ({shot.source!r}, "
-            f"{'selected-unit' if bench._unit_intent(shot) else 'open'} prompt): "
+            f"{'selected-unit' if _unit_intent(shot) else 'open'} prompt): "
             f"baseline {words(baseline)} words, card {words(card)} "
             f"({words(card) / words(baseline):.0%}), explanation {words(explanation)} "
             f"({words(explanation) / words(baseline):.0%})",
         )
-    counts = Counter(bench._unit_intent(shot) for shot in by_id.values())
+    counts = Counter(_unit_intent(shot) for shot in by_id.values())
     lines.append(
         f"fixtures: {len(by_id)} ({counts[True]} on the selected-unit prompt, "
         f"{counts[False]} on the open prompt)",
@@ -356,7 +369,7 @@ def check_baseline(baseline: Path) -> list[str]:
             recorded.setdefault(row["shot_id"], set()).add(row["prompt_hash"])
     stale = []
     for shot in fixtures():
-        current = bench.prompt_fingerprint(shot)
+        current = prompt_fingerprint(shot)
         if current not in recorded.get(shot.shot_id, set()):
             stale.append(f"{shot.shot_id}: now {current}, recorded {sorted(recorded.get(shot.shot_id, ()))}")
     return stale
@@ -392,7 +405,7 @@ def append(out: Path, call: Call) -> None:
         handle.write(json.dumps(asdict(call), ensure_ascii=False) + "\n")
 
 
-def complete(call: Call, shot: bench.Shot) -> bool:
+def complete(call: Call, shot: Shot) -> bool:
     if call.error or not call.text.strip():
         return False
     if call.request == "explanation":
@@ -400,14 +413,14 @@ def complete(call: Call, shot: bench.Shot) -> bool:
     return parse_card(shot, call.text) is not None
 
 
-def parse_card(shot: bench.Shot, text: str):
+def parse_card(shot: Shot, text: str):
     return extract_answer(
         f"{CARD_DELIMITER}\n{text}",
         shot.source,
-        bench.LANGUAGES[shot.lang],
-        unit_intent=bench._unit_intent(shot),
+        LANGUAGES[shot.lang],
+        unit_intent=_unit_intent(shot),
         context=shot.context,
-        target=bench.TARGET_NAME,
+        target=TARGET_NAME,
     )
 
 
@@ -426,7 +439,7 @@ def current_calls(out: Path) -> dict[tuple[str, str], Call]:
     return chosen
 
 
-async def ask(broker: AsyncBroker, args, shot: bench.Shot, request: str) -> Call:
+async def ask(broker: AsyncBroker, args, shot: Shot, request: str) -> Call:
     prompt = PROMPTS[request](shot)
     call = Call(shot.shot_id, request, fingerprint(prompt))
     try:
@@ -467,7 +480,7 @@ async def run(args, out: Path) -> None:
     gate = asyncio.Semaphore(args.concurrency)
     pacer = Pacer(args.pace)
 
-    async def one(shot: bench.Shot, requests: list[str]) -> None:
+    async def one(shot: Shot, requests: list[str]) -> None:
         await pacer.wait()
         async with gate:
             calls = await asyncio.gather(*(ask(broker, args, shot, r) for r in requests))
@@ -484,7 +497,7 @@ async def run(args, out: Path) -> None:
         await broker.aclose()
 
 
-def _done(held: dict[tuple[str, str], Call], shot: bench.Shot, request: str) -> bool:
+def _done(held: dict[tuple[str, str], Call], shot: Shot, request: str) -> bool:
     call = held.get((shot.shot_id, request))
     return call is not None and complete(call, shot)
 
@@ -492,10 +505,10 @@ def _done(held: dict[tuple[str, str], Call], shot: bench.Shot, request: str) -> 
 # -- scoring -------------------------------------------------------------------------
 
 
-def scored(shot: bench.Shot, explanation: str, card_json: str | None) -> bench.Shot:
+def scored(shot: Shot, explanation: str, card_json: str | None) -> Shot:
     """The pair read as the bench reads one answer: the article, then the card block."""
     text = explanation if card_json is None else f"{explanation}\n{CARD_DELIMITER}\n{card_json}"
-    return bench.score(replace(shot, text=text))
+    return score(replace(shot, text=text))
 
 
 def _plain(html: str) -> str:
@@ -511,21 +524,21 @@ def _fold(value: str) -> str:
     return " ".join(value.casefold().replace("’", "'").split()).strip(" .,;:!?…")
 
 
-def parsed_of(row: bench.Shot):
+def parsed_of(row: Shot):
     parsed = extract_answer(
         row.text,
         row.source,
-        bench.LANGUAGES[row.lang],
-        unit_intent=bench._unit_intent(row),
+        LANGUAGES[row.lang],
+        unit_intent=_unit_intent(row),
         context=row.context,
-        target=bench.TARGET_NAME,
+        target=TARGET_NAME,
     )
     if parsed is None and row.metrics.get("unit_intent_wrong_branch"):
-        return extract_answer(row.text, row.source, bench.LANGUAGES[row.lang], context=row.context)
+        return extract_answer(row.text, row.source, LANGUAGES[row.lang], context=row.context)
     return parsed
 
 
-def card_view(row: bench.Shot) -> dict[str, object]:
+def card_view(row: Shot) -> dict[str, object]:
     parsed = parsed_of(row)
     if isinstance(parsed, ParsedText):
         return {
@@ -535,7 +548,7 @@ def card_view(row: bench.Shot) -> dict[str, object]:
             ],
         }
     if not isinstance(parsed, ParsedUnit):
-        return {"kind": None, "rejection": bench._rejection(row)}
+        return {"kind": None, "rejection": _rejection(row)}
     note = parsed.note
     view: dict[str, object] = {
         "kind": "unit",
@@ -554,8 +567,8 @@ def card_view(row: bench.Shot) -> dict[str, object]:
     if _typed(row):
         view["submission_language"] = parse_submission_language(
             row.text,
-            bench.LANGUAGES[row.lang],
-            bench.TARGET_NAME,
+            LANGUAGES[row.lang],
+            TARGET_NAME,
         )
     return view
 
@@ -616,7 +629,7 @@ def _worst(values: list[float]) -> str:
 def report(out: Path, baseline_dir: Path) -> None:  # noqa: C901, PLR0912, PLR0915 - one report.
     logging.getLogger("echo_words.answer_parser").setLevel(logging.ERROR)
     shots = fixtures()
-    baseline = bench.read(baseline_dir)
+    baseline = read(baseline_dir)
     calls = current_calls(out)
     attempts = read_calls(out)
     lines: list[str] = []
@@ -659,11 +672,11 @@ def report(out: Path, baseline_dir: Path) -> None:  # noqa: C901, PLR0912, PLR09
     say(f"FIXTURES compared: {len(ready)}/{len(shots)}")
     say("")
 
-    articles = [r for r in ready if r[0].kind == bench.ARTICLE_KIND]
+    articles = [r for r in ready if r[0].kind == ARTICLE_KIND]
     say("ARTICLES (cards as the live app renders them)")
     for name, pick in (("baseline", 1), ("split", 2)):
-        nouns = [r for r in articles if bench.ARTICLE_BY_ID[r[0].shot_id].noun]
-        controls = [r for r in articles if not bench.ARTICLE_BY_ID[r[0].shot_id].noun]
+        nouns = [r for r in articles if ARTICLE_BY_ID[r[0].shot_id].noun]
+        controls = [r for r in articles if not ARTICLE_BY_ID[r[0].shot_id].noun]
         noun_ok = sum(bool(r[pick].metrics.get("carded_as_expected")) for r in nouns)
         ctrl_ok = sum(bool(r[pick].metrics.get("carded_as_expected")) for r in controls)
         added = sum(bool(r[pick].metrics.get("citation_added")) for r in controls)
@@ -671,7 +684,7 @@ def report(out: Path, baseline_dir: Path) -> None:  # noqa: C901, PLR0912, PLR09
         say(f"  {name:9} nouns in expected citation {noun_ok}/{len(nouns)}, controls as typed "
             f"{ctrl_ok}/{len(controls)}, added to a control {added}, refused {refused}")
     for shot, base, split, *_ in articles:
-        case = bench.ARTICLE_BY_ID[shot.shot_id]
+        case = ARTICLE_BY_ID[shot.shot_id]
         b_word, s_word = base.metrics.get("card_word"), split.metrics.get("card_word")
         mark = lambda row: "ok " if row.metrics.get("carded_as_expected") else "BAD"  # noqa: E731
         say(f"  {shot.shot_id:30} expected {case.carded!r:24} base {mark(base)} {b_word!r:26} "
@@ -691,20 +704,20 @@ def report(out: Path, baseline_dir: Path) -> None:  # noqa: C901, PLR0912, PLR09
     say("PARSE FAILURES per request")
     card_fail = [r[0].shot_id for r in ready if parse_card(r[0], r[3].text) is None]
     expl_empty = [r[0].shot_id for r in ready if not r[4].text.strip()]
-    expl_format = [r[0].shot_id for r in ready if r[4].text.strip() and not bench.format_ok(r[4].text)]
+    expl_format = [r[0].shot_id for r in ready if r[4].text.strip() and not format_ok(r[4].text)]
     expl_json = [r[0].shot_id for r in ready if CARD_DELIMITER in r[4].text or '"kind"' in r[4].text]
     base_fail = [r[0].shot_id for r in ready if not r[1].metrics.get("payload_valid")]
     base_format = [r[0].shot_id for r in ready if not r[1].metrics.get("format_ok")]
     say(f"  split card refused by the parser        {len(card_fail)}  {', '.join(card_fail)}")
     for shot, _b, _s, card_call, *_ in ready:
         if shot.shot_id in card_fail:
-            say(f"    {shot.shot_id}: {bench._rejection(replace(shot, text=CARD_DELIMITER + chr(10) + card_call.text))}")
+            say(f"    {shot.shot_id}: {_rejection(replace(shot, text=CARD_DELIMITER + chr(10) + card_call.text))}")
     by_id = {shot.shot_id: shot for shot in shots}
     # Resume re-asks a refused card, so the held answer hides a refusal the app would show.
     for call in attempts:
         shot = by_id.get(call.shot_id)
         if call.request == "card" and call.text and shot and parse_card(shot, call.text) is None:
-            reason = bench._rejection(replace(shot, text=CARD_DELIMITER + "\n" + call.text))
+            reason = _rejection(replace(shot, text=CARD_DELIMITER + "\n" + call.text))
             say(f"  split card refused on an earlier attempt, re-asked: {call.shot_id}: {reason}")
     say(f"  split explanation empty                 {len(expl_empty)}  {', '.join(expl_empty)}")
     say(f"  split explanation format violations     {len(expl_format)}  {', '.join(expl_format)}")
@@ -768,13 +781,13 @@ def report(out: Path, baseline_dir: Path) -> None:  # noqa: C901, PLR0912, PLR09
                 "language": shot.lang,
                 "submitted": shot.source,
                 "context": shot.context,
-                "prompt": "selected unit" if bench._unit_intent(shot) else "open",
+                "prompt": "selected unit" if _unit_intent(shot) else "open",
                 "expected_kind": shot.expected_kind,
-                "expected_card": bench.ARTICLE_BY_ID[shot.shot_id].carded
-                if shot.kind == bench.ARTICLE_KIND
+                "expected_card": ARTICLE_BY_ID[shot.shot_id].carded
+                if shot.kind == ARTICLE_KIND
                 else None,
-                "requirement": bench.ARTICLE_BY_ID[shot.shot_id].requirement
-                if shot.kind == bench.ARTICLE_KIND
+                "requirement": ARTICLE_BY_ID[shot.shot_id].requirement
+                if shot.kind == ARTICLE_KIND
                 else None,
                 "baseline": {
                     "answered_by": base.answered_by,
