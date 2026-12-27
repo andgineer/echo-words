@@ -88,7 +88,11 @@ headless Anki integration, and the audio chain are interface-agnostic.
   again at the next reconnect rather than on a timer. A reconnect that comes
   while an entry is being fetched asks for it once more, because the reply
   under way may be older than what was missed.
-  Events arriving during recovery are replayed over the response. A word
+  What an event said while an entry was being fetched stands over the
+  response, which may be older and only fills in the rest; a response that
+  shows the answer finished is in turn newer than any piece of its text. An
+  entry that moved to another tab takes the reader along once, whether an
+  event, the response or both tell of the move. A word
   whose submission is still on its way when the stream opens counts as
   known: the catch-up waits for its receipt, because a stream that opened
   after the server finished the answer has no other way to learn of it —

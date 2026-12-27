@@ -5,6 +5,7 @@ import { receiptsInFlight } from "./useResendQueue.js";
 import { serverReach } from "./useServerReach.js";
 
 const CLOSED = 2;
+const FINISHED = ["done", "error"];
 export const RECOVERY_TIMEOUT_MS = 10_000;
 
 function find(entryId) {
@@ -28,6 +29,42 @@ const RUN_BEGUN = {
   control_error: null,
   controls_expired: false,
 };
+
+// What an event says about its entry, as the fields it sets.
+const FIELDS = {
+  accepted: (data) => data,
+  update: (data) => ({ text: data.text ?? data.content ?? "" }),
+  reset: (data) => ({
+    ...data,
+    ...RUN_BEGUN,
+    // A reverse lookup found the entry its wording, so from here it is about that
+    // wording: a retry sends it, and no longer what was typed.
+    ...(Object.hasOwn(data, "typed_word") ? { requested_reverse: null } : {}),
+  }),
+  // The input is in another of the reader's languages, and is asked again there.
+  moved: (data) => ({ ...data, ...RUN_BEGUN, moved: true }),
+  done: (data) => ({ ...data, status: "done", controls_expired: false }),
+  detail: (data) => ({
+    detail_html: data.text,
+    detail_model: data.model ?? null,
+    detail_error: data.error,
+    // The text streams in, so the work is over on the event that carries no more.
+    detail_pending: data.streaming === true,
+  }),
+  control_error: (data) => ({ control_error: data.message }),
+  error: (data) => ({ status: "error", error: data.code }),
+};
+
+// A snapshot may be older than the events that came while it was on its way, so it
+// fills in only what none of them said.
+function unheard(snapshot, heard) {
+  const said = new Set(Object.keys(heard));
+  // A run ends after the last piece of its text: a finished snapshot is the newer one.
+  if (snapshot.status !== "pending" && !said.has("status")) said.delete("text");
+  // Events tell of a running article by its text alone.
+  if (said.has("detail_html")) said.add("detail_pending");
+  return Object.fromEntries(Object.entries(snapshot).filter(([field]) => !said.has(field)));
+}
 
 function eventData(event) {
   try {
@@ -80,7 +117,7 @@ export function useEventStream({
       underWay.again = true;
       return underWay.finished;
     }
-    const recovery = { events: [], again: false };
+    const recovery = { heard: {}, again: false };
     recoveries.set(entryId, recovery);
     recovery.finished = runRecovery(entryId, recovery);
     return recovery.finished;
@@ -91,13 +128,10 @@ export function useEventStream({
     try {
       do {
         recovery.again = false;
-        recovery.events = [];
+        recovery.heard = {};
         const snapshot = await fetchSnapshot(entryId);
         if (recoveries !== mine) return;
-        if (snapshot && find(entryId)) {
-          upsertEntry(arrived(snapshot));
-          for (const { name, data } of recovery.events) applyData(name, data);
-        }
+        if (snapshot && find(entryId)) learn(entryId, unheard(snapshot, recovery.heard));
       } while (recovery.again && isUnfinished(entryId));
     } finally {
       mine.delete(entryId);
@@ -128,59 +162,34 @@ export function useEventStream({
     }
   }
 
-  // The stream can be down for a move, and then the snapshot is the only word of it.
-  function arrived(fresh) {
-    const known = find(fresh.entry_id);
-    if (!fresh.lang || !known?.lang || fresh.lang === known.lang) return fresh;
-    onMoved({ entryId: fresh.entry_id, from: known.lang, to: fresh.lang });
-    return { ...fresh, moved: true };
-  }
-
-  function applyData(name, data) {
-    if (name === "accepted") {
-      upsertEntry(data, { newest: true });
-    } else if (name === "update") {
-      const text = data.text ?? data.content ?? "";
-      upsertEntry({ entry_id: data.entry_id, text });
-    } else if (name === "reset") {
-      upsertEntry({
-        ...data,
-        ...RUN_BEGUN,
-        // A reverse lookup found the entry its wording, so from here it is about that
-        // wording: a retry sends it, and no longer what was typed.
-        ...(Object.hasOwn(data, "typed_word") ? { requested_reverse: null } : {}),
-      });
-    } else if (name === "moved") {
-      // The input is in another of the reader's languages, and is asked again there.
-      const from = find(data.entry_id)?.lang;
-      // Told first: whether the reader is looking at the entry can only be read while
-      // it is still on the tab it is leaving.
-      onMoved({ entryId: data.entry_id, from, to: data.lang });
-      upsertEntry({ ...data, ...RUN_BEGUN, moved: true });
-    } else if (name === "done") {
-      upsertEntry({ ...data, status: "done", controls_expired: false });
-    } else if (name === "detail") {
-      upsertEntry({
-        entry_id: data.entry_id,
-        detail_html: data.text,
-        detail_model: data.model ?? null,
-        detail_error: data.error,
-        // The text streams in, so the work is over on the event that carries no more.
-        detail_pending: data.streaming === true,
-      });
-    } else if (name === "control_error") {
-      upsertEntry({ entry_id: data.entry_id, control_error: data.message });
-    } else if (name === "error") {
-      upsertEntry({ entry_id: data.entry_id, status: "error", error: data.code });
-    }
+  // An entry learned to be on another tab has moved there, whichever of an event and a
+  // snapshot was first to say so; the other then finds it there and tells nobody.
+  function learn(entryId, fields, options) {
+    const from = find(entryId)?.lang;
+    const moved = !!from && !!fields.lang && fields.lang !== from;
+    // Told first: whether the reader is looking at the entry can only be read while
+    // it is still on the tab it is leaving.
+    if (moved) onMoved({ entryId, from, to: fields.lang });
+    upsertEntry({ ...fields, ...(moved ? { moved } : {}), entry_id: entryId }, options);
   }
 
   function apply(name, event) {
     const data = eventData(event);
     if (!data?.entry_id) return;
-    if (name !== "accepted" && !find(data.entry_id)) return;
-    applyData(name, data);
-    recoveries.get(data.entry_id)?.events.push({ name, data });
+    const known = find(data.entry_id);
+    if (name !== "accepted" && !known) return;
+    // Every run begins with an event that empties the entry, so a piece of text for a
+    // finished one is of the run a snapshot has already shown the end of.
+    if (name === "update" && FINISHED.includes(known.status)) return;
+    const fields = FIELDS[name](data);
+    if (name === "accepted" && known?.moved) {
+      // Where it was sent, heard after a snapshot had already found it moved.
+      delete fields.lang;
+      delete fields.language;
+    }
+    learn(data.entry_id, fields, { newest: name === "accepted" });
+    const recovery = recoveries.get(data.entry_id);
+    if (recovery) Object.assign(recovery.heard, fields);
   }
 
   function open() {
@@ -188,16 +197,7 @@ export function useEventStream({
     source.addEventListener("open", () => {
       void refresh();
     });
-    for (const name of [
-      "accepted",
-      "update",
-      "reset",
-      "moved",
-      "done",
-      "detail",
-      "control_error",
-      "error",
-    ]) {
+    for (const name of Object.keys(FIELDS)) {
       source.addEventListener(name, (event) => apply(name, event));
     }
   }

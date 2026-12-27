@@ -673,6 +673,130 @@ describe("each unfinished entry recovers by itself", () => {
   });
 });
 
+describe("an event against a snapshot of the same entry", () => {
+  const MOVED = { entry_id: "one", lang: "de", language: "Deutsch", ...BLANK_ANSWER };
+  let stream;
+  let source;
+  let arrive;
+  let onMoved;
+
+  // One entry is being fetched: `arrive` delivers what the server made of it.
+  function fetching(entry = {}) {
+    replaceEntries([
+      { entry_id: "one", word: "Haus", lang: "en", language: "English", status: "pending", ...entry },
+    ]);
+    onMoved = vi.fn(({ entryId, from }) => {
+      // The reader is followed only while the entry is still on the tab it is leaving.
+      expect(entries.value.find((item) => item.entry_id === entryId).lang).toBe(from);
+    });
+    let answer;
+    const fetchEntry = vi.fn(() => new Promise((resolve) => { answer = resolve; }));
+    stream = useEventStream({ EventSourceClass: FakeEventSource, fetchEntry, onMoved });
+    stream.start();
+    source = FakeEventSource.instances[0];
+    const refreshing = stream.refresh();
+    arrive = async (snapshot) => {
+      answer({ entry_id: "one", word: "Haus", lang: "en", language: "English", ...snapshot });
+      await refreshing;
+    };
+  }
+
+  afterEach(() => stream.stop());
+
+  it("announces a move once when an older snapshot still has the entry on its first tab", async () => {
+    fetching();
+    source.emit("moved", MOVED);
+    await arrive({ status: "pending", text: "the English tab's answer" });
+
+    expect(onMoved.mock.calls).toEqual([[{ entryId: "one", from: "en", to: "de" }]]);
+    expect(entries.value[0]).toMatchObject({ lang: "de", language: "Deutsch", moved: true, text: "" });
+  });
+
+  it("announces a move once when the event and the snapshot both tell of it", async () => {
+    fetching();
+    source.emit("moved", MOVED);
+    await arrive({ lang: "de", language: "Deutsch", status: "pending", text: "" });
+
+    expect(onMoved).toHaveBeenCalledTimes(1);
+  });
+
+  it("announces a move once when its events come after the snapshot that showed it", async () => {
+    fetching();
+    await arrive({ lang: "de", language: "Deutsch", status: "pending", text: "" });
+    source.emit("accepted", {
+      entry_id: "one", word: "Haus", lang: "en", language: "English", ...BLANK_ANSWER,
+    });
+    expect(entries.value[0].lang).toBe("de");
+    source.emit("moved", MOVED);
+
+    expect(onMoved.mock.calls).toEqual([[{ entryId: "one", from: "en", to: "de" }]]);
+    expect(entries.value[0]).toMatchObject({ lang: "de", language: "Deutsch", moved: true });
+  });
+
+  it("announces two moves that follow one another as two", async () => {
+    fetching();
+    source.emit("moved", MOVED);
+    source.emit("moved", { ...MOVED, lang: "fr", language: "Français" });
+    await arrive({ status: "pending", text: "" });
+
+    expect(onMoved.mock.calls).toEqual([
+      [{ entryId: "one", from: "en", to: "de" }],
+      [{ entryId: "one", from: "de", to: "fr" }],
+    ]);
+    expect(entries.value[0].lang).toBe("fr");
+  });
+
+  it("learns a move from the snapshot when the events of the entry say nothing of it", async () => {
+    fetching();
+    source.emit("done", { entry_id: "one", ...BLANK_ANSWER, action: "added", text: "the answer" });
+    await arrive({ lang: "de", language: "Deutsch", status: "pending", text: "" });
+
+    expect(onMoved.mock.calls).toEqual([[{ entryId: "one", from: "en", to: "de" }]]);
+    expect(entries.value[0]).toMatchObject({ lang: "de", status: "done", text: "the answer" });
+  });
+
+  it("starts over with the event that says so, whatever the older snapshot holds", async () => {
+    fetching();
+    source.emit("reset", { entry_id: "one", ...BLANK_ANSWER });
+    source.emit("update", { entry_id: "one", text: "the new" });
+    await arrive({ ...BLANK_ANSWER, status: "done", text: "the old answer", card_status: "added" });
+
+    expect(entries.value[0]).toMatchObject({ status: "pending", text: "the new", card_status: null });
+  });
+
+  it("keeps the whole of a finished answer over a piece of it heard before", async () => {
+    fetching();
+    source.emit("update", { entry_id: "one", text: "half an" });
+    await arrive({ status: "done", text: "half an answer" });
+    expect(entries.value[0]).toMatchObject({ status: "done", text: "half an answer" });
+
+    // Nor does a piece still on its way cut it short again.
+    source.emit("update", { entry_id: "one", text: "half an ans" });
+    expect(entries.value[0].text).toBe("half an answer");
+  });
+
+  it("keeps an article heard to its end over a snapshot with half of it", async () => {
+    fetching({ status: "done", text: "the analysis", detail_pending: true });
+    source.emit("detail", { entry_id: "one", text: "whole", model: "gpt" });
+    await arrive({ detail_html: "wh", detail_model: "gpt", detail_pending: true });
+
+    expect(entries.value[0]).toMatchObject({
+      text: "the analysis",
+      detail_html: "whole",
+      detail_pending: false,
+    });
+  });
+
+  it("does not take back an article asked for since the answer was heard", async () => {
+    fetching();
+    source.emit("done", { entry_id: "one", ...BLANK_ANSWER, action: "added", text: "the answer" });
+    entries.value[0] = { ...entries.value[0], detail_pending: true };
+    await arrive({ ...BLANK_ANSWER, detail_pending: false });
+
+    expect(entries.value[0]).toMatchObject({ status: "done", text: "the answer", detail_pending: true });
+  });
+});
+
 describe("a stream the browser has given up on", () => {
   let stream;
 
