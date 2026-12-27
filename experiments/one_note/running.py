@@ -19,21 +19,15 @@ from one_note.derived_shots import (
 )
 from one_note.fixtures import (
     article_shots,
-    attestation_shots,
-    attested_shots,
-    cyrillic_shots,
     deep_translation_shots,
     follow_up_first_turns,
     initial_jobs_for_tier,
-    initial_shots,
-    neighbour_shots,
     offer_shots,
+    registered_shots,
     reverse_shots,
     typed_verdict_shots,
-    typo_shots,
     whole_text_chip_shots,
     whole_text_judgement_shots,
-    wordlist_shots,
 )
 from one_note.follow_up_cases import FOLLOW_UP_CASES, SENTENCE_FOLLOW_UP_CASES
 from one_note.metrics import complete, score
@@ -44,7 +38,6 @@ from one_note.recordings import (
     read,
     read_attempts,
     read_follow_up,
-    read_reverse,
 )
 from one_note.shots import (
     DEEP_TRANSLATION_KIND,
@@ -146,15 +139,7 @@ async def run(args, out: Path) -> None:
             requested = set(args.shot)
             jobs = [
                 shot
-                for shot in (
-                    *initial_shots(),
-                    *typo_shots(),
-                    *attested_shots(),
-                    *attestation_shots(),
-                    *neighbour_shots(),
-                    *wordlist_shots(),
-                    *cyrillic_shots(),
-                )
+                for shot in registered_shots("run")
                 if shot.shot_id in requested
             ]
             missing = requested - {shot.shot_id for shot in jobs}
@@ -269,10 +254,10 @@ async def run_reverse(args, out: Path) -> None:
             if missing:
                 raise SystemExit("unknown reverse ids: " + ", ".join(sorted(missing)))
             jobs = [shot for shot in jobs if shot.shot_id in requested]
-        todo = pending(jobs, read_reverse(out), args.resume)
+        todo = pending(jobs, read(out), args.resume)
         log(f"reverse: {len(todo)} calls")
         await run_batch(args, out, broker, todo)
-        recorded = read_reverse(out)
+        recorded = read(out)
         corrections = pending(offer_correction_shots(recorded), recorded, args.resume)
         log(f"offer corrections: {len(corrections)} calls")
         await run_batch(args, out, broker, corrections)

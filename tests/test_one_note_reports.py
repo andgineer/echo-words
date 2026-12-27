@@ -12,7 +12,7 @@ from one_note.fixtures import (
 from one_note.follow_up_cases import FOLLOW_UP_CASES, sentence_entries
 from one_note.languages import LANGUAGES
 from one_note.metrics import score
-from one_note.recordings import deep_translation_profile, append, read_follow_up
+from one_note.recordings import append, deep_translation_profile, read_follow_up
 from one_note.reports import report
 from one_note.running import click_jobs
 from one_note.shots import Shot, prompt_fingerprint, prompt_for

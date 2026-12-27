@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from one_note.fixtures import bare_shots, verdict_shots
+from one_note.fixtures import bare_shots, registered_shots, verdict_shots
 from one_note.recordings import append, read, read_arms, read_attempts
 from one_note.running import pending
 from one_note.shots import prompt_fingerprint
@@ -93,3 +93,13 @@ def test_later_lucky_attempt_cannot_wash_away_explicit_unit_wrong_branch(tmp_pat
     assert selected.metrics["unit_intent_wrong_branch"] is True
     assert arms[0][job.shot_id].answered_by == "semantic-wrong-branch"
     assert pending([job], current, resume=True) == []
+
+
+def test_an_answer_to_any_registered_fixture_is_read_back(tmp_path):
+    shots = registered_shots()
+    for shot in shots:
+        shot.prompt_hash = prompt_fingerprint(shot)
+        append(tmp_path, shot)
+
+    assert len({shot.shot_id for shot in shots}) == len(shots)
+    assert set(read(tmp_path)) == {shot.shot_id for shot in shots}

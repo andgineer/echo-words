@@ -1,5 +1,7 @@
 """Every registered fixture as the shot that asks it, and which of them each tier holds."""
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from bench_items import SENTENCES
 from echo_words.wording import (
     plain_text,
@@ -387,31 +389,6 @@ def wordlist_ids_for_tier(tier: str) -> frozenset[str]:
     return WORDLIST_IDS if tier == "full" else frozenset()
 
 
-def initial_jobs_for_tier(tier: str) -> list[Shot]:
-    wanted = (
-        canonical_ids_for_tier(tier)
-        | typo_ids_for_tier(tier)
-        | attested_ids_for_tier(tier)
-        | attestation_ids_for_tier(tier)
-        | neighbour_ids_for_tier(tier)
-        | wordlist_ids_for_tier(tier)
-        | cyrillic_ids_for_tier(tier)
-    )
-    return [
-        shot
-        for shot in (
-            *initial_shots(),
-            *typo_shots(),
-            *attested_shots(),
-            *attestation_shots(),
-            *neighbour_shots(),
-            *wordlist_shots(),
-            *cyrillic_shots(),
-        )
-        if shot.shot_id in wanted
-    ]
-
-
 def initial_shots() -> list[Shot]:
     return [*text_shots(), *bare_shots(), *verdict_shots()]
 
@@ -480,3 +457,52 @@ def deep_translation_shots() -> list[Shot]:
         for lang, entry in sentence_entries().items()
         if lang in DEEP_TRANSLATION_EXPECTATIONS
     ]
+
+
+@dataclass(frozen=True)
+class FixtureGroup:
+    """A group of fixtures, the command that asks them, and what each tier holds of them.
+
+    Registering a group here is what gets it asked, read back and, for a tier, counted. One
+    with no tier is asked on demand and needs a report of its own in `reports.py`.
+    """
+
+    command: str
+    shots: Callable[[], list[Shot]]
+    ids_for_tier: Callable[[str], frozenset[str]] | None = None
+
+
+FIXTURE_GROUPS = (
+    FixtureGroup("run", initial_shots, canonical_ids_for_tier),
+    FixtureGroup("run", typo_shots, typo_ids_for_tier),
+    FixtureGroup("run", attested_shots, attested_ids_for_tier),
+    FixtureGroup("run", attestation_shots, attestation_ids_for_tier),
+    FixtureGroup("run", neighbour_shots, neighbour_ids_for_tier),
+    FixtureGroup("run", wordlist_shots, wordlist_ids_for_tier),
+    FixtureGroup("run", cyrillic_shots, cyrillic_ids_for_tier),
+    FixtureGroup("run-clicks", whole_text_chip_shots),
+    FixtureGroup("run-clicks", whole_text_judgement_shots),
+    FixtureGroup("run-typed", typed_verdict_shots),
+    FixtureGroup("run-articles", article_shots),
+    FixtureGroup("run-reverse", reverse_shots),
+    FixtureGroup("run-reverse", offer_shots),
+)
+
+
+def registered_shots(command: str | None = None) -> list[Shot]:
+    """Every registered fixture, or those one command asks, in the order they are asked."""
+    return [
+        shot
+        for group in FIXTURE_GROUPS
+        if command is None or group.command == command
+        for shot in group.shots()
+    ]
+
+
+def initial_jobs_for_tier(tier: str) -> list[Shot]:
+    jobs = []
+    for group in FIXTURE_GROUPS:
+        if group.ids_for_tier is not None:
+            wanted = group.ids_for_tier(tier)
+            jobs += [shot for shot in group.shots() if shot.shot_id in wanted]
+    return jobs

@@ -55,7 +55,6 @@ WHOLE_CHIP_KIND = "whole-chip"
 # Every typed verdict is recorded under the kind the first typed formulas were, so the
 # directories holding those still screen them apart from any tier.
 TYPED_KIND = "formula"
-WHOLE_TEXT_BENCH_KINDS = frozenset({WHOLE_CHIP_KIND, WHOLE_CHIP_JUDGEMENT_KIND, TYPED_KIND})
 
 # A noun carded in the form a learners' dictionary cites, article and all. Asked on demand and
 # screened on its own: no tier counts these, and the controls beside them must come back as typed.

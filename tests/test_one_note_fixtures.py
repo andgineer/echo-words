@@ -3,6 +3,7 @@ import unicodedata
 import pytest
 from one_note.article_cases import ARTICLE_IDS, ArticleCase
 from one_note.fixtures import (
+    FIXTURE_GROUPS,
     article_shots,
     attestation_ids_for_tier,
     attestation_shots,
@@ -30,6 +31,7 @@ from one_note.follow_up_cases import (
     sentence_entries,
 )
 from one_note.languages import LANGUAGES, TARGET_NAME
+from one_note.reports import FAMILY_REPORTS
 from one_note.running import article_jobs, click_jobs, typed_jobs
 from one_note.shots import SENTENCE_FOLLOW_UP_KIND, Shot, prompt_for
 from one_note.tier_cases import (
@@ -93,6 +95,18 @@ def test_tier_manifests_have_frozen_non_overlapping_counts():
     assert {ATTESTED_BY_ID[i].attested for i in SMOKE_ATTESTED_IDS} == {True, False}
     assert "verdict:clauses:sr:0" in HISTORICAL_HARD_IDS
     assert "verdict:fragments:en:1" in CONFIRMATION_ANCHOR_IDS
+
+
+def test_only_a_group_outside_the_tiers_has_a_report_of_its_own():
+    screened = frozenset().union(*(kinds for kinds, _screen in FAMILY_REPORTS))
+
+    for group in FIXTURE_GROUPS:
+        kinds = {shot.kind for shot in group.shots()}
+        assert kinds
+        if group.ids_for_tier is None:
+            assert kinds <= screened
+        else:
+            assert not kinds & screened
 
 
 def test_registered_typo_inputs_are_valid_unit_intent_cases():

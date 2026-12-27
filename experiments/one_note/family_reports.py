@@ -31,13 +31,7 @@ from one_note.follow_up_cases import (
 from one_note.gates import REVERSE_FIXTURES, offer_outcome, reverse_counts, reverse_gates
 from one_note.languages import TARGET_NAME
 from one_note.packets import extra_packet, write_extra_packet
-from one_note.recordings import (
-    deep_translation_profile,
-    select_canonical,
-    read,
-    read_follow_up,
-    read_reverse,
-)
+from one_note.recordings import deep_translation_profile, select_canonical, read, read_follow_up
 from one_note.shots import (
     DEEP_TRANSLATION_KIND,
     FOLLOW_UP_KIND,
@@ -60,7 +54,7 @@ from one_note.typed_cases import (
 
 
 def report_reverse(out: Path, attempts: list[Shot]) -> list[str]:
-    rows = read_reverse(out, attempts)
+    rows = read(out, attempts)
     reverse = [row for row in rows.values() if row.kind == REVERSE_KIND]
     usable = [row for row in reverse if row.metrics.get("usable")]
     counts = reverse_counts(rows)

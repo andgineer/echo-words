@@ -2,34 +2,16 @@
 
 import json
 import logging
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, replace
+from functools import partial
 from pathlib import Path
 
 from backend_bench import resolve_paid
 from echo_words.config import settings
 
-from one_note.derived_shots import (
-    context_shots,
-    correction_shots,
-    follow_up_next_turns,
-    offer_correction_shots,
-)
-from one_note.fixtures import (
-    article_shots,
-    attestation_shots,
-    attested_shots,
-    cyrillic_shots,
-    follow_up_first_turns,
-    initial_shots,
-    neighbour_shots,
-    offer_shots,
-    reverse_shots,
-    typed_verdict_shots,
-    typo_shots,
-    whole_text_chip_shots,
-    whole_text_judgement_shots,
-    wordlist_shots,
-)
+from one_note.derived_shots import DERIVED_GROUPS, follow_up_next_turns
+from one_note.fixtures import follow_up_first_turns, registered_shots
 from one_note.follow_up_cases import FOLLOW_UP_CASES, FollowUpCase
 from one_note.metrics import complete, score
 from one_note.shots import Shot, prompt_fingerprint
@@ -115,31 +97,22 @@ def select_canonical(
     return rows
 
 
+def _read(
+    recorded: list[Shot],
+    registered: list[Shot],
+    derived: Iterable[Callable[[dict[str, Shot]], list[Shot]]],
+) -> dict[str, Shot]:
+    """The answers to these fixtures, then to those only the answers read so far can name."""
+    rows = select_canonical(recorded, {shot.shot_id: shot for shot in registered})
+    for group in derived:
+        rows.update(select_canonical(recorded, {shot.shot_id: shot for shot in group(rows)}))
+    return rows
+
+
 def read(out: Path, attempts: list[Shot] | None = None) -> dict[str, Shot]:
     """Return canonical answers, retaining the first terminal attempt."""
     recorded = attempts if attempts is not None else read_attempts(out)
-    initial = {
-        shot.shot_id: shot
-        for shot in (
-            *initial_shots(),
-            *typo_shots(),
-            *attested_shots(),
-            *attestation_shots(),
-            *neighbour_shots(),
-            *wordlist_shots(),
-            *cyrillic_shots(),
-            *whole_text_chip_shots(),
-            *whole_text_judgement_shots(),
-            *typed_verdict_shots(),
-            *article_shots(),
-        )
-    }
-    rows = select_canonical(recorded, initial)
-    clicks = {shot.shot_id: shot for shot in context_shots(rows)}
-    rows.update(select_canonical(recorded, clicks))
-    corrections = {shot.shot_id: shot for shot in correction_shots(rows)}
-    rows.update(select_canonical(recorded, corrections))
-    return rows
+    return _read(recorded, registered_shots(), DERIVED_GROUPS)
 
 
 def read_arms(
@@ -164,15 +137,6 @@ def read_arms(
     return arms
 
 
-def read_reverse(out: Path, attempts: list[Shot] | None = None) -> dict[str, Shot]:
-    recorded = attempts if attempts is not None else read_attempts(out)
-    jobs = {shot.shot_id: shot for shot in (*reverse_shots(), *offer_shots())}
-    rows = select_canonical(recorded, jobs)
-    corrections = {shot.shot_id: shot for shot in offer_correction_shots(rows)}
-    rows.update(select_canonical(recorded, corrections))
-    return rows
-
-
 def read_follow_up(
     out: Path,
     attempts: list[Shot] | None = None,
@@ -180,10 +144,8 @@ def read_follow_up(
     cases: tuple[FollowUpCase, ...] = FOLLOW_UP_CASES,
 ) -> dict[str, Shot]:
     recorded = attempts if attempts is not None else read_attempts(out)
-    rows = select_canonical(recorded, {shot.shot_id: shot for shot in follow_up_first_turns(cases)})
-    later = {shot.shot_id: shot for shot in follow_up_next_turns(rows, cases)}
-    rows.update(select_canonical(recorded, later))
-    return rows
+    later = partial(follow_up_next_turns, cases=cases)
+    return _read(recorded, follow_up_first_turns(cases), [later])
 
 
 def deep_translation_profile(out: Path, attempts: list[Shot], *, create: bool = False) -> dict:

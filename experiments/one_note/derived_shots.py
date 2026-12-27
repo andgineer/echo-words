@@ -133,3 +133,7 @@ def follow_up_next_turns(
         turns = [*earlier.exchanges, {"question": earlier.source, "answer": earlier.text}]
         rows.append(follow_up_shot(case, turns))
     return rows
+
+
+# In the order each reads what the ones before it recorded.
+DERIVED_GROUPS = (context_shots, correction_shots, offer_correction_shots)
