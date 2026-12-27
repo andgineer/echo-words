@@ -127,16 +127,27 @@ def test_an_expired_language_cache_stays_visible_when_refresh_fails(
         expect(page.get_by_role("tab", name="English", exact=True)).to_be_visible()
         page.evaluate("() => navigator.serviceWorker.ready")
         page.wait_for_function("navigator.serviceWorker.controller !== null")
+        # A loaded machine can make the app give up on IndexedDB and keep the languages in
+        # localStorage, so the copy is aged wherever it is.
         page.evaluate("""() => new Promise((resolve, reject) => {
+            const aged = (saved) => ({ ...saved, fetchedAt: 1, attemptedAt: 1 });
+            const fallbackKey = 'echo-words.cache.v1:/api/languages';
+            const fallback = localStorage.getItem(fallbackKey);
+            if (fallback) {
+                localStorage.setItem(fallbackKey, JSON.stringify(aged(JSON.parse(fallback))));
+            }
             const request = indexedDB.open('echo-words', 1);
             request.onsuccess = () => {
                 const db = request.result;
                 const tx = db.transaction('cache', 'readwrite');
                 const store = tx.objectStore('cache');
                 const get = store.get('/api/languages');
-                get.onsuccess = () => store.put({ ...get.result, fetchedAt: 1, attemptedAt: 1 });
+                get.onsuccess = () => {
+                    if (get.result) store.put(aged(get.result));
+                    else if (!fallback) tx.abort();
+                };
                 tx.oncomplete = () => { db.close(); resolve(); };
-                tx.onerror = () => reject(tx.error);
+                tx.onabort = () => reject(new Error('the languages were never cached'));
             };
         })""")
     page.reload()
