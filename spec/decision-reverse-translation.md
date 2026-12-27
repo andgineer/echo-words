@@ -106,7 +106,7 @@ What the line still gets wrong, from the fresh reviews of both samples:
 - **French greetings English and German dictionaries carry** («bonjour», «merci») are
   named the tab's language in both samples, an English phrase on the German tab in one.
   The reader gets today's answer.
-- **Two or three target inputs of 28 per sample are missed**, different ones each time;
+- **Two target inputs per sample are named the tab's language**, different ones each time;
   one sample loses one more to a broken card (the workhorse garbled a Cyrillic escape in
   3 of the 482 answers of the three runs). The reader gets today's answer.
 - **The tab's wording named the target once**: «йош», Serbian још typed on a Russian
