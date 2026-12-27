@@ -224,8 +224,9 @@ agreeing, and they do not: WebKit starts a selection from a mouse drag that
 begins on the margin and crosses the text, Chromium does not, and whether iOS
 reports a long press to the page at all is not something the app can check. So
 the reading text — the word, the notices, the analysis, the deeper article, the
-notes under chips — is selectable, a press on it belongs to the selection
-outright, and the card is swiped from its margins and its row of controls.
+notes under chips, the questions and their replies — is selectable, a press on it
+belongs to the selection outright, and the card is swiped from its margins and its
+row of controls.
 
 Accepted by the operator on 2026-09-26 as a limitation: while text on the card
 is selected, WebKit may take a mouse drag from the margin for a drag of that

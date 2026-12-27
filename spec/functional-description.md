@@ -806,9 +806,10 @@ Kept minimal — everything beyond typing a word:
   in a sentence can be read. Tapping a row opens that entry and closes the
   list; closing it any other way leaves the selection alone, and it always
   opens unfiltered. It follows the entries while open, like the strip.
-  The card's reading text can be selected and copied, so a word from an
-  example can be asked about in turn; a drag that starts on the text selects
-  it and never switches the card, which is swiped from its margins instead.
+  The card's reading text, with the questions and replies under it, can be
+  selected and copied, so a word from an example can be asked about in turn; a
+  drag that starts on the text selects it and never switches the card, which is
+  swiped from its margins instead.
 - **Chips** — under a text answer, every source word plus one chip for each
   accepted combination, each combination standing before its first word; under a set
   expression, its component words; under a single word or any explicit card

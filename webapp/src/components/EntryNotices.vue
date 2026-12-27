@@ -120,13 +120,6 @@ const correctionLabel = computed(() => {
   margin-top: 0.4rem;
 }
 
-/* The card refuses selection for the swipe, and its text takes it back. */
-.selectable {
-  user-select: text;
-  -webkit-user-select: text;
-  cursor: text;
-}
-
 /* Unverified wording is marked apart from a spelling notice: one is about how the
    word is written, the other about whether it is a word. */
 .entry-notice.unverified {

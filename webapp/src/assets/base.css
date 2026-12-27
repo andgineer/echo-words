@@ -215,6 +215,15 @@ label {
   margin-top: 0.25rem;
 }
 
+/* The card refuses selection for the swipe, and its reading text takes it back: a word
+   from an example is copied into a new request. */
+
+.selectable {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
 /* Work under way, in the entry card, its controls and its questions. */
 
 .spinner {

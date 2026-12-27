@@ -261,14 +261,6 @@ const segments = computed(() => visibleSegments(props.entry));
   margin-bottom: 0;
 }
 
-/* A word from an example is copied into a new request, so the reading text is
-   selectable; the margins and the row of controls stay handles for the swipe. */
-.selectable {
-  user-select: text;
-  -webkit-user-select: text;
-  cursor: text;
-}
-
 .deck.settling {
   transition:
     transform 0.18s ease-out,

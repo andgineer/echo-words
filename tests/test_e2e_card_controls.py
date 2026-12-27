@@ -356,6 +356,50 @@ def test_the_text_gives_up_a_word_and_only_the_margin_swipes(
         expect(title).to_have_text(WORD)
 
 
+def test_a_question_and_its_reply_are_selected_by_a_drag_that_moves_no_card(
+    each_engine_page: Page,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    page = each_engine_page
+    second = "Schloss"
+    question = "Was ist ein Generalschlüssel?"
+    reply = "Ein Schlüssel für alle Schlösser."
+    with live_app(
+        settings,
+        monkeypatch,
+        handles=[FakeHandle([answer(ARTICLE)]), FakeHandle([answer(EXAMPLE, second)])],
+        client=FakeDirectClient([reply]),
+    ) as app:
+        submit(page, app.url)
+        expect(page.locator(".delete-card")).to_be_visible()
+        page.locator("#word").fill(second)
+        page.get_by_role("button", name="Analyse").click()
+        title = page.locator(".entry-title")
+        expect(title).to_have_text(second)
+        page.locator(".ask-field").fill(question)
+        page.locator(".ask-field").press("Enter")
+        expect(page.locator(".turn")).to_have_attribute("data-state", "done")
+        _settled(page)
+
+        for said, text in ((".turn-question", question), (".turn-answer", reply)):
+            block = page.locator(said)
+            block.scroll_into_view_if_needed()
+            line = block.evaluate(_DRAWN, text)
+            across = line["y"] + line["height"] / 2
+            page.mouse.move(line["x"] + line["width"] - 1, across)
+            page.mouse.down()
+            page.mouse.move(line["x"] + 1, across, steps=12)
+            expect(page.locator(".deck")).to_have_attribute(
+                "style", re.compile(r"translateX\(0px\)")
+            )
+            page.mouse.up()
+            assert page.evaluate("() => getSelection().toString()").strip() == text
+            page.evaluate("() => getSelection().removeAllRanges()")
+
+        expect(title).to_have_text(second)
+
+
 LATE_MATCH = (
     "Ich habe gestern den ganzen Abend vergeblich versucht, die alte Haustür leise zu "
     "öffnen, aber sie klemmte und quietschte so laut, dass am Ende alle Nachbarn wach "
