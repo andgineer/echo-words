@@ -131,22 +131,6 @@ function send(event) {
   font-size: 0.8rem;
 }
 
-.spinner {
-  display: inline-block;
-  width: 13px;
-  height: 13px;
-  border: 2px solid color-mix(in srgb, var(--accent) 14%, transparent);
-  border-top-color: var(--accent);
-  border-radius: 999px;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .ask {
   display: flex;
   gap: 0.5rem;

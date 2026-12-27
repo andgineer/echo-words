@@ -214,3 +214,22 @@ label {
   color: var(--text-muted);
   margin-top: 0.25rem;
 }
+
+/* Work under way, in the entry card, its controls and its questions. */
+
+.spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  border: 2px solid color-mix(in srgb, var(--accent) 14%, transparent);
+  border-top-color: var(--accent);
+  border-radius: 999px;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
