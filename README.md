@@ -9,7 +9,7 @@
 | src/echo\_words/anki\_notes.py       |       94 |        4 |     96% |95, 184-186 |
 | src/echo\_words/anki\_store.py       |      261 |       15 |     94% |128, 279, 315-317, 347, 367, 390, 409, 432, 437, 461-462, 469-470 |
 | src/echo\_words/anki\_sync.py        |       78 |        6 |     92% |71, 78, 85, 101, 132, 177 |
-| src/echo\_words/answer\_parser.py    |      175 |        1 |     99% |       232 |
+| src/echo\_words/answer\_parser.py    |      183 |        3 |     98% |232, 284-285 |
 | src/echo\_words/answer\_reading.py   |       59 |        1 |     98% |       102 |
 | src/echo\_words/answering.py         |      291 |        9 |     97% |169-170, 185, 193, 223, 274, 523, 545, 548 |
 | src/echo\_words/api.py               |       64 |        1 |     98% |        68 |
@@ -18,7 +18,7 @@
 | src/echo\_words/api\_status.py       |       64 |        5 |     92% |50, 54-55, 73-74 |
 | src/echo\_words/api\_words.py        |      186 |        6 |     97% |239-241, 245, 298, 319 |
 | src/echo\_words/attestation.py       |       64 |        3 |     95% |42, 61, 123 |
-| src/echo\_words/audio.py             |      263 |       21 |     92% |79, 81-83, 124, 128, 135-138, 148-149, 202-203, 405, 450-454, 460 |
+| src/echo\_words/audio.py             |      264 |       21 |     92% |82, 84-86, 127, 131, 138-141, 151-152, 205-206, 408, 453-457, 463 |
 | src/echo\_words/broker.py            |       36 |        0 |    100% |           |
 | src/echo\_words/card.py              |       28 |        0 |    100% |           |
 | src/echo\_words/card\_controls.py    |       63 |        0 |    100% |           |
@@ -53,7 +53,7 @@
 | src/echo\_words/submissions.py       |       89 |        1 |     99% |       139 |
 | src/echo\_words/voices.py            |        9 |        0 |    100% |           |
 | src/echo\_words/wording.py           |       80 |        0 |    100% |           |
-| **TOTAL**                            | **4481** |  **128** | **97%** |           |
+| **TOTAL**                            | **4490** |  **130** | **97%** |           |
 
 
 ## Setup coverage badge
