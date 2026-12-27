@@ -1,5 +1,6 @@
 import json
 import logging
+from pathlib import Path
 
 import pytest
 
@@ -18,6 +19,10 @@ from echo_words.answer_parser import (
     reverse_example_issue,
 )
 from echo_words.card import ParsedText, ParsedUnit
+
+NAMED_LANGUAGE = json.loads(
+    (Path(__file__).parent / "data" / "named_language_recorded.json").read_text(encoding="utf-8"),
+)["answers"]
 
 
 def unit_json():
@@ -450,6 +455,21 @@ def test_the_language_an_answer_names_is_read_relative_to_its_tab(languages, nam
     raw = f'<b>article</b>\n===CARD===\n{{{named}, "kind": "text", "combinations": []}}'
 
     assert parse_submission_language(raw, languages["en"], "Russian") == read_as
+
+
+@pytest.mark.parametrize("recorded", NAMED_LANGUAGE, ids=lambda item: item["shot_id"])
+def test_the_named_language_is_read_from_a_block_only_the_card_s_repairs_can_read(
+    languages,
+    recorded,
+):
+    language = languages[recorded["lang"]]
+    raw = recorded["answer"]
+
+    card = extract_answer(raw, recorded["submitted"], language)
+
+    assert isinstance(card, ParsedUnit)
+    assert card.note.word == "на крају крајева"
+    assert parse_submission_language(raw, language, "Russian") == "target"
 
 
 def test_an_answer_without_a_card_block_leaves_the_input_in_its_tab(languages):

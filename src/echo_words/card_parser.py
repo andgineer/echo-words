@@ -87,7 +87,7 @@ def parse_answer_payload(  # noqa: C901, PLR0912, PLR0913 - the answer discrimin
 ) -> ParsedAnswer:
     """Parse the first JSON object and enforce the answer branch and request intent."""
     try:
-        value = _decoded(payload)
+        value = decoded_payload(payload)
     except (json.JSONDecodeError, TypeError) as exc:
         raise CardParseError(f"answer payload is not valid JSON: {exc}") from exc
     card = _object(value, "answer")
@@ -186,7 +186,7 @@ def _parsed_meanings(
     return retained, remap
 
 
-def _decoded(payload: str) -> Any:
+def decoded_payload(payload: str) -> Any:
     """Decode the payload, repairing only punctuation slips a model makes under load.
 
     A repair is a guess about intent, so it stands only when it yields valid JSON;

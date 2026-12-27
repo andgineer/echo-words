@@ -78,7 +78,7 @@ Measured on the 117 language cases on the free pool, 2026-10-11 and 2026-10-12:
 | | "source", "target" or a code | a code alone | the copy, then its code (two samples) |
 |---|---|---|---|
 | The tab's own wording named another language | 0 of 35 | 0 of 63 | 0 of 66, 1 of 66 |
-| Target wording caught | 2 of 24 | 19 of 27 | 25 of 28, 22 of 25 |
+| Target wording caught | 2 of 24 | 19 of 27 | 26 of 28, 22 of 25 |
 | Another language named right | — | 10 of 16 | 11 of 17, 10 of 16 |
 
 Asked for "source" or "target", the model reads "source" as the language the input is
@@ -106,8 +106,8 @@ What the line still gets wrong, from the fresh reviews of both samples:
 - **French greetings English and German dictionaries carry** («bonjour», «merci») are
   named the tab's language in both samples, an English phrase on the German tab in one.
   The reader gets today's answer.
-- **About three target inputs of 28 per sample are missed**, different ones each time;
-  one per sample is lost to a broken card (the workhorse garbled a Cyrillic escape in
+- **Two or three target inputs of 28 per sample are missed**, different ones each time;
+  one sample loses one more to a broken card (the workhorse garbled a Cyrillic escape in
   3 of the 482 answers of the three runs). The reader gets today's answer.
 - **The tab's wording named the target once**: «йош», Serbian још typed on a Russian
   keyboard, named Russian in one sample of two. It is a single word, so the judgement of

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from echo_words.card import ParsedAnswer
-from echo_words.card_parser import CardParseError, parse_answer_payload
+from echo_words.card_parser import CardParseError, decoded_payload, parse_answer_payload
 from echo_words.example_forms import context_sentence_forms
 from echo_words.language_catalog import catalog_language_named
 from echo_words.languages import DEFAULT_TARGET_LANGUAGE, Language
@@ -262,7 +262,7 @@ def parse_submission_language(
     language, which is where it was before the answer named any.
     """
     delimiter_at = raw.find(CARD_DELIMITER)
-    payload = json_object(raw[delimiter_at + len(CARD_DELIMITER) :]) if delimiter_at >= 0 else None
+    payload = _card_block(raw[delimiter_at + len(CARD_DELIMITER) :]) if delimiter_at >= 0 else None
     value = payload.get("submission_language") if payload is not None else None
     named = value.strip().casefold() if isinstance(value, str) else ""
     target_entry = catalog_language_named(target)
@@ -273,6 +273,17 @@ def parse_submission_language(
     if named in {"source", "target"} or _LANGUAGE_CODE.fullmatch(named):
         return named
     return "source"
+
+
+def _card_block(block: str) -> dict | None:
+    """The block, also where only the card's own repairs can read it."""
+    if (payload := json_object(block)) is not None:
+        return payload
+    try:
+        value = decoded_payload(block)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
 
 
 def extract_answer(  # noqa: PLR0913 - the whole request the answer is read against.
