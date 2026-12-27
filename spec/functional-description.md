@@ -827,7 +827,9 @@ Kept minimal — everything beyond typing a word:
   bound until that work ends. The backend retains only the
   in-memory state needed by current jobs and their controls, with no JSON
   persistence. On reconnect the PWA retrieves only locally known unfinished
-  entries; an expired job becomes retryable. The existing live event broadcast
+  entries, each on its own: an expired job becomes retryable, and an entry the
+  server fails to give, or is silent about, stays unfinished until the next
+  reconnect asks again, while the others are shown at once. The existing live event broadcast
   continues, but catching up with entries accumulated by other devices while
   closed is out of scope. The cards it produced are unaffected; a word whose
   analysis fell off the end can always be looked up again.

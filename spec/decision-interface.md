@@ -82,6 +82,12 @@ headless Anki integration, and the audio chain are interface-agnostic.
 - **SSE drops when Safari backgrounds the tab.** Mitigated by the
   server's in-memory job state: on reconnect the client retrieves only its
   known unfinished entries, including accumulated text and deeper analysis.
+  Each is asked for by itself and for a limited time, so one the server is
+  slow or fails to give holds back none of the others; it stays unfinished,
+  since a failure to ask says nothing about the answer, and is asked for
+  again at the next reconnect rather than on a timer. A reconnect that comes
+  while an entry is being fetched asks for it once more, because the reply
+  under way may be older than what was missed.
   Events arriving during recovery are replayed over the response. A word
   whose submission is still on its way when the stream opens counts as
   known: the catch-up waits for its receipt, because a stream that opened

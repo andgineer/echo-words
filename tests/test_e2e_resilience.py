@@ -262,6 +262,63 @@ def test_an_answer_finished_while_the_page_was_deaf_is_recovered_on_reconnect(
         expect(page.locator(".working.pending")).to_have_count(0)
 
 
+@pytest.mark.parametrize(
+    "fail",
+    [lambda route: route.fulfill(status=503, body="{}"), lambda route: None],
+    ids=["refused", "silent"],
+)
+def test_one_entry_is_recovered_while_another_cannot_be_fetched(
+    unrouted_worker_page: Page,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    fail: Callable[[Route], None],
+) -> None:
+    """Two answers finish while the page is not listening, and on its return the server
+    gives only one of them. That one has to be shown at once, and the other has to stay
+    unfinished rather than failed, so that the next reconnect can still fetch it."""
+    monkeypatch.setattr("echo_words.api_words.SSE_KEEP_ALIVE_SECONDS", KEEP_ALIVE_SECONDS)
+    page = unrouted_worker_page
+    gate = Gate()
+    later = "Fenster"
+    with live_app(
+        settings,
+        monkeypatch,
+        handles=[
+            FakeHandle([answer(ARTICLE)], hold=gate.wait),
+            FakeHandle([answer("<b>the later analysis</b>", word=later)]),
+        ],
+    ) as app:
+        submit(page, app.url)
+        expect(page.locator(".entry-text")).to_contain_text("the finished analysis")
+        page.locator("#word").fill(later)
+        page.get_by_role("button", name="Analyse").click()
+        chips = page.locator(".chips .chip")
+        expect(chips).to_have_count(2)
+
+        page.get_by_test_id("nav-status").click()
+        expect(page.locator("#word")).to_have_count(0)
+        gate.open()
+        wait_for_server_entry(page, app.url, lambda entry: entry["status"] == "done")
+        recent = page.request.get(f"{app.url}/api/words/recent").json()
+        unfetched = next(entry["entry_id"] for entry in recent if entry["word"] == WORD)
+        page.route(f"**/api/words/{unfetched}", fail)
+        page.get_by_test_id("nav-add").click()
+
+        expect(page.locator(".entry-text")).to_contain_text("the later analysis")
+        expect(page.locator(".delete-card")).to_be_visible()
+        chips.filter(has_text=WORD).click()
+        expect(page.locator(".working.pending")).to_be_visible()
+        expect(page.locator(".entry-error")).to_have_count(0)
+
+        page.unroute_all(behavior="ignoreErrors")
+        page.get_by_test_id("nav-status").click()
+        page.get_by_test_id("nav-add").click()
+        chips.filter(has_text=WORD).click()
+
+        expect(page.locator(".delete-card")).to_be_visible(timeout=RECONNECT_TIMEOUT_MS)
+        expect(page.locator(".entry-text")).to_contain_text("the finished analysis")
+
+
 def test_a_word_submitted_with_no_connection_is_sent_once_when_it_returns(
     page: Page,
     settings: Settings,

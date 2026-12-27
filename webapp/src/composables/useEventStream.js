@@ -1,10 +1,15 @@
 import { watch } from "vue";
 import { apiRequest } from "../api/_request.js";
-import { entries, upsertEntry } from "./useEntries.js";
+import { entries, isRunning, upsertEntry } from "./useEntries.js";
 import { receiptsInFlight } from "./useResendQueue.js";
 import { serverReach } from "./useServerReach.js";
 
 const CLOSED = 2;
+export const RECOVERY_TIMEOUT_MS = 10_000;
+
+function find(entryId) {
+  return entries.value.find((entry) => entry.entry_id === entryId);
+}
 
 function detailOf(entry) {
   return {
@@ -34,56 +39,98 @@ function eventData(event) {
 
 export function useEventStream({
   EventSourceClass = globalThis.EventSource,
-  fetchEntry = (id) => apiRequest(`/api/words/${encodeURIComponent(id)}`),
+  fetchEntry = (id) =>
+    apiRequest(`/api/words/${encodeURIComponent(id)}`, { timeoutMs: RECOVERY_TIMEOUT_MS }),
   onMoved = () => {},
 } = {}) {
   let source = null;
-  let activeRefresh = null;
+  // The entries being fetched right now; stopping the stream abandons them all.
+  let recoveries = new Map();
   let stopFollowingReach = null;
 
+  // Recover only work this device already knows is unfinished. Other devices'
+  // accumulated history is not a reason to download the whole rail again.
   async function refresh() {
-    if (activeRefresh) return;
-    const refreshState = { events: [] };
-    activeRefresh = refreshState;
+    const known = entries.value.filter(isRunning).map((entry) => entry.entry_id);
+    await Promise.all([
+      ...known.map(recover),
+      ...[...receiptsInFlight].map((receipt) => recoverReceived(receipt, known)),
+    ]);
+  }
+
+  // The answer to a word still being sent may have been given before this stream opened,
+  // and only the receipt names the entry it is under.
+  async function recoverReceived(receipt, known) {
+    const mine = recoveries;
+    const accepted = await receipt.catch(() => null);
+    if (!accepted || recoveries !== mine || known.includes(accepted.entry_id)) return;
+    if (isUnfinished(accepted.entry_id)) await recover(accepted.entry_id);
+  }
+
+  function isUnfinished(entryId) {
+    const entry = find(entryId);
+    return !!entry && isRunning(entry);
+  }
+
+  // One request per entry at a time. A reconnect meanwhile may have missed events the
+  // request under way is too old to know of, so the entry is fetched once more after it.
+  function recover(entryId) {
+    const underWay = recoveries.get(entryId);
+    if (underWay) {
+      underWay.again = true;
+      return underWay.finished;
+    }
+    const recovery = { events: [], again: false };
+    recoveries.set(entryId, recovery);
+    recovery.finished = runRecovery(entryId, recovery);
+    return recovery.finished;
+  }
+
+  async function runRecovery(entryId, recovery) {
+    const mine = recoveries;
     try {
-      if (receiptsInFlight.size) await Promise.allSettled([...receiptsInFlight]);
-      // Recover only work this device already knows is unfinished. Other devices'
-      // accumulated history is not a reason to download the whole rail again.
-      const unfinished = entries.value.filter(
-        (entry) => entry.status === "pending" || entry.detail_pending,
-      );
-      const snapshot = await Promise.all(unfinished.map(async (entry) => {
-        const answered = entry.status !== "pending";
-        try {
-          const fresh = await fetchEntry(entry.entry_id);
-          // A finished answer was waiting on its deeper article alone, and a server
-          // that restarted since knows nothing else about it.
-          return answered ? detailOf(fresh) : fresh;
-        } catch (error) {
-          if (error.status !== 410) throw error;
-          return answered
-            ? {
-                entry_id: entry.entry_id,
-                detail_html: "",
-                detail_model: null,
-                detail_pending: false,
-                detail_error: "detail_failed",
-              }
-            : { ...entry, status: "error", error: "analysis_failed", detail_pending: false };
+      do {
+        recovery.again = false;
+        recovery.events = [];
+        const snapshot = await fetchSnapshot(entryId);
+        if (recoveries !== mine) return;
+        if (snapshot && find(entryId)) {
+          upsertEntry(arrived(snapshot));
+          for (const { name, data } of recovery.events) applyData(name, data);
         }
-      }));
-      if (activeRefresh !== refreshState) return;
-      for (const entry of snapshot) upsertEntry(arrived(entry));
-      activeRefresh = null;
-      for (const { name, data } of refreshState.events) applyData(name, data);
+      } while (recovery.again && isUnfinished(entryId));
     } finally {
-      if (activeRefresh === refreshState) activeRefresh = null;
+      mine.delete(entryId);
+    }
+  }
+
+  // What the server knows of an unfinished entry, or null when it could not say: the
+  // entry then stays unfinished, and the next reconnect asks again.
+  async function fetchSnapshot(entryId) {
+    const answered = find(entryId).status !== "pending";
+    try {
+      const fresh = await fetchEntry(entryId);
+      if (!fresh?.entry_id) return null;
+      // A finished answer was waiting on its deeper article alone, and a server
+      // that restarted since knows nothing else about it.
+      return answered ? detailOf(fresh) : fresh;
+    } catch (error) {
+      if (error.status !== 410) return null;
+      return answered
+        ? {
+            entry_id: entryId,
+            detail_html: "",
+            detail_model: null,
+            detail_pending: false,
+            detail_error: "detail_failed",
+          }
+        : { entry_id: entryId, status: "error", error: "analysis_failed", detail_pending: false };
     }
   }
 
   // The stream can be down for a move, and then the snapshot is the only word of it.
   function arrived(fresh) {
-    const known = entries.value.find((entry) => entry.entry_id === fresh.entry_id);
+    const known = find(fresh.entry_id);
     if (!fresh.lang || !known?.lang || fresh.lang === known.lang) return fresh;
     onMoved({ entryId: fresh.entry_id, from: known.lang, to: fresh.lang });
     return { ...fresh, moved: true };
@@ -105,7 +152,7 @@ export function useEventStream({
       });
     } else if (name === "moved") {
       // The input is in another of the reader's languages, and is asked again there.
-      const from = entries.value.find((entry) => entry.entry_id === data.entry_id)?.lang;
+      const from = find(data.entry_id)?.lang;
       // Told first: whether the reader is looking at the entry can only be read while
       // it is still on the tab it is leaving.
       onMoved({ entryId: data.entry_id, from, to: data.lang });
@@ -131,15 +178,15 @@ export function useEventStream({
   function apply(name, event) {
     const data = eventData(event);
     if (!data?.entry_id) return;
-    if (name !== "accepted" && !entries.value.some((entry) => entry.entry_id === data.entry_id)) return;
+    if (name !== "accepted" && !find(data.entry_id)) return;
     applyData(name, data);
-    activeRefresh?.events.push({ name, data });
+    recoveries.get(data.entry_id)?.events.push({ name, data });
   }
 
   function open() {
     source = new EventSourceClass("/api/events");
     source.addEventListener("open", () => {
-      void refresh().catch(() => {});
+      void refresh();
     });
     for (const name of [
       "accepted",
@@ -183,6 +230,7 @@ export function useEventStream({
   function stop() {
     source?.close();
     source = null;
+    recoveries = new Map();
     stopFollowingReach?.();
     stopFollowingReach = null;
     window.removeEventListener("online", reopen);

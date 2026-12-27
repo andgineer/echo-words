@@ -4,8 +4,8 @@ import { apiRequest } from "../src/api/_request.js";
 vi.mock("../src/api/_request.js", () => ({ apiRequest: vi.fn() }));
 
 import { entries, replaceEntries } from "../src/composables/useEntries.js";
-import { useEventStream } from "../src/composables/useEventStream.js";
-import { submitWord } from "../src/composables/useResendQueue.js";
+import { RECOVERY_TIMEOUT_MS, useEventStream } from "../src/composables/useEventStream.js";
+import { receiptsInFlight, submitWord } from "../src/composables/useResendQueue.js";
 import {
   _resetForTest as resetReach,
   noteAnswer,
@@ -364,7 +364,7 @@ it("stops calling the card expired once the server answers for the entry again",
 it("keeps a cached answer on a network failure", async () => {
   replaceEntries([{ entry_id: "kept", status: "pending", text: "partial" }]);
   const fetchEntry = vi.fn().mockRejectedValue(new Error("offline"));
-  await expect(useEventStream({ fetchEntry }).refresh()).rejects.toThrow("offline");
+  await useEventStream({ fetchEntry }).refresh();
   expect(entries.value[0]).toMatchObject({ text: "partial", status: "pending" });
 });
 
@@ -520,6 +520,157 @@ it("moves nothing when a reconnect finds the entry where it was", async () => {
 
   expect(onMoved).not.toHaveBeenCalled();
   expect(entries.value[0].moved).toBeUndefined();
+});
+
+describe("each unfinished entry recovers by itself", () => {
+  let stream;
+
+  function pending(...ids) {
+    replaceEntries(ids.map((id) => ({ entry_id: id, status: "pending", text: "partial" })));
+  }
+
+  function shown(id) {
+    return entries.value.find((entry) => entry.entry_id === id);
+  }
+
+  function connect(options = {}) {
+    stream = useEventStream({ EventSourceClass: FakeEventSource, ...options });
+    stream.start();
+    return FakeEventSource.instances.at(-1);
+  }
+
+  function deferred() {
+    const parts = {};
+    parts.promise = new Promise((resolve, reject) => Object.assign(parts, { resolve, reject }));
+    return parts;
+  }
+
+  const answerTo = (id) => ({ entry_id: id, status: "done", text: `answer to ${id}` });
+
+  afterEach(() => {
+    stream?.stop();
+    stream = null;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("takes an answer, an expiry, a failure and a silence each for its own entry", async () => {
+    vi.useFakeTimers();
+    const { apiRequest: realRequest } = await vi.importActual("../src/api/_request.js");
+    apiRequest.mockImplementation(realRequest);
+    let failing = true;
+    const reply = (status, body) => ({
+      ok: status === 200,
+      status,
+      headers: { get: () => null },
+      json: async () => body,
+    });
+    const fetched = vi.fn((path, { signal }) => {
+      const id = path.split("/").at(-1);
+      if (!failing || id === "answered") return Promise.resolve(reply(200, answerTo(id)));
+      if (id === "expired") return Promise.resolve(reply(410, { detail: "request expired" }));
+      if (id === "failed") return Promise.resolve(reply(503, { detail: "busy" }));
+      return new Promise((_, reject) => {
+        signal.addEventListener("abort", () => reject(new DOMException("", "AbortError")));
+      });
+    });
+    vi.stubGlobal("fetch", fetched);
+    pending("silent", "failed", "expired", "answered");
+    const source = connect();
+
+    source.emit("open");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(shown("answered")).toMatchObject({ status: "done", text: "answer to answered" });
+    expect(shown("expired")).toMatchObject({ status: "error", error: "analysis_failed" });
+    expect(shown("failed")).toEqual({ entry_id: "failed", status: "pending", text: "partial" });
+    expect(shown("silent").status).toBe("pending");
+
+    await vi.advanceTimersByTimeAsync(RECOVERY_TIMEOUT_MS);
+    expect(shown("silent")).toEqual({ entry_id: "silent", status: "pending", text: "partial" });
+    // Nothing is asked again until the stream has reconnected.
+    await vi.advanceTimersByTimeAsync(10 * RECOVERY_TIMEOUT_MS);
+    expect(fetched).toHaveBeenCalledTimes(4);
+    expect(FakeEventSource.instances).toHaveLength(1);
+
+    failing = false;
+    source.emit("open");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetched).toHaveBeenCalledTimes(6);
+    expect(shown("failed")).toMatchObject({ status: "done", text: "answer to failed" });
+    expect(shown("silent")).toMatchObject({ status: "done", text: "answer to silent" });
+  });
+
+  it("asks once more after a reconnect that came while the entry was being fetched", async () => {
+    pending("one");
+    const [stale, fresh] = [deferred(), deferred()];
+    const fetchEntry = vi.fn().mockReturnValueOnce(stale.promise).mockReturnValueOnce(fresh.promise);
+    const source = connect({ fetchEntry });
+
+    source.emit("open");
+    source.emit("open");
+    source.emit("open");
+    expect(fetchEntry).toHaveBeenCalledTimes(1);
+    stale.resolve({ entry_id: "one", status: "pending", text: "older" });
+    await vi.waitFor(() => expect(fetchEntry).toHaveBeenCalledTimes(2));
+    fresh.resolve(answerTo("one"));
+
+    await vi.waitFor(() => expect(shown("one").status).toBe("done"));
+    expect(fetchEntry).toHaveBeenCalledTimes(2);
+  });
+
+  it("recovers what became unfinished while another entry was being fetched", async () => {
+    pending("slow");
+    const slow = deferred();
+    const fetchEntry = vi.fn((id) => (id === "slow" ? slow.promise : Promise.resolve(answerTo(id))));
+    const source = connect({ fetchEntry });
+
+    source.emit("open");
+    entries.value.push({ entry_id: "later", status: "pending" });
+    source.emit("open");
+
+    await vi.waitFor(() => expect(shown("later").status).toBe("done"));
+    expect(shown("slow").status).toBe("pending");
+  });
+
+  it("does not hold the others back for a receipt that is slow to come", async () => {
+    apiRequest.mockImplementation(() => new Promise(() => {}));
+    void submitWord({ word: "stuck", lang: "en" }, () => {});
+    pending("one");
+    const source = connect({ fetchEntry: async (id) => answerTo(id) });
+
+    source.emit("open");
+
+    await vi.waitFor(() => expect(shown("one").status).toBe("done"));
+    receiptsInFlight.clear();
+  });
+
+  it("keeps what the reader typed on an entry the server turned out to have forgotten", async () => {
+    pending("one");
+    const lost = deferred();
+    connect({ fetchEntry: () => lost.promise }).emit("open");
+
+    entries.value[0] = { ...entries.value[0], follow_up_draft: "and why" };
+    lost.reject(Object.assign(new Error("expired"), { status: 410 }));
+
+    await vi.waitFor(() => expect(shown("one").status).toBe("error"));
+    expect(shown("one").follow_up_draft).toBe("and why");
+  });
+
+  it("drops a reply that comes after the words screen has been left", async () => {
+    pending("one");
+    const left = deferred();
+    connect({ fetchEntry: () => left.promise }).emit("open");
+    stream.stop();
+
+    connect({ fetchEntry: async (id) => answerTo(id) }).emit("open");
+    await vi.waitFor(() => expect(shown("one").status).toBe("done"));
+    left.resolve({ entry_id: "one", status: "pending", text: "older" });
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(shown("one")).toMatchObject(answerTo("one"));
+  });
 });
 
 describe("a stream the browser has given up on", () => {
