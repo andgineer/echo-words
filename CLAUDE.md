@@ -27,7 +27,9 @@ the code and does not apply to those.
   and in what order (`decision-answer-shape.md`), which cards one note
   produces (`decision-card-shapes.md`), what letters prove about a typed
   word's language and the reverse lookup's prompt
-  (`decision-reverse-translation.md`), spaced repetition, TTS,
+  (`decision-reverse-translation.md`), what happens to an entry and its
+  note and how the code is divided (`decision-entry-lifecycle.md`),
+  spaced repetition, TTS,
   the LLM backend, and the deployment host, its rules and its tooling
   (`decision-deployment.md`). They hold the reasoning
   and the measurements behind the choices. Do not re-open them.
@@ -211,7 +213,8 @@ A bare `uv sync` is not enough to reach a green suite:
    suite (`tests/test_e2e_*.py`) drives: Chromium throughout, WebKit
    where Safari parts ways with it. Without them those tests error rather
    than skip. They load the built PWA from a real server, so `inv test`
-   builds `_static/` when it is missing.
+   rebuilds `_static/` first; without `webapp/node_modules` it builds it
+   only when it is missing.
 
 `languages.toml` is needed only to run the app, and `inv dev` creates it
 from `languages.example.toml`. Never work around a missing dependency or
@@ -349,8 +352,8 @@ like the finite shared resource it is.
   transliterate them.
 - **All imports at module top level.** No in-function imports for lazy
   loading, none to break a cycle — fix the dependency structure instead.
-  The two sanctioned exceptions are marked in the plan: llmbroker in M2,
-  piper in M6.
+  The two sanctioned exceptions are llmbroker (`broker.py`) and piper
+  (`audio.py`).
 - No `from __future__ import annotations`.
 - **No re-export shims.** When a symbol moves, update its importers to
   the new module instead of leaving a proxy behind. This does not forbid
