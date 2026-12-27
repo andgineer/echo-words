@@ -80,7 +80,7 @@ def _job_metadata(shot: Shot) -> tuple[object, ...]:
     )
 
 
-def _matches_canonical(stored: Shot, canonical: Shot) -> bool:
+def matches_canonical(stored: Shot, canonical: Shot) -> bool:
     return (
         _job_metadata(stored) == _job_metadata(canonical)
         and stored.prompt_hash == prompt_fingerprint(canonical)
@@ -101,14 +101,14 @@ def _score_canonical(stored: Shot, canonical: Shot) -> Shot:
     )
 
 
-def _select_canonical(
+def select_canonical(
     attempts: list[Shot],
     canonical: dict[str, Shot],
 ) -> dict[str, Shot]:
     rows: dict[str, Shot] = {}
     for stored in attempts:
         job = canonical.get(stored.shot_id)
-        if job is not None and _matches_canonical(stored, job):
+        if job is not None and matches_canonical(stored, job):
             current = rows.get(stored.shot_id)
             if current is None or not complete(current):
                 rows[stored.shot_id] = _score_canonical(stored, job)
@@ -134,11 +134,11 @@ def read(out: Path, attempts: list[Shot] | None = None) -> dict[str, Shot]:
             *article_shots(),
         )
     }
-    rows = _select_canonical(recorded, initial)
+    rows = select_canonical(recorded, initial)
     clicks = {shot.shot_id: shot for shot in context_shots(rows)}
-    rows.update(_select_canonical(recorded, clicks))
+    rows.update(select_canonical(recorded, clicks))
     corrections = {shot.shot_id: shot for shot in correction_shots(rows)}
-    rows.update(_select_canonical(recorded, corrections))
+    rows.update(select_canonical(recorded, corrections))
     return rows
 
 
@@ -167,9 +167,9 @@ def read_arms(
 def read_reverse(out: Path, attempts: list[Shot] | None = None) -> dict[str, Shot]:
     recorded = attempts if attempts is not None else read_attempts(out)
     jobs = {shot.shot_id: shot for shot in (*reverse_shots(), *offer_shots())}
-    rows = _select_canonical(recorded, jobs)
+    rows = select_canonical(recorded, jobs)
     corrections = {shot.shot_id: shot for shot in offer_correction_shots(rows)}
-    rows.update(_select_canonical(recorded, corrections))
+    rows.update(select_canonical(recorded, corrections))
     return rows
 
 
@@ -180,13 +180,13 @@ def read_follow_up(
     cases: tuple[FollowUpCase, ...] = FOLLOW_UP_CASES,
 ) -> dict[str, Shot]:
     recorded = attempts if attempts is not None else read_attempts(out)
-    rows = _select_canonical(recorded, {shot.shot_id: shot for shot in follow_up_first_turns(cases)})
+    rows = select_canonical(recorded, {shot.shot_id: shot for shot in follow_up_first_turns(cases)})
     later = {shot.shot_id: shot for shot in follow_up_next_turns(rows, cases)}
-    rows.update(_select_canonical(recorded, later))
+    rows.update(select_canonical(recorded, later))
     return rows
 
 
-def _deep_translation_profile(out: Path, attempts: list[Shot], *, create: bool = False) -> dict:
+def deep_translation_profile(out: Path, attempts: list[Shot], *, create: bool = False) -> dict:
     profile = {
         "alias": settings.detail_model,
         "endpoint": resolve_paid(settings.detail_model),

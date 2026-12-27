@@ -13,7 +13,7 @@ from echo_words.wording import split_words
 
 from one_note.article_cases import ARTICLE_BY_ID
 from one_note.languages import LANGUAGES, TARGET_NAME, normalize, tokens
-from one_note.shots import Shot, _unit_intent
+from one_note.shots import Shot, asks_for_unit
 from one_note.tier_cases import CLICK_BY_ID, EXPECTED_EXPRESSION_PARTS, NEIGHBOUR_BY_ID, TYPO_BY_ID
 
 _ORIGIN = re.compile(r"происход|этимолог|заимств|восход|исконн|образован", re.IGNORECASE)
@@ -104,7 +104,7 @@ def _sentence_form_issue(
     return None
 
 
-def _raw_sentence_issues(shot: Shot) -> list[dict[str, object]]:
+def sentence_issues(shot: Shot) -> list[dict[str, object]]:
     issues = []
     meanings = shot.payload.get("meanings")
     if not isinstance(meanings, list):
@@ -225,7 +225,7 @@ def vocab_metrics(shot: Shot, parsed: ParsedUnit, analysis: str) -> dict:
     expected_expression_parts = EXPECTED_EXPRESSION_PARTS.get(shot.shot_id)
     expression_parts = tuple(segment.label for segment in parsed.segments)
     click_case = CLICK_BY_ID.get(shot.shot_id)
-    raw_sentence_issues = _raw_sentence_issues(shot)
+    raw_sentence_issues = sentence_issues(shot)
     typo_case = TYPO_BY_ID.get(shot.shot_id)
     # The correction is applied rather than offered: the note carries the attested
     # spelling, and the entry tells the reader their own spelling was not a word.
@@ -360,7 +360,7 @@ def article_metrics(shot: Shot, parsed: ParsedAnswer | None) -> dict[str, object
             "carded_as_expected": False,
             "citation_added": False,
             "card_translations": [],
-            "rejection": _rejection(shot),
+            "rejection": rejection_reason(shot),
             "citations": _citations(shot),
         }
     rendered = card_fields(parsed.note)
@@ -382,7 +382,7 @@ def _citations(shot: Shot) -> list[object]:
     return [item.get("citation") for item in meanings or [] if isinstance(item, dict)]
 
 
-def _rejection(shot: Shot) -> str | None:
+def rejection_reason(shot: Shot) -> str | None:
     """Why the parser refused the card, in its own words: the screen counts a refusal, the
     reviewer needs to know what caused it."""
     at = shot.text.find(CARD_DELIMITER)
@@ -393,7 +393,7 @@ def _rejection(shot: Shot) -> str | None:
             shot.text[at + len(CARD_DELIMITER) :],
             shot.source,
             LANGUAGES[shot.lang],
-            unit_intent=_unit_intent(shot),
+            unit_intent=asks_for_unit(shot),
             context=shot.context,
             target=TARGET_NAME,
         )

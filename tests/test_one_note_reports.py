@@ -12,7 +12,7 @@ from one_note.fixtures import (
 from one_note.follow_up_cases import FOLLOW_UP_CASES, sentence_entries
 from one_note.languages import LANGUAGES
 from one_note.metrics import score
-from one_note.recordings import _deep_translation_profile, append, read_follow_up
+from one_note.recordings import deep_translation_profile, append, read_follow_up
 from one_note.reports import report
 from one_note.running import click_jobs
 from one_note.shots import Shot, prompt_fingerprint, prompt_for
@@ -304,7 +304,7 @@ def test_sentence_deep_translation_report_screens_the_recorded_article(tmp_path,
     [shot] = [shot for shot in deep_translation_shots() if shot.lang == "de"]
     entry = sentence_entries()["de-deep"]
     shot.text = entry["detail"]
-    profile = _deep_translation_profile(out, [], create=True)
+    profile = deep_translation_profile(out, [], create=True)
     shot.prompt_hash = prompt_fingerprint(shot)
     shot.answered_by = profile["alias"]
     append(out, score(shot))

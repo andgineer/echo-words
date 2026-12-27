@@ -6,9 +6,9 @@ from pathlib import Path
 from echo_words.answer_parser import parse_attestation
 
 from one_note.fixtures import attestation_id
-from one_note.gates import _withheld_in_production, click_success
+from one_note.gates import withheld_in_production, click_success
 from one_note.metrics import judgement_refused
-from one_note.packets import _review_item
+from one_note.packets import review_item
 from one_note.shots import Shot
 from one_note.tier_cases import (
     ATTESTED_BY_ID,
@@ -33,12 +33,12 @@ def review_packet(
     expected_rows.extend(
         row for row in current.values() if row.kind == "correction"
     )
-    withheld = _withheld_in_production(list(current.values()))
+    withheld = withheld_in_production(list(current.values()))
     for expected_shot in expected_rows:
         shot = current.get(expected_shot.shot_id)
         if shot is None:
             items.append(
-                _review_item(
+                review_item(
                     expected_shot,
                     {"provider_miss"},
                     expected={"attempt": "current prompt hash"},
@@ -161,7 +161,7 @@ def review_packet(
             actual["suggestion"] = shot.payload.get("suggestion")
             actual["success"] = shot.metrics.get("typo_success")
         if categories:
-            items.append(_review_item(shot, categories, expected=expected, actual=actual))
+            items.append(review_item(shot, categories, expected=expected, actual=actual))
     expected_ids = {shot.shot_id for shot in expected_rows}
     attempted = expected_ids & set(current)
     return {

@@ -54,7 +54,7 @@ TYPED_CLASSES = {
     COMMA_GUARD: "clause or free combination with a comma between its words",
 }
 TEXT_CLASSES = frozenset({SITUATION_GUARD, FREE_GUARD, COMMA_GUARD})
-_QUOTATION_MARKS = '"„“”«»'
+QUOTATION_MARKS = '"„“”«»'
 
 
 def has_word_comma(text: str) -> bool:
@@ -65,7 +65,7 @@ def has_word_comma(text: str) -> bool:
 
 def closing_mark(typed: str) -> str:
     """The mark a submission closes on, read past any quotation marks around it."""
-    inner = typed.strip().rstrip(_QUOTATION_MARKS + "'‚‘’")
+    inner = typed.strip().rstrip(QUOTATION_MARKS + "'‚‘’")
     return inner[-1] if inner and not inner[-1].isalnum() else ""
 
 

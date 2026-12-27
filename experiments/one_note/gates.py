@@ -2,7 +2,7 @@
 
 from echo_words.answer_parser import parse_attestation
 
-from one_note.derived_shots import _correction_wording
+from one_note.derived_shots import correction_wording
 from one_note.fixtures import (
     attestation_ids_for_tier,
     attested_ids_for_tier,
@@ -19,9 +19,6 @@ from one_note.metrics import attested_carded, complete, judgement_refused
 from one_note.shots import REVERSE_KIND, Shot
 from one_note.tier_cases import ATTESTED_BY_ID, CLICK_IDS, EXPRESSION_IDS
 
-INITIAL_FIXTURES = 157
-VERDICT_FIXTURES_TOTAL = 122
-TEXT_FIXTURES = 26
 BARE_FIXTURES = 9
 REGISTERED_UNITS = 22
 CLICK_FIXTURES = 6
@@ -46,7 +43,7 @@ MIN_REVERSE_USABLE = 61
 MAX_REVERSE_VERDICT_MISSES = 0.1
 
 
-def _withheld_in_production(rows: list[Shot]) -> set[str]:
+def withheld_in_production(rows: list[Shot]) -> set[str]:
     """The fixtures whose answer never reaches a reader, read exactly as production
     decides it: the judgement refused the submission, and where the answer replaced
     that submission with a correction, the second judgement refused that one too."""
@@ -59,7 +56,7 @@ def _withheld_in_production(rows: list[Shot]) -> set[str]:
         answer = by_id.get(shot_id)
         overruled = (
             answer is not None
-            and bool(_correction_wording(answer))
+            and bool(correction_wording(answer))
             and not judgement_refused(by_id.get(correction_id(shot_id)))
         )
         if not overruled:
@@ -126,7 +123,7 @@ def offer_outcome(rows: dict[str, Shot], slug: str) -> str:
     article = rows.get(offer_article_id(slug))
     if article is None or article.metrics.get("word_relation") != "typo":
         return "offered"
-    if not _correction_wording(article):
+    if not correction_wording(article):
         return "misspelling"
     second = rows.get(offer_correction_id(slug))
     if second is None or parse_attestation(second.text) is None:
@@ -199,7 +196,7 @@ def quality_counts(
     wordlist_rows = [row for row in initial_rows if row.kind == "wordlist"]
     attested_rows = [row for row in initial_rows if row.kind == "attested"]
     cyrillic_rows = [row for row in initial_rows if row.kind == "cyrillic"]
-    withheld = _withheld_in_production([*initial_rows, *corrections])
+    withheld = withheld_in_production([*initial_rows, *corrections])
     actual_text_rows = [
         row
         for row in text_rows
@@ -409,7 +406,7 @@ def deterministic_gates(  # noqa: PLR0913 - the screen's inputs, and every arm o
         for row in accepted_context
         if row.metrics.get("actual_kind") == "unit"
     ]
-    withheld = _withheld_in_production([*initial_rows, *corrections])
+    withheld = withheld_in_production([*initial_rows, *corrections])
     # A withheld misspelling is carded by nothing in production, so there is no card
     # here for the contract to hold to a spelling — the carve-out excuses none that is
     # made.

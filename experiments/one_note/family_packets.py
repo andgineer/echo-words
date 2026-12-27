@@ -26,14 +26,14 @@ from one_note.follow_up_cases import (
 )
 from one_note.gates import offer_outcome
 from one_note.languages import LANGUAGES, TARGET_NAME
-from one_note.packets import _extra_packet, _review_item
+from one_note.packets import extra_packet, review_item
 from one_note.shots import FOLLOW_UP_KIND, REVERSE_KIND, SENTENCE_FOLLOW_UP_KIND, Shot, prompt_for
 from one_note.typed_cases import (
     INNER_COMMA,
     TYPED_BY_ID,
     TYPED_CLASSES,
     WHOLE_TEXT_CHIP_BY_ID,
-    _QUOTATION_MARKS,
+    QUOTATION_MARKS,
     closing_mark,
     has_word_comma,
 )
@@ -60,7 +60,7 @@ def reverse_review_packet(
         shot = rows.get(expected_shot.shot_id)
         if shot is None:
             items.append(
-                _review_item(expected_shot, {"provider_miss"}, expected=expected, actual={"attempt": "missing"}),
+                review_item(expected_shot, {"provider_miss"}, expected=expected, actual={"attempt": "missing"}),
             )
             continue
         categories = {REVERSE_KIND}
@@ -82,7 +82,7 @@ def reverse_review_packet(
             "first_expected": shot.metrics.get("first_expected"),
             "read_as_expected": shot.metrics.get("read_as_expected"),
         }
-        items.append(_review_item(shot, categories, expected=expected, actual=actual))
+        items.append(review_item(shot, categories, expected=expected, actual=actual))
     for slug, word in OFFER_WORDS:
         judgement = rows.get(offer_id(slug))
         article = rows.get(offer_article_id(slug))
@@ -174,10 +174,10 @@ def follow_up_review_packet(
             item["categories"] = ["follow_up"] if row.metrics.get("answered") else ["provider_miss"]
             item["actual"] = {"answered_by": row.answered_by, "error": row.error, "reply": row.text}
         items.append(item)
-    return _extra_packet(kind, rows, frozenset(case.shot_id for case in cases), items)
+    return extra_packet(kind, rows, frozenset(case.shot_id for case in cases), items)
 
 
-def _whole_text_chips(shot: Shot) -> list[dict[str, object]]:
+def offered_chips(shot: Shot) -> list[dict[str, object]]:
     """The chips a text answer offers, and whether a tap on each is a bare lookup."""
     language = LANGUAGES[shot.lang]
     parsed = extract_answer(shot.text, shot.source, language)
@@ -200,7 +200,7 @@ def _branch_actual(shot: Shot) -> dict[str, object]:
         "payload_kind": shot.payload.get("kind"),
     }
     if shot.metrics.get("actual_kind") == "text":
-        actual["chips"] = _whole_text_chips(shot)
+        actual["chips"] = offered_chips(shot)
     return actual
 
 
@@ -228,7 +228,7 @@ def headword_quoted(shot: Shot) -> bool:
     if shot.payload.get("kind") != "unit" or not isinstance(word, str) or not word.strip():
         return False
     word = word.strip()
-    return word[0] in _QUOTATION_MARKS or word[-1] in _QUOTATION_MARKS
+    return word[0] in QUOTATION_MARKS or word[-1] in QUOTATION_MARKS
 
 
 def _availability_categories(shot: Shot, category: str) -> set[str]:
@@ -240,7 +240,7 @@ def _availability_categories(shot: Shot, category: str) -> set[str]:
     return categories
 
 
-def _judged(row: Shot | None) -> dict[str, object] | str:
+def judgement_view(row: Shot | None) -> dict[str, object] | str:
     """What the judgement a tap asks beside its article said, where this directory asked it."""
     if row is None:
         return "not asked"
@@ -276,12 +276,12 @@ def whole_text_review_packet(
                 "the translations and each example sentence as a card front"
             ),
         }
-        judged = _judged(judgements.get(attestation_id(expected_shot.shot_id)))
+        judged = judgement_view(judgements.get(attestation_id(expected_shot.shot_id)))
         if judged != "not asked":
             expected["judgement"] = "used: a refusal ends the tap with no card"
         if shot is None:
             items.append(
-                _review_item(
+                review_item(
                     expected_shot,
                     {"provider_miss"},
                     expected=expected,
@@ -293,8 +293,8 @@ def whole_text_review_packet(
         actual = _branch_actual(shot)
         if judged != "not asked":
             actual["judgement"] = judged
-        items.append(_review_item(shot, categories, expected=expected, actual=actual))
-    return _extra_packet("whole-text", rows, asked, items)
+        items.append(review_item(shot, categories, expected=expected, actual=actual))
+    return extra_packet("whole-text", rows, asked, items)
 
 
 def typed_review_packet(rows: dict[str, Shot], asked: frozenset[str]) -> dict[str, object]:
@@ -318,7 +318,7 @@ def typed_review_packet(rows: dict[str, Shot], asked: frozenset[str]) -> dict[st
             expected["headword_comma"] = "kept"
         if shot is None:
             items.append(
-                _review_item(
+                review_item(
                     expected_shot,
                     {"provider_miss"},
                     expected=expected,
@@ -334,8 +334,8 @@ def typed_review_packet(rows: dict[str, Shot], asked: frozenset[str]) -> dict[st
             actual["headword_mark"] = headword_mark(shot)
         if headword_comma(shot):
             actual["headword_comma"] = headword_comma(shot)
-        items.append(_review_item(shot, categories, expected=expected, actual=actual))
-    return _extra_packet("typed", rows, asked, items)
+        items.append(review_item(shot, categories, expected=expected, actual=actual))
+    return extra_packet("typed", rows, asked, items)
 
 
 def article_review_packet(rows: dict[str, Shot], asked: frozenset[str]) -> dict[str, object]:
@@ -363,7 +363,7 @@ def article_review_packet(rows: dict[str, Shot], asked: frozenset[str]) -> dict[
         shot = rows.get(expected_shot.shot_id)
         if shot is None:
             items.append(
-                _review_item(
+                review_item(
                     expected_shot,
                     {"provider_miss"},
                     expected=expected,
@@ -385,5 +385,5 @@ def article_review_packet(rows: dict[str, Shot], asked: frozenset[str]) -> dict[
             "rejection": shot.metrics.get("rejection"),
             "context_sense": shot.payload.get("context_sense"),
         }
-        items.append(_review_item(shot, categories, expected=expected, actual=actual))
-    return _extra_packet("articles", rows, asked, items)
+        items.append(review_item(shot, categories, expected=expected, actual=actual))
+    return extra_packet("articles", rows, asked, items)

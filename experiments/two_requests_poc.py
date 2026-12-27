@@ -40,11 +40,11 @@ from one_note.shots import (  # noqa: E402
     ARTICLE_KIND,
     WHOLE_CHIP_KIND,
     Shot,
-    _unit_intent,
+    asks_for_unit,
     prompt_fingerprint,
     prompt_for,
 )
-from one_note.unit_metrics import _rejection  # noqa: E402
+from one_note.unit_metrics import rejection_reason  # noqa: E402
 from backend_bench import Pacer, drain, load_keys, log  # noqa: E402
 from echo_words.anki_notes import card_fields  # noqa: E402
 from echo_words.card import ParsedText, ParsedUnit  # noqa: E402
@@ -251,7 +251,7 @@ def _typed(shot: Shot) -> bool:
 
 
 def _request(shot: Shot, verb_unit: str, verb_open: str) -> str:
-    if _unit_intent(shot):
+    if asks_for_unit(shot):
         line = f'{verb_unit}: "{shot.source}"'
         return f'{line}\nContext: "{shot.context}"' if shot.context else line
     return f'{verb_open}: "{shot.source}"'
@@ -260,7 +260,7 @@ def _request(shot: Shot, verb_unit: str, verb_open: str) -> str:
 def card_prompt(shot: Shot) -> str:
     language = LANGUAGES[shot.lang]
     typed = _typed(shot)
-    template = _CARD_SELECTED_PROMPT if _unit_intent(shot) else _CARD_OPEN_PROMPT
+    template = _CARD_SELECTED_PROMPT if asks_for_unit(shot) else _CARD_OPEN_PROMPT
     return template.format(
         source_lang=language.name,
         target_lang=TARGET_NAME,
@@ -293,7 +293,7 @@ def card_prompt(shot: Shot) -> str:
 
 def explanation_prompt(shot: Shot) -> str:
     language = LANGUAGES[shot.lang]
-    template = _EXPLAIN_SELECTED_PROMPT if _unit_intent(shot) else _EXPLAIN_OPEN_PROMPT
+    template = _EXPLAIN_SELECTED_PROMPT if asks_for_unit(shot) else _EXPLAIN_OPEN_PROMPT
     return template.format(
         source_lang=language.name,
         target_lang=TARGET_NAME,
@@ -321,7 +321,7 @@ def assert_baseline_parameters() -> None:
             shot.source,
             TARGET_NAME,
             context=shot.context,
-            unit_intent=_unit_intent(shot),
+            unit_intent=asks_for_unit(shot),
             typed=_typed(shot),
         )
         if rebuilt != prompt_for(shot):
@@ -347,12 +347,12 @@ def render(out: Path) -> None:
         (out / f"prompt-{shot_id}-baseline.txt").write_text(baseline + "\n", encoding="utf-8")
         lines.append(
             f"{shot_id} ({shot.source!r}, "
-            f"{'selected-unit' if _unit_intent(shot) else 'open'} prompt): "
+            f"{'selected-unit' if asks_for_unit(shot) else 'open'} prompt): "
             f"baseline {words(baseline)} words, card {words(card)} "
             f"({words(card) / words(baseline):.0%}), explanation {words(explanation)} "
             f"({words(explanation) / words(baseline):.0%})",
         )
-    counts = Counter(_unit_intent(shot) for shot in by_id.values())
+    counts = Counter(asks_for_unit(shot) for shot in by_id.values())
     lines.append(
         f"fixtures: {len(by_id)} ({counts[True]} on the selected-unit prompt, "
         f"{counts[False]} on the open prompt)",
@@ -418,7 +418,7 @@ def parse_card(shot: Shot, text: str):
         f"{CARD_DELIMITER}\n{text}",
         shot.source,
         LANGUAGES[shot.lang],
-        unit_intent=_unit_intent(shot),
+        unit_intent=asks_for_unit(shot),
         context=shot.context,
         target=TARGET_NAME,
     )
@@ -529,7 +529,7 @@ def parsed_of(row: Shot):
         row.text,
         row.source,
         LANGUAGES[row.lang],
-        unit_intent=_unit_intent(row),
+        unit_intent=asks_for_unit(row),
         context=row.context,
         target=TARGET_NAME,
     )
@@ -548,7 +548,7 @@ def card_view(row: Shot) -> dict[str, object]:
             ],
         }
     if not isinstance(parsed, ParsedUnit):
-        return {"kind": None, "rejection": _rejection(row)}
+        return {"kind": None, "rejection": rejection_reason(row)}
     note = parsed.note
     view: dict[str, object] = {
         "kind": "unit",
@@ -711,13 +711,13 @@ def report(out: Path, baseline_dir: Path) -> None:  # noqa: C901, PLR0912, PLR09
     say(f"  split card refused by the parser        {len(card_fail)}  {', '.join(card_fail)}")
     for shot, _b, _s, card_call, *_ in ready:
         if shot.shot_id in card_fail:
-            say(f"    {shot.shot_id}: {_rejection(replace(shot, text=CARD_DELIMITER + chr(10) + card_call.text))}")
+            say(f"    {shot.shot_id}: {rejection_reason(replace(shot, text=CARD_DELIMITER + chr(10) + card_call.text))}")
     by_id = {shot.shot_id: shot for shot in shots}
     # Resume re-asks a refused card, so the held answer hides a refusal the app would show.
     for call in attempts:
         shot = by_id.get(call.shot_id)
         if call.request == "card" and call.text and shot and parse_card(shot, call.text) is None:
-            reason = _rejection(replace(shot, text=CARD_DELIMITER + "\n" + call.text))
+            reason = rejection_reason(replace(shot, text=CARD_DELIMITER + "\n" + call.text))
             say(f"  split card refused on an earlier attempt, re-asked: {call.shot_id}: {reason}")
     say(f"  split explanation empty                 {len(expl_empty)}  {', '.join(expl_empty)}")
     say(f"  split explanation format violations     {len(expl_format)}  {', '.join(expl_format)}")
@@ -781,7 +781,7 @@ def report(out: Path, baseline_dir: Path) -> None:  # noqa: C901, PLR0912, PLR09
                 "language": shot.lang,
                 "submitted": shot.source,
                 "context": shot.context,
-                "prompt": "selected unit" if _unit_intent(shot) else "open",
+                "prompt": "selected unit" if asks_for_unit(shot) else "open",
                 "expected_kind": shot.expected_kind,
                 "expected_card": ARTICLE_BY_ID[shot.shot_id].carded
                 if shot.kind == ARTICLE_KIND

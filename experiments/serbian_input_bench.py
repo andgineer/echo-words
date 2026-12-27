@@ -27,7 +27,7 @@ from one_note.derived_shots import correction_shots, offer_correction_shots
 from one_note.fixtures import initial_jobs_for_tier, offer_shots
 from one_note.gates import offer_outcome
 from one_note.metrics import complete, judgement_refused
-from one_note.recordings import _select_canonical, read_attempts
+from one_note.recordings import select_canonical, read_attempts
 from one_note.running import pending, run_batch
 from one_note.shots import JUDGEMENT_KINDS, Shot, assert_no_prompt_drift
 from llmbroker import AsyncBroker
@@ -83,7 +83,7 @@ def jobs(arm: str) -> list[Shot]:
 
 
 def answers(out: Path, arm: str, wanted: list[Shot]) -> dict[str, Shot]:
-    return _select_canonical(read_attempts(out / arm), {s.shot_id: s for s in wanted})
+    return select_canonical(read_attempts(out / arm), {s.shot_id: s for s in wanted})
 
 
 def second_judgements(out: Path, arm: str) -> list[Shot]:

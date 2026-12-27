@@ -29,12 +29,12 @@ from one_note.shots import (
     LANGUAGE_KIND,
     REVERSE_KIND,
     Shot,
-    _unit_intent,
+    asks_for_unit,
 )
 from one_note.text_metrics import (
-    _first_lookup_exact,
-    _raw_payload,
-    _recoverable,
+    first_lookup_exact,
+    raw_payload,
+    recoverable,
     coverage,
     raw_combinations,
 )
@@ -44,7 +44,7 @@ from one_note.tier_cases import (
     EXPECTED_UNIT_OVERRIDES,
     NO_COMBINATION_SHOTS,
 )
-from one_note.unit_metrics import _raw_sentence_issues, article_metrics, vocab_metrics
+from one_note.unit_metrics import sentence_issues, article_metrics, vocab_metrics
 
 _ALLOWED_TAGS = {"b", "i", "table", "tr", "td"}
 _BOLD_START = re.compile(r"^<b>[^<]+</b>")
@@ -175,7 +175,7 @@ def score(shot: Shot) -> Shot:
         return score_reverse(shot)
     if shot.kind == LANGUAGE_KIND:
         target = LANGUAGE_BY_ID[shot.shot_id].target
-        shot.payload, _raw_error = _raw_payload(shot.text)
+        shot.payload, _raw_error = raw_payload(shot.text)
         shot.metrics = {
             "answered": bool(shot.text) and not shot.error,
             "card_block": CARD_DELIMITER in shot.text,
@@ -186,8 +186,8 @@ def score(shot: Shot) -> Shot:
     if shot.shot_id in EXPECTED_UNIT_OVERRIDES:
         shot.expected_kind = "unit"
     analysis, _raw = split_answer(shot.text)
-    shot.payload, raw_error = _raw_payload(shot.text)
-    unit_intent = _unit_intent(shot)
+    shot.payload, raw_error = raw_payload(shot.text)
+    unit_intent = asks_for_unit(shot)
     parsed = extract_answer(
         shot.text,
         shot.source,
@@ -213,7 +213,7 @@ def score(shot: Shot) -> Shot:
     article_unit = bool(_BOLD_START.match(analysis.strip()))
     within_answer_bound = len(shot.text) <= MAX_COMPLETE_ANSWER_CHARS
     sanitized_analysis = sanitize_html(analysis)
-    raw_sentence_issues = _raw_sentence_issues(shot) if shot.payload.get("kind") == "unit" else []
+    raw_sentence_issues = sentence_issues(shot) if shot.payload.get("kind") == "unit" else []
     common = {
         "answered": bool(shot.text) and not shot.error,
         "raw_parse_error": raw_error,
@@ -272,8 +272,8 @@ def score(shot: Shot) -> Shot:
             "no_card_fields": not (
                 {"word", "meanings", "segments"} & set(shot.payload)
             ),
-            "recoverable": _recoverable(shot),
-            "first_lookup_exact": _first_lookup_exact(shot),
+            "recoverable": recoverable(shot),
+            "first_lookup_exact": first_lookup_exact(shot),
         }
     elif isinstance(semantic_parsed, ParsedUnit):
         shot.metrics = {

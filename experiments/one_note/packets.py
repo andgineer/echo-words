@@ -6,7 +6,7 @@ from pathlib import Path
 from one_note.shots import Shot
 
 
-def _extra_packet(tier: str, rows: dict[str, Shot], expected_ids: frozenset[str], items: list) -> dict:
+def extra_packet(tier: str, rows: dict[str, Shot], expected_ids: frozenset[str], items: list) -> dict:
     return {
         "screen": {},
         "tier": tier,
@@ -22,7 +22,7 @@ def _extra_packet(tier: str, rows: dict[str, Shot], expected_ids: frozenset[str]
     }
 
 
-def _write_extra_packet(out: Path, name: str, packet: dict[str, object]) -> None:
+def write_extra_packet(out: Path, name: str, packet: dict[str, object]) -> None:
     path = out / f"review-packet-{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(packet, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -30,7 +30,7 @@ def _write_extra_packet(out: Path, name: str, packet: dict[str, object]) -> None
     print("AUTOMATED SCREEN ONLY — semantic acceptance is not auto-proven.\n")
 
 
-def _review_item(
+def review_item(
     shot: Shot,
     categories: set[str],
     *,

@@ -11,8 +11,8 @@ from reverse_items import OFFER_WORDS
 
 from one_note.article_cases import ARTICLE_CASES, ARTICLE_IDS
 from one_note.family_packets import (
-    _judged,
-    _whole_text_chips,
+    judgement_view,
+    offered_chips,
     article_review_packet,
     follow_up_review_packet,
     headword_comma,
@@ -30,10 +30,10 @@ from one_note.follow_up_cases import (
 )
 from one_note.gates import REVERSE_FIXTURES, offer_outcome, reverse_counts, reverse_gates
 from one_note.languages import TARGET_NAME
-from one_note.packets import _extra_packet, _write_extra_packet
+from one_note.packets import extra_packet, write_extra_packet
 from one_note.recordings import (
-    _deep_translation_profile,
-    _select_canonical,
+    deep_translation_profile,
+    select_canonical,
     read,
     read_follow_up,
     read_reverse,
@@ -141,13 +141,13 @@ def report_follow_up(out: Path, attempts: list[Shot], *, sentence: bool = False)
         row = rows.get(case.shot_id)
         state = "missing" if row is None else f"{row.answered_by or '?'}, {len(row.text)} chars"
         print(f"  {case.shot_id:<36} {case.requirement:<12} {state}")
-    _write_extra_packet(out, kind, follow_up_review_packet(rows, sentence=sentence))
+    write_extra_packet(out, kind, follow_up_review_packet(rows, sentence=sentence))
 
 
 def report_deep_translation(out: Path, attempts: list[Shot]) -> None:
-    profile = _deep_translation_profile(out, attempts)
+    profile = deep_translation_profile(out, attempts)
     jobs = {shot.shot_id: shot for shot in deep_translation_shots()}
-    rows = _select_canonical(attempts, jobs)
+    rows = select_canonical(attempts, jobs)
     ids = frozenset(jobs)
     print("DEEP TRANSLATION — AUTOMATED SCREEN")
     _print_availability(rows, attempts, ids, asked_here(ids, attempts))
@@ -177,9 +177,9 @@ def report_deep_translation(out: Path, attempts: list[Shot]) -> None:
             } if row else {"attempt": "missing"},
         })
         print(f"  {shot_id:<30} {', '.join(categories) or 'answered'}")
-    packet = _extra_packet(DEEP_TRANSLATION_KIND, rows, ids, items)
+    packet = extra_packet(DEEP_TRANSLATION_KIND, rows, ids, items)
     packet["profile"] = profile
-    _write_extra_packet(out, DEEP_TRANSLATION_KIND, packet)
+    write_extra_packet(out, DEEP_TRANSLATION_KIND, packet)
 
 
 def asked_here(ids: frozenset[str], attempts: list[Shot]) -> frozenset[str]:
@@ -235,7 +235,7 @@ def report_whole_text(out: Path, attempts: list[Shot]) -> None:
             print(f"  {case.shot_id:<28} missing")
             continue
         fronts = row.metrics.get("card_fronts") or ["", "", "", ""]
-        judged = _judged(judgements.get(attestation_id(case.shot_id)))
+        judged = judgement_view(judgements.get(attestation_id(case.shot_id)))
         print(
             f"  {case.shot_id:<28} {row.answered_by or '?'}: "
             f"{row.metrics.get('actual_kind')}, carded {bool(row.metrics.get('four_cards_ready'))}"
@@ -244,7 +244,7 @@ def report_whole_text(out: Path, attempts: list[Shot]) -> None:
         )
         if row.metrics.get("four_cards_ready"):
             print(f"      front {fronts[2]}")
-    _write_extra_packet(out, "whole-text", whole_text_review_packet(rows, asked, judgements))
+    write_extra_packet(out, "whole-text", whole_text_review_packet(rows, asked, judgements))
 
 
 def report_typed(out: Path, attempts: list[Shot]) -> None:
@@ -285,7 +285,7 @@ def report_typed(out: Path, attempts: list[Shot]) -> None:
             detail = f", headword {row.payload.get('word')!r}" + (f" (mark {kept})" if kept else "")
             detail += f", carded {carded}"
         elif kind == "text":
-            detail = f", chips {[item['chip'] for item in _whole_text_chips(row)]}"
+            detail = f", chips {[item['chip'] for item in offered_chips(row)]}"
         elif row.payload:
             detail = f", payload kind {row.payload.get('kind')!r}, headword {row.payload.get('word')!r}"
         print(
@@ -315,7 +315,7 @@ def report_typed(out: Path, attempts: list[Shot]) -> None:
             f"  {'a comma between its words kept':<44} "
             f"{sum(comma == 'kept' for comma in scored)}/{len(scored)} headwords, {len(inner)} fixtures",
         )
-    _write_extra_packet(out, "typed", typed_review_packet(rows, asked))
+    write_extra_packet(out, "typed", typed_review_packet(rows, asked))
 
 
 def report_articles(out: Path, attempts: list[Shot]) -> None:
@@ -367,4 +367,4 @@ def report_articles(out: Path, attempts: list[Shot]) -> None:
             f"        headword {row.payload.get('word')!r}, citations {row.metrics.get('citations')}, "
             f"translations {row.metrics.get('card_translations')}",
         )
-    _write_extra_packet(out, "articles", article_review_packet(rows, asked))
+    write_extra_packet(out, "articles", article_review_packet(rows, asked))

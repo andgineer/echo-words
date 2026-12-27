@@ -91,7 +91,7 @@ class Shot:
     exchanges: list[dict] = field(default_factory=list)
 
 
-def _unit_intent(shot: Shot) -> bool:
+def asks_for_unit(shot: Shot) -> bool:
     # What the submit box sends: a one-word submission is forced to the unit branch
     # there, so an attested shot — every one of them a single word — has to carry the
     # same instruction. Measuring it on the open-branch prompt would measure a prompt
@@ -118,7 +118,7 @@ def prompt_for(shot: Shot) -> str:
             LANGUAGES[shot.lang],
             shot.source,
             LANGUAGE_BY_ID[shot.shot_id].target,
-            unit_intent=_unit_intent(shot),
+            unit_intent=asks_for_unit(shot),
             typed=True,
         )
     return build_prompt(
@@ -126,7 +126,7 @@ def prompt_for(shot: Shot) -> str:
         shot.source,
         TARGET_NAME,
         context=shot.context,
-        unit_intent=_unit_intent(shot),
+        unit_intent=asks_for_unit(shot),
         # A chip comes from the app's own answer; everything else the reader typed.
         typed=shot.kind not in {"context", WHOLE_CHIP_KIND}
         and not (shot.kind == ARTICLE_KIND and shot.context),

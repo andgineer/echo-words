@@ -21,7 +21,7 @@ from backend_bench import load_keys
 from one_note.fixtures import language_shots
 from one_note.languages import LANGUAGES
 from one_note.metrics import complete
-from one_note.recordings import _select_canonical, read_attempts
+from one_note.recordings import select_canonical, read_attempts
 from one_note.running import pending, run_batch
 from one_note.shots import Shot, assert_no_prompt_drift, language_id
 from language_items import LANGUAGE_CASES
@@ -30,7 +30,7 @@ from llmbroker import AsyncBroker
 
 def answers(out: Path) -> dict[str, Shot]:
     jobs = {shot.shot_id: shot for shot in language_shots()}
-    return _select_canonical(read_attempts(out), jobs)
+    return select_canonical(read_attempts(out), jobs)
 
 
 async def run(out: Path) -> None:

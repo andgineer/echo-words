@@ -166,4 +166,4 @@ ARTICLE_CASES = (
 )
 ARTICLE_BY_ID = {case.shot_id: case for case in ARTICLE_CASES}
 ARTICLE_IDS = frozenset(ARTICLE_BY_ID)
-_ARTICLE_BEFORE = re.compile(r"(?<!\w)(?:der|die|das|dem|den|des)\s+(\w+)", re.IGNORECASE)
+ARTICLE_BEFORE = re.compile(r"(?<!\w)(?:der|die|das|dem|den|des)\s+(\w+)", re.IGNORECASE)

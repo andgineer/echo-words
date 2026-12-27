@@ -10,7 +10,6 @@ from echo_words.scripts import fold_for_match
 
 REPO = Path(__file__).resolve().parent.parent.parent
 
-TARGET_CODE = "ru"
 TARGET_NAME = "Russian"
 
 

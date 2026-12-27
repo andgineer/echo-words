@@ -13,7 +13,7 @@ from language_items import LANGUAGE_CASES
 from reverse_items import OFFER_WORDS, REVERSE_CASES
 from unit_verdict_bench import FIXTURES as VERDICT_FIXTURES
 
-from one_note.article_cases import ARTICLE_CASES, _ARTICLE_BEFORE
+from one_note.article_cases import ARTICLE_CASES, ARTICLE_BEFORE
 from one_note.follow_up_cases import (
     DEEP_TRANSLATION_EXPECTATIONS,
     FOLLOW_UP_CASES,
@@ -262,7 +262,7 @@ def article_shots() -> list[Shot]:
         if case.context:
             if not unit_context(case.context, case.submitted, language):
                 raise RuntimeError(f"{case.shot_id} carries no context the app would keep")
-            told = [match.group(1) for match in _ARTICLE_BEFORE.finditer(case.context)]
+            told = [match.group(1) for match in ARTICLE_BEFORE.finditer(case.context)]
             if case.submitted in told:
                 raise RuntimeError(f"{case.shot_id} hands the article over in its sentence")
     return [
@@ -462,7 +462,7 @@ def offer_shots() -> list[Shot]:
     return rows
 
 
-def _follow_up_shot(case: FollowUpCase, exchanges: list[dict]) -> Shot:
+def follow_up_shot(case: FollowUpCase, exchanges: list[dict]) -> Shot:
     sentence = case.shot_id in SENTENCE_FOLLOW_UP_BY_ID
     kind = SENTENCE_FOLLOW_UP_KIND if sentence else FOLLOW_UP_KIND
     entries = sentence_entries() if sentence else follow_up_entries()
@@ -471,7 +471,7 @@ def _follow_up_shot(case: FollowUpCase, exchanges: list[dict]) -> Shot:
 
 
 def follow_up_first_turns(cases: tuple[FollowUpCase, ...] = FOLLOW_UP_CASES) -> list[Shot]:
-    return [_follow_up_shot(case, []) for case in cases if not case.follows]
+    return [follow_up_shot(case, []) for case in cases if not case.follows]
 
 
 def deep_translation_shots() -> list[Shot]:

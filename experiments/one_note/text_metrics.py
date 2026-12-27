@@ -25,7 +25,7 @@ MIN_SHARED_WORDS = 2
 MAX_BOUNDARY_DRIFT = 1
 
 
-def _raw_payload(text: str) -> tuple[dict, str | None]:
+def raw_payload(text: str) -> tuple[dict, str | None]:
     _analysis, raw = split_answer(text)
     value, error = parse_json_object(raw)
     return value or {}, error
@@ -91,7 +91,7 @@ def coverage(shot: Shot, parsed: ParsedText) -> dict:
         if normalize(token) in FUNCTION_WORDS[shot.lang]
     }
     expected = EXPECTED_SURFACE_GROUPS.get(shot.shot_id, ())
-    combination_labels = _filled_combination_labels(shot)
+    combination_labels = filled_combination_labels(shot)
     lookups = [tokens(item.get("label", ""), shot.lang) for item in raw_combinations(shot)]
     expected_lookups = EXPECTED_LOOKUPS.get(shot.shot_id, ())
     registered = _registered_unit_matches(
@@ -141,7 +141,7 @@ def _lookup_named(wanted: list[str], returned: list[list[str]]) -> bool:
     )
 
 
-def _filled_combination_labels(shot: Shot) -> list[tuple[int, str]]:
+def filled_combination_labels(shot: Shot) -> list[tuple[int, str]]:
     tagged = []
     for index, item in enumerate(raw_combinations(shot)):
         value = dict(item)
@@ -235,21 +235,13 @@ def _registered_unit_matches(
     }
 
 
-def _registered_units_found(
-    shot: Shot,
-    expected_surfaces: tuple[tuple[str, ...], ...],
-    filled: list[tuple[int, str]],
-) -> int:
-    return int(_registered_unit_matches(shot, expected_surfaces, filled)["found"])
-
-
-def _recoverable(shot: Shot) -> bool:
+def recoverable(shot: Shot) -> bool:
     accepted = {normalize(value, shot.lang) for value in shot.accepted}
     labels = {normalize(item.get("label", ""), shot.lang) for item in raw_combinations(shot)}
     return bool(accepted & labels)
 
 
-def _first_lookup_exact(shot: Shot) -> bool:
+def first_lookup_exact(shot: Shot) -> bool:
     accepted = {normalize(value, shot.lang) for value in shot.accepted}
     items = raw_combinations(shot)
     return bool(items) and normalize(items[0].get("label", ""), shot.lang) in accepted

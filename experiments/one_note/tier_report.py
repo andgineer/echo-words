@@ -31,8 +31,8 @@ from one_note.gates import (
     usable_result,
 )
 from one_note.metrics import judgement_refused
-from one_note.recordings import _matches_canonical, read, read_arms
-from one_note.shots import Shot, _unit_intent
+from one_note.recordings import matches_canonical, read, read_arms
+from one_note.shots import Shot, asks_for_unit
 from one_note.tier_cases import ATTESTED_BY_ID, CLICK_IDS, NEIGHBOUR_BY_ID, NO_COMBINATION_SHOTS
 from one_note.tier_packet import write_review_packet
 
@@ -106,7 +106,7 @@ def report_arm(
     serbian = [row for row in rows if row.lang == "sr"]
     current = bool(rows) and all(
         (canonical := canonical_jobs.get(row.shot_id)) is not None
-        and _matches_canonical(row, canonical)
+        and matches_canonical(row, canonical)
         for row in rows
     )
     suffix = " — production prompt" if current else " — archived prompt"
@@ -262,7 +262,7 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
             len([
                 row
                 for row in current_initial
-                if _unit_intent(row) and row.kind != "attestation"
+                if asks_for_unit(row) and row.kind != "attestation"
             ]),
             "== 0",
         ),

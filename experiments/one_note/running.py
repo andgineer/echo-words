@@ -38,8 +38,8 @@ from one_note.fixtures import (
 from one_note.follow_up_cases import FOLLOW_UP_CASES, SENTENCE_FOLLOW_UP_CASES
 from one_note.metrics import complete, score
 from one_note.recordings import (
-    _deep_translation_profile,
-    _select_canonical,
+    deep_translation_profile,
+    select_canonical,
     append,
     read,
     read_attempts,
@@ -303,9 +303,9 @@ async def run_deep_translation(args, out: Path) -> None:
     if not args.paid or args.paid != settings.detail_model:
         raise SystemExit(f"Pass --paid {settings.detail_model} to measure the configured detail model.")
     attempts = [row for row in read_attempts(out) if row.kind == DEEP_TRANSLATION_KIND]
-    profile = _deep_translation_profile(out, attempts, create=True)
+    profile = deep_translation_profile(out, attempts, create=True)
     jobs = {shot.shot_id: shot for shot in deep_translation_shots()}
-    rows = _select_canonical(attempts, jobs)
+    rows = select_canonical(attempts, jobs)
     first = pending(list(jobs.values()), rows, args.resume)
     log(f"deep translation: {len(first)} paid calls to {args.paid}, params={profile['params']}")
     if not first:
