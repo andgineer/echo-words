@@ -552,6 +552,49 @@ def test_a_word_waiting_on_an_unreachable_server_is_sent_when_the_app_is_returne
         assert _articles(app) == 1
 
 
+def test_a_word_the_device_has_no_room_for_stays_in_the_field(
+    unrouted_worker_page: Page,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Browser storage runs out while a word is waiting in it. The next word cannot be
+    saved, so it must not be named as waiting: the reload would lose it. The word saved
+    before outlives the failed write, in storage as on the screen, and is still sent."""
+    page = unrouted_worker_page
+    later = "Fenster"
+    with live_app(settings, monkeypatch, handles=[FakeHandle([answer(ARTICLE)])]) as app:
+        _queue_word_out_of_reach(page, app.url)
+        page.evaluate("""() => {
+            for (let size = 1 << 20; size; size >>= 1) {
+                try {
+                    for (let at = 0; ; at += 1) {
+                        localStorage.setItem(`filler-${size}-${at}`, 'x'.repeat(size));
+                    }
+                } catch {}
+            }
+        }""")
+
+        page.locator("#word").fill(later)
+        page.get_by_role("button", name="Analyse").click()
+
+        expect(page.locator(".hint")).to_contain_text("this device has no room to save it")
+        expect(page.locator("#word")).to_have_value(later)
+        waiting = page.get_by_test_id("waiting-words")
+        expect(waiting).to_have_text(f"Waiting to send: {WORD}")
+        page.reload()
+        expect(waiting).to_have_text(f"Waiting to send: {WORD}")
+
+        page.unroute_all(behavior="ignoreErrors")
+        _leave_and_return(page)
+
+        expect(page.locator(".entry-text")).to_contain_text(
+            "the finished analysis",
+            timeout=RECONNECT_TIMEOUT_MS,
+        )
+        expect(waiting).to_have_count(0)
+        assert _articles(app) == 1
+
+
 def test_a_word_waiting_on_an_app_left_open_is_sent_once_the_server_answers(
     unrouted_worker_page: Page,
     settings: Settings,

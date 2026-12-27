@@ -13,6 +13,8 @@ export default {
   "add.queuedNoAnswer": "The server isn't answering — the word is saved and will be sent later.",
   "add.queuedAppDown": "echo-words isn't running on the server — the word is saved and will be sent later.",
   "add.queuedServerError": "The server ran into an error — the word is saved and will be sent later.",
+  "add.notSaved": "The word was not sent, and this device has no room to save it. It stays in the field — send it again later.",
+  "add.notSavedElsewhere": "“{word}” was not sent, and this device has no room to save it. Send it again later.",
   "add.waiting": "Waiting to send: {words}",
   "add.refused": "The server did not accept “{word}”: {reason}",
   "add.dismiss": "Dismiss",

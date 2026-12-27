@@ -395,6 +395,141 @@ describe("resend while words wait", () => {
   });
 });
 
+describe("storage that cannot be written", () => {
+  const QUEUE = "echo-words-resend-queue";
+  const REFUSED = "echo-words-resend-refused";
+
+  // Storage keeps what it holds and takes nothing more under the keys that are full.
+  function fill(...keys) {
+    const write = localStorage.setItem.bind(localStorage);
+    vi.stubGlobal("localStorage", {
+      getItem: (key) => localStorageBefore.getItem(key),
+      setItem: (key, value) => {
+        if (keys.includes(key)) throw new DOMException("full", "QuotaExceededError");
+        write(key, value);
+      },
+      removeItem: (key) => localStorageBefore.removeItem(key),
+      clear: () => localStorageBefore.clear(),
+    });
+  }
+
+  let localStorageBefore;
+
+  beforeEach(() => {
+    localStorageBefore = globalThis.localStorage;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const waiting = () => queuedWords.value.map((item) => item.body.word);
+  const sent = () => apiRequest.mock.calls.map(([, { body }]) => body);
+
+  it("does not queue a word it could not save, and keeps showing the saved ones", () => {
+    enqueueWord(first);
+    fill(QUEUE);
+
+    expect(enqueueWord(second)).toBe(false);
+
+    expect(waiting()).toEqual(["one"]);
+    expect(JSON.parse(localStorage.getItem(QUEUE))).toHaveLength(1);
+  });
+
+  it("still shows and sends the saved words when they cannot be written back", async () => {
+    enqueueWord(first);
+    enqueueWord(second);
+    _resetForTest();
+    fill(QUEUE);
+
+    useResendQueue();
+    expect(waiting()).toEqual(["one", "two"]);
+
+    apiRequest.mockResolvedValue({ entry_id: "accepted" });
+    expect(await flushQueue()).toBeNull();
+    expect(sent().map((body) => body.word)).toEqual(["one", "two"]);
+    expect(queuedWords.value).toEqual([]);
+  });
+
+  it("never sends again a word whose removal could not be written", async () => {
+    enqueueWord(first);
+    fill(QUEUE);
+    apiRequest.mockResolvedValue({ entry_id: "accepted" });
+    await flushQueue();
+    expect(JSON.parse(localStorage.getItem(QUEUE))).toHaveLength(1);
+
+    useResendQueue();
+    expect(waiting()).toEqual([]);
+    expect(await flushQueue()).toBeNull();
+    expect(posts()).toBe(1);
+
+    // After a reload the page no longer knows, and the server recognises the same request.
+    _resetForTest();
+    await flushQueue();
+    expect(sent()[1]).toEqual(sent()[0]);
+  });
+
+  it("gives a word saved without a request id the same one on every try", async () => {
+    localStorage.setItem(QUEUE, JSON.stringify([{ body: first, queued_at: 1 }]));
+    fill(QUEUE);
+    apiRequest.mockRejectedValueOnce(new ServerUnreachable("no-answer"));
+    await flushQueue();
+    apiRequest.mockResolvedValue({ entry_id: "accepted" });
+    await flushQueue();
+
+    expect(posts()).toBe(2);
+    expect(sent()[0].request_id).toBeTruthy();
+    expect(sent()[1].request_id).toBe(sent()[0].request_id);
+  });
+
+  it("keeps a refusal on screen and sends the rest when the refusal cannot be written", async () => {
+    enqueueWord(first);
+    enqueueWord(second);
+    fill(REFUSED);
+    apiRequest
+      .mockRejectedValueOnce(Object.assign(new Error("not a word"), { status: 400 }))
+      .mockResolvedValueOnce({ entry_id: "accepted" });
+
+    expect(await flushQueue()).toBeNull();
+
+    expect(sent().map((body) => body.word)).toEqual(["one", "two"]);
+    expect(queuedWords.value).toEqual([]);
+    useResendQueue();
+    expect(refusedWords.value).toEqual([{ word: "one", reason: "not a word" }]);
+    expect(() => dismissRefusal(0)).not.toThrow();
+    useResendQueue();
+    expect(refusedWords.value).toEqual([]);
+  });
+
+  it("takes the word sent off the queue, not the one that a reread put first", async () => {
+    enqueueWord(first);
+    enqueueWord(second);
+    let release;
+    apiRequest.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    const flushing = flushQueue();
+    await vi.waitFor(() => expect(posts()).toBe(1));
+    // Another tab sent the first word meanwhile, and the words screen is opened again.
+    localStorage.setItem(QUEUE, JSON.stringify([queuedWords.value[1]]));
+    useResendQueue();
+    apiRequest.mockResolvedValue({ entry_id: "accepted" });
+    release({ entry_id: "accepted" });
+    await flushing;
+
+    expect(sent().map((body) => body.word)).toEqual(["one", "two"]);
+  });
+
+  it.each(["{", "null", '"text"', "[null, 5, {}]"])("starts with nothing on unreadable data %s", (data) => {
+    localStorage.setItem(QUEUE, data);
+    localStorage.setItem(REFUSED, data);
+
+    expect(() => useResendQueue()).not.toThrow();
+
+    expect(queuedWords.value).toEqual([]);
+    expect(refusedWords.value).toEqual([]);
+    expect(enqueueWord(first)).toBe(true);
+  });
+});
+
 describe("refused words", () => {
   const LATIN = "“English” needs the Latin script.";
   const met = [

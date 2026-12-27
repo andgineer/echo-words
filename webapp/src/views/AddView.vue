@@ -13,6 +13,7 @@ import {
   isRetryableWordError,
   preview,
   submitWord,
+  unsaved,
   useResendQueue,
   withRequestId,
 } from "../composables/useResendQueue.js";
@@ -32,7 +33,7 @@ const { queuedWords, refusedWords, dismissRefusal } = useResendQueue();
 
 const emit = defineEmits(["navigate"]);
 
-const word = ref("");
+const word = ref(unsaved.field);
 const hint = ref("");
 const hintChecks = ref(false);
 let hintQueued = false;
@@ -101,6 +102,14 @@ function queuedHint(error) {
   return error instanceof ServerUnreachable ? QUEUED_HINTS[error.kind] : "add.queuedServerError";
 }
 
+// A chip's word was never in the field, and a typed one may have been typed over since,
+// so either is named in full: nothing else on the screen need hold it.
+function unsavedHint(submittedWord) {
+  return word.value.trim() === submittedWord
+    ? t("add.notSaved")
+    : t("add.notSavedElsewhere", { word: submittedWord });
+}
+
 async function refreshLanguages() {
   try {
     await loadLanguages();
@@ -116,6 +125,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  // The hint itself sends the reader to another screen, and nothing else holds the word.
+  unsaved.field = unsaved.body ? word.value : "";
   stopEventStream();
   window.removeEventListener("online", refreshLanguages);
 });
@@ -166,7 +177,7 @@ function goWith(entryId, from, to) {
 
 async function submit() {
   if (busy.value || !word.value.trim() || !selected.value) return;
-  await sendWord(word.value.trim());
+  await sendWord(word.value.trim(), { typed: true });
 }
 
 async function analyseSegment(entry, segment) {
@@ -179,20 +190,29 @@ async function analyseSegment(entry, segment) {
   });
 }
 
+// A submission storage had no room for goes out again as the same one, because its
+// first reply may only have been lost.
+function submissionOf(fields) {
+  const same = { ...fields, request_id: unsaved.body?.request_id };
+  return JSON.stringify(same) === JSON.stringify(unsaved.body)
+    ? unsaved.body
+    : withRequestId(fields);
+}
+
 async function sendWord(
   submittedWord,
-  { context = "", shape = null, lang = selected.value, lookupOnly = false } = {},
+  { context = "", shape = null, lang = selected.value, lookupOnly = false, typed = false } = {},
 ) {
   busy.value = true;
   clearHint();
   removedId.value = "";
-  const body = withRequestId({
+  const body = submissionOf({
     word: submittedWord,
     lang,
     lookup_only: lookupOnly,
+    ...(context ? { context } : {}),
+    ...(shape ? { shape } : {}),
   });
-  if (context) body.context = context;
-  if (shape) body.shape = shape;
   try {
     // Words saved during an outage go out first, so the cards keep the order they were
     // typed in; a server the first of them could not reach would not take this one.
@@ -220,16 +240,21 @@ async function sendWord(
     // the send, so the reader was left behind and is taken along here.
     const landed = entries.value.find((entry) => entry.entry_id === accepted.entry_id)?.lang;
     if (landed && landed !== lang) goWith(accepted.entry_id, lang, landed);
+    unsaved.body = null;
     word.value = "";
   } catch (e) {
     if (isRetryableWordError(e)) {
-      enqueueWord(body);
-      word.value = "";
+      const saved = enqueueWord(body);
+      unsaved.body = saved ? null : body;
+      if (saved) word.value = "";
+      // The field may have been emptied while the word was on its way.
+      else if (typed && !word.value.trim()) word.value = submittedWord;
       await nextTick();
-      hint.value = t(queuedHint(e));
+      hint.value = saved ? t(queuedHint(e)) : unsavedHint(submittedWord);
       hintChecks.value = e instanceof ServerUnreachable && e.kind !== "offline";
-      hintQueued = true;
+      hintQueued = saved;
     } else {
+      unsaved.body = null;
       hint.value = e.message;
     }
   } finally {

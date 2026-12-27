@@ -1453,6 +1453,110 @@ describe("AddView", () => {
       expect(wrapper.get(".hint").text()).toBe(LATIN);
     });
 
+    describe("with no room left to save a word", () => {
+      const EN = "The word was not sent, and this device has no room to save it. It stays in the field — send it again later.";
+      const RU = "Слово не отправлено, и на устройстве нет места, чтобы его сохранить. Оно осталось в поле — отправьте его позже.";
+
+      function outOfReachAndFull() {
+        enqueueWord({ word: "house", lang: "en", lookup_only: false });
+        const kept = globalThis.localStorage;
+        vi.stubGlobal("localStorage", {
+          getItem: (key) => kept.getItem(key),
+          setItem: () => {
+            throw new DOMException("full", "QuotaExceededError");
+          },
+          clear: () => kept.clear(),
+        });
+        apiRequest.mockImplementation(async (path) => {
+          if (path === "/api/languages") return OPTIONS;
+          throw new ServerUnreachable("no-answer");
+        });
+      }
+
+      function answering() {
+        apiRequest.mockImplementation(async (path, init) => {
+          if (path === "/api/languages") return OPTIONS;
+          return { entry_id: init.body.word, word: init.body.word, lookup_only: false };
+        });
+      }
+
+      const bodies = (word) =>
+        apiRequest.mock.calls.flatMap(([path, init]) =>
+          path === "/api/words" && init.body.word === word ? [init.body] : [],
+        );
+
+      it.each([["en", EN], ["ru", RU]])("leaves it in the field and says so (%s)", async (code, said) => {
+        locale.value = code;
+        outOfReachAndFull();
+        const wrapper = mount(AddView);
+        await flushPromises();
+
+        await wrapper.get("#word").setValue("ledig");
+        await wrapper.get(".submit").trigger("click");
+        await flushPromises();
+
+        expect(wrapper.get("#word").element.value).toBe("ledig");
+        expect(wrapper.get(".hint").text()).toContain(said);
+        // The word saved before is still waiting, and this one is not said to be.
+        expect(wrapper.get('[data-testid="waiting-words"]').text()).toContain("house");
+        expect(wrapper.get('[data-testid="waiting-words"]').text()).not.toContain("ledig");
+        wrapper.unmount();
+      });
+
+      it("still has it in the field after a look at the status screen, and sends it as the same request",
+        async () => {
+          outOfReachAndFull();
+          const left = mount(AddView);
+          await flushPromises();
+          await flushQueue();
+          apiRequest.mockImplementation(async (path) => {
+            if (path === "/api/languages") return OPTIONS;
+            throw Object.assign(new Error("Internal Server Error"), { status: 500 });
+          });
+          await left.get("#word").setValue("ledig");
+          await left.get(".submit").trigger("click");
+          await flushPromises();
+          left.unmount();
+
+          const wrapper = mount(AddView);
+          await flushPromises();
+          expect(wrapper.get("#word").element.value).toBe("ledig");
+          answering();
+          await wrapper.get(".submit").trigger("click");
+          await flushPromises();
+
+          const [lost, taken] = bodies("ledig");
+          expect(taken.request_id).toBe(lost.request_id);
+          expect(wrapper.get("#word").element.value).toBe("");
+
+          // A word sent once more after it was accepted is a submission of its own.
+          await wrapper.get("#word").setValue("ledig");
+          await wrapper.get(".submit").trigger("click");
+          await flushPromises();
+          expect(bodies("ledig")[2].request_id).not.toBe(taken.request_id);
+          wrapper.unmount();
+        });
+
+      it("names a chip's word and leaves the field and the card as they were", async () => {
+        outOfReachAndFull();
+        entries.value = [textEntry()];
+        selected.value = "de";
+        const wrapper = mount(AddView);
+        await flushPromises();
+
+        await wrapper.get("#word").setValue("something else");
+        await wrapper.get(".segment-label").trigger("click");
+        await flushPromises();
+
+        expect(wrapper.get(".hint").text()).toContain(
+          "“steht auf” was not sent, and this device has no room to save it. Send it again later.",
+        );
+        expect(wrapper.get("#word").element.value).toBe("something else");
+        expect(wrapper.get(".segment-label").element.disabled).toBe(false);
+        wrapper.unmount();
+      });
+    });
+
     it("names each waiting word by a short preview, and the whole of each in the title", async () => {
       const passage = "Er steht jeden Morgen um sechs auf und geht vor der Arbeit spazieren.";
       const another = "Wir gehen heute nach Hause.";

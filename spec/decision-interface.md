@@ -119,7 +119,12 @@ headless Anki integration, and the audio chain are interface-agnostic.
   holding back every word behind it, and its refusal stays named, with
   the reason, until the reader dismisses it: the queue sends words while
   the reader looks elsewhere, so no later action of theirs proves the
-  refusal was read. The browser cannot see why
+  refusal was read. A word is named as waiting only once storage holds it:
+  one shown on the strength of memory alone would vanish with the next
+  reload, after the reader had been told it was saved. One that does not fit
+  is therefore handed back in the input field, and sending it again repeats
+  the same submission, since the first may have arrived with only its reply
+  lost. The browser cannot see why
   the server is gone, but the ways it goes are distinguishable from the
   page: with Tailscale off the server's name does not resolve and the
   request fails at once; with Tailscale on and the VM stopped the request

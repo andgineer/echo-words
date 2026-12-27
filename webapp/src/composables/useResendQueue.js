@@ -12,34 +12,63 @@ export const RECHECK_INTERVAL_MS = 30_000;
 export const queuedWords = ref([]);
 export const refusedWords = ref([]);
 let flushing = null;
+// The last word that neither reached the server nor fitted into storage, and what the
+// field held when the words screen was left with it.
+export const unsaved = { body: null, field: "" };
 
-function loadQueue() {
+// Words this page has seen the end of. Storage that refuses to be written still lists
+// them, and they must not go out again.
+const settled = new Set();
+// The ids given to stored words that had none, so that one whose id could not be
+// written keeps it on the next read.
+const givenIds = new Map();
+// Refusals the page shows and storage does not hold.
+let refusedUnsaved = false;
+
+function store(key, value) {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    queuedWords.value = Array.isArray(saved)
-      ? saved.map((item) => ({ ...item, body: withRequestId(item.body) }))
-      : [];
-    saveQueue();
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    queuedWords.value = [];
+    return false;
   }
 }
 
-function saveQueue() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(queuedWords.value));
+// The saved list, or null when storage cannot be read or holds something else.
+function stored(key) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function identified(item) {
+  if (item.body.request_id) return item;
+  const key = JSON.stringify(item);
+  if (!givenIds.has(key)) givenIds.set(key, createRequestId());
+  return { ...item, body: { ...item.body, request_id: givenIds.get(key) } };
+}
+
+function loadQueue() {
+  const saved = stored(STORAGE_KEY);
+  if (!saved) return;
+  queuedWords.value = saved
+    .filter((item) => typeof item?.body?.word === "string")
+    .map(identified)
+    .filter((item) => !settled.has(item.body.request_id));
+  store(STORAGE_KEY, queuedWords.value);
 }
 
 function loadRefused() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(REFUSED_KEY) || "[]");
-    refusedWords.value = Array.isArray(saved) ? saved : [];
-  } catch {
-    refusedWords.value = [];
-  }
+  if (refusedUnsaved) return;
+  const saved = stored(REFUSED_KEY);
+  if (saved) refusedWords.value = saved.filter((item) => typeof item?.word === "string");
 }
 
 function saveRefused() {
-  localStorage.setItem(REFUSED_KEY, JSON.stringify(refusedWords.value));
+  refusedUnsaved = !store(REFUSED_KEY, refusedWords.value);
 }
 
 export function createRequestId() {
@@ -64,9 +93,13 @@ export function withRequestId(body) {
   return body.request_id ? body : { ...body, request_id: createRequestId() };
 }
 
+// Whether the word is saved: one that storage has no room for is not queued, because
+// the page would name it as waiting and lose it with the next reload.
 export function enqueueWord(body) {
-  queuedWords.value.push({ body: withRequestId(body), queued_at: Date.now() });
-  saveQueue();
+  const queue = [...queuedWords.value, { body: withRequestId(body), queued_at: Date.now() }];
+  if (!store(STORAGE_KEY, queue)) return false;
+  queuedWords.value = queue;
+  return true;
 }
 
 export function dismissRefusal(index) {
@@ -115,6 +148,12 @@ function isRefusal(error) {
   return error?.status >= 400 && error.status < 500;
 }
 
+function settle({ body }) {
+  settled.add(body.request_id);
+  queuedWords.value = queuedWords.value.filter((item) => item.body.request_id !== body.request_id);
+  store(STORAGE_KEY, queuedWords.value);
+}
+
 function refuse(item, reason) {
   loadRefused();
   refusedWords.value.push({ word: item.body.word, reason });
@@ -140,10 +179,12 @@ async function sendHead() {
     });
   } catch (error) {
     if (!isRefusal(error)) throw error;
+    // Taken off first: in full storage that makes the room its refusal needs.
+    settle(item);
     refuse(item, error.message);
+    return;
   }
-  queuedWords.value.shift();
-  saveQueue();
+  settle(item);
 }
 
 async function sendQueued() {
@@ -195,6 +236,10 @@ export function useResendQueue() {
 
 export function _resetForTest() {
   flushing = null;
+  settled.clear();
+  givenIds.clear();
+  refusedUnsaved = false;
+  Object.assign(unsaved, { body: null, field: "" });
   queuedWords.value = [];
   refusedWords.value = [];
 }
