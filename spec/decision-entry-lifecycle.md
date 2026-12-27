@@ -6,9 +6,8 @@ open device, while the note it created lives in Anki. What matters most is
 that those views agree on what happened to the note and on what the reader
 can still do.
 
-These are the rules the code is held to. Where it does not meet one yet, the
-[open plan](plan/entry-lifecycle.md) carries the work, and the gap is a defect
-rather than an accepted limitation. The
+These are the rules the code is held to, and a gap is a defect unless it is
+listed as accepted at the end. The
 [functional description](functional-description.md) governs behaviour.
 
 ## Who owns what
@@ -78,3 +77,25 @@ reader twice. Only work the device knows to be unfinished is fetched, as the
 A word is shown as saved for later only when the device has saved it. When
 storage is full, stored words stay visible and an unsaved one stays in the
 input field.
+
+## How the code is divided
+
+The rule for the answer holds for all of the code: each fact is defined once
+and logic is not copied, because copies drift apart unnoticed. A module has one
+reason to change, and state belongs to the step that changes it. A part is
+handed what it uses rather than the whole pipeline, and parts are combined by
+composition, not inheritance.
+
+A file too long to maintain is split even when it does one job. The cut follows
+responsibilities, never a line count: a boundary that leaves two parts reaching
+into each other has only moved the problem.
+
+## Accepted as too unlikely to matter
+
+The operator accepted these three cases:
+
+- a deeper article requested after a restart while the server's history is full;
+- a retry sent as ordinary text after the page missed the event of a failed
+  reverse lookup;
+- the bench's wording for an article shown without a card, which no recorded
+  answer has produced.

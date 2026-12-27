@@ -169,9 +169,9 @@ error merely because it differs from one registered string.
 
 ## Merged-prompt measurements and current state
 
-`experiments/one_note_bench.py` imports the production prompt builder, answer
-parser and segment filler. It groups append-only answers by prompt hash,
-preserves earlier arms for comparison, resumes provider or parse misses from the
+The bench package behind `experiments/one_note_bench.py` imports the production
+prompt builder, answer parser and segment filler. It groups append-only answers by
+prompt hash, preserves earlier arms for comparison, resumes provider or parse misses from the
 current production arm, and fails if either retired branch-prompt fixture
 reappears. A valid wrong-branch answer is retained as quality evidence rather
 than retried away. Its merged-prompt run combines the complete 122-item verdict
