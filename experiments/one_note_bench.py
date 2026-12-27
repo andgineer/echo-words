@@ -79,37 +79,13 @@ import asyncio
 from pathlib import Path
 
 from one_note.reports import report, show
-from one_note.running import (
-    run,
-    run_articles,
-    run_clicks,
-    run_corrections,
-    run_deep_translation,
-    run_follow_up,
-    run_reverse,
-    run_typed,
-)
+from one_note.running import COMMANDS
 from one_note.tier_cases import TIER_NAMES
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "action",
-        choices=[
-            "run",
-            "run-clicks",
-            "run-typed",
-            "run-articles",
-            "run-corrections",
-            "run-reverse",
-            "run-follow-up",
-            "run-sentence-follow-up",
-            "run-deep-translation",
-            "report",
-            "show",
-        ],
-    )
+    parser.add_argument("action", choices=[*COMMANDS, "report", "show"])
     parser.add_argument("--tier", choices=TIER_NAMES, default="smoke")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--concurrency", type=int, default=1)
@@ -124,22 +100,8 @@ def main() -> None:
     )
     args = parser.parse_args()
     out = Path(args.out)
-    if args.action == "run":
-        asyncio.run(run(args, out))
-    elif args.action == "run-clicks":
-        asyncio.run(run_clicks(args, out))
-    elif args.action == "run-typed":
-        asyncio.run(run_typed(args, out))
-    elif args.action == "run-articles":
-        asyncio.run(run_articles(args, out))
-    elif args.action == "run-corrections":
-        asyncio.run(run_corrections(args, out))
-    elif args.action == "run-reverse":
-        asyncio.run(run_reverse(args, out))
-    elif args.action in {"run-follow-up", "run-sentence-follow-up"}:
-        asyncio.run(run_follow_up(args, out))
-    elif args.action == "run-deep-translation":
-        asyncio.run(run_deep_translation(args, out))
+    if args.action in COMMANDS:
+        asyncio.run(COMMANDS[args.action](args, out))
     elif args.action == "report":
         report(out, args.tier)
     else:

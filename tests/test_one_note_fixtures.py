@@ -32,7 +32,7 @@ from one_note.follow_up_cases import (
 )
 from one_note.languages import LANGUAGES, TARGET_NAME
 from one_note.reports import FAMILY_REPORTS
-from one_note.running import article_jobs, click_jobs, typed_jobs
+from one_note.running import COMMANDS, click_jobs, registered_jobs
 from one_note.shots import SENTENCE_FOLLOW_UP_KIND, Shot, prompt_for
 from one_note.tier_cases import (
     ATTESTED_BY_ID,
@@ -97,12 +97,13 @@ def test_tier_manifests_have_frozen_non_overlapping_counts():
     assert "verdict:fragments:en:1" in CONFIRMATION_ANCHOR_IDS
 
 
-def test_only_a_group_outside_the_tiers_has_a_report_of_its_own():
+def test_every_group_has_its_command_and_only_one_outside_the_tiers_its_own_report():
     screened = frozenset().union(*(kinds for kinds, _screen in FAMILY_REPORTS))
 
     for group in FIXTURE_GROUPS:
         kinds = {shot.kind for shot in group.shots()}
         assert kinds
+        assert group.command in COMMANDS
         if group.ids_for_tier is None:
             assert kinds <= screened
         else:
@@ -313,10 +314,12 @@ def test_the_extras_are_asked_on_demand_and_sit_outside_every_tier():
     assert [shot.shot_id for shot in chosen] == ["whole-chip-de-bis-gleich"]
     with pytest.raises(SystemExit, match="unknown click ids: formula-de-bis-gleich"):
         click_jobs({}, ["formula-de-bis-gleich"])
-    assert {shot.shot_id for shot in typed_jobs([])} == TYPED_IDS
-    assert [shot.shot_id for shot in typed_jobs(["guard-en-keys"])] == ["guard-en-keys"]
+    assert {shot.shot_id for shot in registered_jobs("run-typed", [], "typed")} == TYPED_IDS
+    assert [shot.shot_id for shot in registered_jobs("run-typed", ["guard-en-keys"], "typed")] == [
+        "guard-en-keys"
+    ]
     with pytest.raises(SystemExit, match="unknown typed ids: whole-chip-de-bis-gleich"):
-        typed_jobs(["whole-chip-de-bis-gleich"])
+        registered_jobs("run-typed", ["whole-chip-de-bis-gleich"], "typed")
 
 
 def _follow_up_texts(case: "FollowUpCase") -> tuple[str, str]:
@@ -391,9 +394,11 @@ def test_the_article_fixtures_are_asked_as_the_app_asks_them_and_outside_every_t
         unit_intent=True,
         typed=True,
     )
-    assert [shot.shot_id for shot in article_jobs(["article-de-hund"])] == ["article-de-hund"]
+    assert [
+        shot.shot_id for shot in registered_jobs("run-articles", ["article-de-hund"], "article")
+    ] == ["article-de-hund"]
     with pytest.raises(SystemExit, match="unknown article ids: guard-en-keys"):
-        article_jobs(["guard-en-keys"])
+        registered_jobs("run-articles", ["guard-en-keys"], "article")
 
 
 def test_an_article_fixture_whose_sentence_names_the_gender_is_refused(monkeypatch):

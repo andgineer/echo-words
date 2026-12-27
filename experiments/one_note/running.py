@@ -2,6 +2,11 @@
 
 import asyncio
 import os
+from argparse import Namespace
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from backend_bench import Pacer, drain, load_keys, log, resolve_paid
@@ -10,7 +15,6 @@ from echo_words.llm_backend import POOL_FASTEST_OF
 from llmbroker import AsyncBroker, StreamReplacementError
 from llmbroker.direct import AsyncDirectClient
 
-from one_note.article_cases import ARTICLE_IDS
 from one_note.derived_shots import (
     context_shots,
     correction_shots,
@@ -18,18 +22,16 @@ from one_note.derived_shots import (
     offer_correction_shots,
 )
 from one_note.fixtures import (
-    article_shots,
     deep_translation_shots,
     follow_up_first_turns,
     initial_jobs_for_tier,
-    offer_shots,
     registered_shots,
-    reverse_shots,
-    typed_verdict_shots,
-    whole_text_chip_shots,
-    whole_text_judgement_shots,
 )
-from one_note.follow_up_cases import FOLLOW_UP_CASES, SENTENCE_FOLLOW_UP_CASES
+from one_note.follow_up_cases import (
+    FOLLOW_UP_CASES,
+    SENTENCE_FOLLOW_UP_CASES,
+    FollowUpCase,
+)
 from one_note.metrics import complete, score
 from one_note.recordings import (
     deep_translation_profile,
@@ -47,7 +49,6 @@ from one_note.shots import (
     prompt_for,
 )
 from one_note.tier_cases import CLICK_IDS
-from one_note.typed_cases import TYPED_IDS, WHOLE_TEXT_CHIP_IDS
 
 
 async def run_batch(
@@ -129,27 +130,57 @@ def pending(jobs: list[Shot], recorded: dict[str, Shot], resume: bool) -> list[S
     return result
 
 
-async def run(args, out: Path) -> None:
-    assert_no_prompt_drift()
-    os.environ.update(load_keys())
+@dataclass(frozen=True)
+class Round:
+    """Calls asked together, chosen by the options and by the answers recorded so far."""
+
+    label: str
+    jobs: Callable[[Namespace, dict[str, Shot]], list[Shot]]
+
+
+@asynccontextmanager
+async def _broker(out: Path) -> AsyncIterator[AsyncBroker]:
     broker = AsyncBroker(home=out / "llmbroker")
     try:
-        jobs = initial_jobs_for_tier(args.tier)
-        if args.shot:
-            requested = set(args.shot)
-            jobs = [
-                shot
-                for shot in registered_shots("run")
-                if shot.shot_id in requested
-            ]
-            missing = requested - {shot.shot_id for shot in jobs}
-            if missing:
-                raise SystemExit("unknown shot ids: " + ", ".join(sorted(missing)))
-        todo = pending(jobs, read(out), args.resume)
-        log(f"initial: {len(todo)} calls")
-        await run_batch(args, out, broker, todo)
+        yield broker
     finally:
         await broker.aclose()
+
+
+async def ask(
+    args: Namespace,
+    out: Path,
+    rounds: tuple[Round, ...],
+    read_rows: Callable[[Path], dict[str, Shot]] = read,
+) -> None:
+    """Ask each round in turn, leaving out what `--resume` finds answered."""
+    assert_no_prompt_drift()
+    os.environ.update(load_keys())
+    async with _broker(out) as broker:
+        for asked in rounds:
+            recorded = read_rows(out)
+            todo = pending(asked.jobs(args, recorded), recorded, args.resume)
+            log(f"{asked.label}: {len(todo)} calls")
+            await run_batch(args, out, broker, todo)
+
+
+def _refuse_unknown(requested_ids: list[str], known: Iterable[str], noun: str) -> None:
+    unknown = set(requested_ids) - set(known)
+    if unknown:
+        raise SystemExit(f"unknown {noun} ids: " + ", ".join(sorted(unknown)))
+
+
+def registered_jobs(command: str, requested_ids: list[str], noun: str) -> list[Shot]:
+    """Everything registered for a command, or the part of it asked for by id."""
+    shots = registered_shots(command)
+    _refuse_unknown(requested_ids, (shot.shot_id for shot in shots), noun)
+    return [shot for shot in shots if not requested_ids or shot.shot_id in requested_ids]
+
+
+def tier_jobs(args: Namespace, _recorded: dict[str, Shot]) -> list[Shot]:
+    if args.shot:
+        return registered_jobs("run", args.shot, "shot")
+    return initial_jobs_for_tier(args.tier)
 
 
 def click_jobs(recorded: dict[str, Shot], requested_ids: list[str]) -> list[Shot]:
@@ -157,146 +188,72 @@ def click_jobs(recorded: dict[str, Shot], requested_ids: list[str]) -> list[Shot
     jobs = context_shots(recorded)
     if not requested_ids:
         return jobs
-    requested = set(requested_ids)
-    judgements = {shot.shot_id for shot in whole_text_judgement_shots()}
-    unknown = requested - CLICK_IDS - WHOLE_TEXT_CHIP_IDS - judgements
-    if unknown:
-        raise SystemExit("unknown click ids: " + ", ".join(sorted(unknown)))
-    return [
-        shot
-        for shot in (*jobs, *whole_text_chip_shots(), *whole_text_judgement_shots())
-        if shot.shot_id in requested
-    ]
+    on_demand = registered_shots("run-clicks")
+    _refuse_unknown(requested_ids, {*CLICK_IDS, *(shot.shot_id for shot in on_demand)}, "click")
+    return [shot for shot in (*jobs, *on_demand) if shot.shot_id in requested_ids]
 
 
-async def run_clicks(args, out: Path) -> None:
-    assert_no_prompt_drift()
-    os.environ.update(load_keys())
-    broker = AsyncBroker(home=out / "llmbroker")
-    try:
-        recorded = read(out)
-        jobs = click_jobs(recorded, args.shot)
-        unavailable = CLICK_IDS - {job.shot_id for job in jobs}
-        if unavailable:
-            log("click sources unavailable: " + ", ".join(sorted(unavailable)))
-        todo = pending(jobs, recorded, args.resume)
-        log(f"clicks: {len(todo)} calls")
-        await run_batch(args, out, broker, todo)
-    finally:
-        await broker.aclose()
+def _available_clicks(args: Namespace, recorded: dict[str, Shot]) -> list[Shot]:
+    jobs = click_jobs(recorded, args.shot)
+    unavailable = CLICK_IDS - {job.shot_id for job in jobs}
+    if unavailable:
+        log("click sources unavailable: " + ", ".join(sorted(unavailable)))
+    return jobs
 
 
-def typed_jobs(requested_ids: list[str]) -> list[Shot]:
-    jobs = typed_verdict_shots()
-    if not requested_ids:
-        return jobs
-    unknown = set(requested_ids) - TYPED_IDS
-    if unknown:
-        raise SystemExit("unknown typed ids: " + ", ".join(sorted(unknown)))
-    return [shot for shot in jobs if shot.shot_id in requested_ids]
+async def ask_follow_up(
+    args: Namespace,
+    out: Path,
+    cases: tuple[FollowUpCase, ...] = FOLLOW_UP_CASES,
+) -> None:
+    rounds = (
+        Round("follow-up first turns", lambda _args, _rows: follow_up_first_turns(cases)),
+        Round("follow-up later turns", lambda _args, rows: follow_up_next_turns(rows, cases)),
+    )
+    await ask(args, out, rounds, partial(read_follow_up, cases=cases))
 
 
-async def run_typed(args, out: Path) -> None:
-    assert_no_prompt_drift()
-    os.environ.update(load_keys())
-    broker = AsyncBroker(home=out / "llmbroker")
-    try:
-        todo = pending(typed_jobs(args.shot), read(out), args.resume)
-        log(f"typed verdicts: {len(todo)} calls")
-        await run_batch(args, out, broker, todo)
-    finally:
-        await broker.aclose()
-
-
-def article_jobs(requested_ids: list[str]) -> list[Shot]:
-    jobs = article_shots()
-    unknown = set(requested_ids) - ARTICLE_IDS
-    if unknown:
-        raise SystemExit("unknown article ids: " + ", ".join(sorted(unknown)))
-    return [shot for shot in jobs if not requested_ids or shot.shot_id in requested_ids]
-
-
-async def run_articles(args, out: Path) -> None:
-    assert_no_prompt_drift()
-    os.environ.update(load_keys())
-    broker = AsyncBroker(home=out / "llmbroker")
-    try:
-        todo = pending(article_jobs(args.shot), read(out), args.resume)
-        log(f"noun articles: {len(todo)} calls")
-        await run_batch(args, out, broker, todo)
-    finally:
-        await broker.aclose()
-
-
-async def run_corrections(args, out: Path) -> None:
-    assert_no_prompt_drift()
-    os.environ.update(load_keys())
-    broker = AsyncBroker(home=out / "llmbroker")
-    try:
-        recorded = read(out)
-        jobs = correction_shots(recorded)
-        todo = pending(jobs, recorded, args.resume)
-        log(f"corrections: {len(todo)} calls")
-        await run_batch(args, out, broker, todo)
-    finally:
-        await broker.aclose()
-
-
-async def run_reverse(args, out: Path) -> None:
-    assert_no_prompt_drift()
-    os.environ.update(load_keys())
-    broker = AsyncBroker(home=out / "llmbroker")
-    try:
-        jobs = [*reverse_shots(), *offer_shots()]
-        if args.shot:
-            requested = set(args.shot)
-            missing = requested - {shot.shot_id for shot in jobs}
-            if missing:
-                raise SystemExit("unknown reverse ids: " + ", ".join(sorted(missing)))
-            jobs = [shot for shot in jobs if shot.shot_id in requested]
-        todo = pending(jobs, read(out), args.resume)
-        log(f"reverse: {len(todo)} calls")
-        await run_batch(args, out, broker, todo)
-        recorded = read(out)
-        corrections = pending(offer_correction_shots(recorded), recorded, args.resume)
-        log(f"offer corrections: {len(corrections)} calls")
-        await run_batch(args, out, broker, corrections)
-    finally:
-        await broker.aclose()
-
-
-async def run_follow_up(args, out: Path) -> None:
-    sentence = args.action == "run-sentence-follow-up"
-    if sentence and args.paid:
+async def ask_sentence_follow_up(args: Namespace, out: Path) -> None:
+    if args.paid:
         raise SystemExit("sentence follow-up uses the free pool")
-    cases = SENTENCE_FOLLOW_UP_CASES if sentence else FOLLOW_UP_CASES
-    os.environ.update(load_keys())
-    broker = AsyncBroker(home=out / "llmbroker")
-    try:
-        first = pending(follow_up_first_turns(cases), read_follow_up(out, cases=cases), args.resume)
-        log(f"follow-up first turns: {len(first)} calls")
-        await run_batch(args, out, broker, first)
-        recorded = read_follow_up(out, cases=cases)
-        later = pending(follow_up_next_turns(recorded, cases), recorded, args.resume)
-        log(f"follow-up later turns: {len(later)} calls")
-        await run_batch(args, out, broker, later)
-    finally:
-        await broker.aclose()
+    await ask_follow_up(args, out, SENTENCE_FOLLOW_UP_CASES)
 
 
-async def run_deep_translation(args, out: Path) -> None:
+async def ask_deep_translation(args: Namespace, out: Path) -> None:
+    """The one family asked of the configured paid model, under a profile its directory keeps."""
     if not args.paid or args.paid != settings.detail_model:
         raise SystemExit(f"Pass --paid {settings.detail_model} to measure the configured detail model.")
     attempts = [row for row in read_attempts(out) if row.kind == DEEP_TRANSLATION_KIND]
     profile = deep_translation_profile(out, attempts, create=True)
     jobs = {shot.shot_id: shot for shot in deep_translation_shots()}
     rows = select_canonical(attempts, jobs)
-    first = pending(list(jobs.values()), rows, args.resume)
-    log(f"deep translation: {len(first)} paid calls to {args.paid}, params={profile['params']}")
-    if not first:
+    todo = pending(list(jobs.values()), rows, args.resume)
+    log(f"deep translation: {len(todo)} paid calls to {args.paid}, params={profile['params']}")
+    if not todo:
         return
-    broker = AsyncBroker(home=out / "llmbroker")
-    try:
-        await run_batch(args, out, broker, first, detail_profile=profile)
-    finally:
-        await broker.aclose()
+    async with _broker(out) as broker:
+        await run_batch(args, out, broker, todo, detail_profile=profile)
+
+
+def _asking(*rounds: Round) -> Callable[[Namespace, Path], Awaitable[None]]:
+    return partial(ask, rounds=rounds)
+
+
+COMMANDS: dict[str, Callable[[Namespace, Path], Awaitable[None]]] = {
+    "run": _asking(Round("initial", tier_jobs)),
+    "run-clicks": _asking(Round("clicks", _available_clicks)),
+    "run-typed": _asking(
+        Round("typed verdicts", lambda args, _: registered_jobs("run-typed", args.shot, "typed")),
+    ),
+    "run-articles": _asking(
+        Round("noun articles", lambda args, _: registered_jobs("run-articles", args.shot, "article")),
+    ),
+    "run-corrections": _asking(Round("corrections", lambda _, recorded: correction_shots(recorded))),
+    "run-reverse": _asking(
+        Round("reverse", lambda args, _: registered_jobs("run-reverse", args.shot, "reverse")),
+        Round("offer corrections", lambda _, recorded: offer_correction_shots(recorded)),
+    ),
+    "run-follow-up": ask_follow_up,
+    "run-sentence-follow-up": ask_sentence_follow_up,
+    "run-deep-translation": ask_deep_translation,
+}

@@ -8,7 +8,7 @@ from fakes import FakeBroker, FakeDirectClient
 from one_note.fixtures import deep_translation_shots, text_shots, verdict_shots
 from one_note.metrics import score
 from one_note.reports import report
-from one_note.running import pending, run_deep_translation
+from one_note.running import ask_deep_translation, pending
 from one_note.shots import prompt_fingerprint
 from one_note_answers import unit_answer
 
@@ -72,11 +72,11 @@ def test_deep_translation_resume_and_report_require_the_recorded_model_profile(
         paid=configured.detail_model, resume=True, concurrency=1, pace=0, wait=1
     )
 
-    asyncio.run(run_deep_translation(args, tmp_path))
+    asyncio.run(ask_deep_translation(args, tmp_path))
     count = len(deep_translation_shots())
     assert len(client.calls) == count
     assert all(call["params"] == configured.detail_params for call in client.calls)
-    asyncio.run(run_deep_translation(args, tmp_path))
+    asyncio.run(ask_deep_translation(args, tmp_path))
     assert len(client.calls) == count
     report(tmp_path, "smoke")
     packet_path = tmp_path / "review-packet-deep-translation.json"
@@ -92,7 +92,7 @@ def test_deep_translation_resume_and_report_require_the_recorded_model_profile(
         monkeypatch.setattr("one_note.running.settings", settings)
         args.paid = settings.detail_model
         with pytest.raises(SystemExit, match="Deep translation model profile differs"):
-            asyncio.run(run_deep_translation(args, tmp_path))
+            asyncio.run(ask_deep_translation(args, tmp_path))
         with pytest.raises(SystemExit, match="Deep translation model profile differs"):
             report(tmp_path, "smoke")
         assert len(client.calls) == count
@@ -103,5 +103,5 @@ def test_deep_translation_resume_and_report_require_the_recorded_model_profile(
     args.paid = configured.detail_model
     (tmp_path / "deep-translation-profile.json").unlink()
     with pytest.raises(SystemExit, match="No Deep translation model profile"):
-        asyncio.run(run_deep_translation(args, tmp_path))
+        asyncio.run(ask_deep_translation(args, tmp_path))
     assert len(client.calls) == count
