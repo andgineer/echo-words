@@ -3,8 +3,8 @@
 from collections.abc import Awaitable, Callable
 
 from echo_words.anki_store import CardStore
-from echo_words.backend import PaidRefusal
 from echo_words.broker import BackendError
+from echo_words.cascade import PaidRefusal
 from echo_words.events import EventHub
 from echo_words.history import Entry
 from echo_words.i18n import DEFAULT_LOCALE, message

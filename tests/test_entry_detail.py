@@ -21,8 +21,8 @@ from fakes import (
 )
 
 from echo_words.anki_store import Added
-from echo_words.backend import Cascade
 from echo_words.broker import BackendError
+from echo_words.cascade import Cascade
 from echo_words.events import Event, EventHub
 from echo_words.jobs import TEXT_STATUS, DetailSubject, RequestExpiredError
 from echo_words.pipeline import WordPipeline

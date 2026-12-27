@@ -12,8 +12,8 @@ from anki.sync import SyncAuth
 from anki.sync_pb2 import SyncCollectionResponse
 from llmbroker import InvalidProviderResponseError, NoLLMAvailableError, StreamReplacementError
 
-from echo_words.backend import Cascade
 from echo_words.card import Example, Meaning, Note
+from echo_words.cascade import Cascade
 from echo_words.config import Settings
 from echo_words.events import Event
 from echo_words.pipeline import WordPipeline

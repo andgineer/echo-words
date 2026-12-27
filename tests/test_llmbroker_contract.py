@@ -25,7 +25,6 @@ from llmbroker import AsyncBroker, CuratedModel, LLMConfig
 
 from echo_words.api import create_app
 from echo_words.api_backend import stream_api
-from echo_words.backend import Cascade
 from echo_words.broker import (
     BackendError,
     BudgetMissError,
@@ -34,6 +33,7 @@ from echo_words.broker import (
     paid_alias,
     paid_aliases,
 )
+from echo_words.cascade import Cascade
 from echo_words.config import Settings
 from echo_words.languages import Language
 from echo_words.llm_backend import ask_pool, open_pool_stream

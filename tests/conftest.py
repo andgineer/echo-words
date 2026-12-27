@@ -34,13 +34,14 @@ _DEFAULT_BEHAVIOR_BY_FILE: dict[str, tuple[str, str, str | None]] = {
     "test_api_status.py": (_VOCABULARY, "Input and languages", "Input validation"),
     "test_api_words.py": (_VOCABULARY, "Input and languages", "Input validation"),
     "test_api_backend.py": (_VOCABULARY, "LLM cascade", "Paid attempt"),
-    "test_backend.py": (_VOCABULARY, "LLM cascade", None),
     "test_backend_bench.py": (_VOCABULARY, "Answer delivery", "Production prompt benchmark"),
     "test_broker.py": (_VOCABULARY, "LLM cascade", "Broker lifecycle"),
     "test_card.py": (_VOCABULARY, "Card extraction", None),
     "test_card_parser.py": (_VOCABULARY, "Card extraction", "Card payload validation"),
     "test_example_forms.py": (_VOCABULARY, "Card extraction", "Example sentences"),
     "test_card_controls.py": (_VOCABULARY, "Answer delivery", "Card controls"),
+    "test_cascade.py": (_VOCABULARY, "LLM cascade", None),
+    "test_completion.py": (_VOCABULARY, "LLM cascade", None),
     "test_config.py": (_PLATFORM, "Configuration and lifecycle", "Settings"),
     "test_e2e_answers.py": (_VOCABULARY, "Answer delivery", "Browser end to end"),
     "test_e2e_card_controls.py": (_VOCABULARY, "Answer delivery", "Browser end to end"),
@@ -74,6 +75,8 @@ _DEFAULT_BEHAVIOR_BY_FILE: dict[str, tuple[str, str, str | None]] = {
     "test_events.py": (_PLATFORM, "Answer delivery", "Event fan-out"),
     "test_follow_up.py": (_VOCABULARY, "Answer delivery", "Follow-up questions"),
     "test_history.py": (_PLATFORM, "Answer delivery", "History"),
+    "test_paid_step.py": (_VOCABULARY, "LLM cascade", None),
+    "test_pool_step.py": (_VOCABULARY, "LLM cascade", None),
     "test_pipeline.py": (_VOCABULARY, "Answer delivery", "Streaming pipeline"),
     "test_prompt.py": (_VOCABULARY, "Answer delivery", "Prompt construction"),
     "test_attestation.py": (_VOCABULARY, "Answer delivery", "Attested wording"),
@@ -121,54 +124,57 @@ _STORY_BY_FILE_AND_TEST: dict[tuple[str, str], str] = {
     ("test_api_words.py", "test_question_mark_prefix_means_lookup_only"): "Lookup-only submission",
     ("test_api_words.py", "test_lookup_only_flag_is_honored"): "Lookup-only submission",
     ("test_api_words.py", "test_hints_follow_the_interface_language"): "Interface language",
-    ("test_backend.py", "test_a_completed_pool_answer_never_touches_the_paid_client"): (
+    ("test_completion.py", "test_a_completed_pool_answer_never_touches_the_paid_client"): (
         "Cascade routing"
     ),
-    ("test_backend.py", "test_a_pool_that_says_nothing_in_time_steps_up_invisibly"): (
-        "Paid recovery"
-    ),
-    ("test_backend.py", "test_a_pool_answer_the_caller_can_use_never_steps_up"): "Cascade routing",
-    ("test_backend.py", "test_an_unusable_answer_stands_when_there_is_nothing_to_step_up_to"): (
+    ("test_completion.py", "test_a_pool_that_says_nothing_in_time_steps_up_invisibly"): (
         "Paid recovery"
     ),
     (
-        "test_backend.py",
+        "test_completion.py",
+        "test_a_pool_answer_the_caller_can_use_never_steps_up",
+    ): "Cascade routing",
+    ("test_completion.py", "test_an_unusable_answer_stands_when_there_is_nothing_to_step_up_to"): (
+        "Paid recovery"
+    ),
+    (
+        "test_pool_step.py",
         "test_an_answer_replaced_over_its_payload_keeps_the_rating_that_rejected_it",
     ): "Quality feedback",
-    ("test_backend.py", "test_a_fault_is_not_paid_for"): "Cascade routing",
-    ("test_backend.py", "test_a_pool_configuration_fault_never_steps_up"): "Cascade routing",
-    ("test_backend.py", "test_the_call_that_answered_is_the_call_that_is_rated"): (
+    ("test_completion.py", "test_a_fault_is_not_paid_for"): "Cascade routing",
+    ("test_completion.py", "test_a_pool_configuration_fault_never_steps_up"): "Cascade routing",
+    ("test_pool_step.py", "test_the_call_that_answered_is_the_call_that_is_rated"): (
         "Quality feedback"
     ),
-    ("test_backend.py", "test_an_abandoned_stream_is_not_rated"): "Quality feedback",
-    ("test_backend.py", "test_a_stepped_up_answer_does_not_rate_the_pool"): "Quality feedback",
-    ("test_backend.py", "test_the_model_that_answered_is_kept_for_the_status_view"): (
+    ("test_pool_step.py", "test_an_abandoned_stream_is_not_rated"): "Quality feedback",
+    ("test_completion.py", "test_a_stepped_up_answer_does_not_rate_the_pool"): "Quality feedback",
+    ("test_cascade.py", "test_the_model_that_answered_is_kept_for_the_status_view"): (
         "Call status"
     ),
-    ("test_backend.py", "test_the_last_call_is_kept_per_language"): "Call status",
-    ("test_backend.py", "test_a_step_up_is_kept_under_the_alias_that_answered"): "Call status",
-    ("test_backend.py", "test_a_failure_is_kept_too"): "Call status",
-    ("test_backend.py", "test_the_language_names_which_paid_model_it_steps_up_to"): (
+    ("test_cascade.py", "test_the_last_call_is_kept_per_language"): "Call status",
+    ("test_cascade.py", "test_a_step_up_is_kept_under_the_alias_that_answered"): "Call status",
+    ("test_cascade.py", "test_a_failure_is_kept_too"): "Call status",
+    ("test_paid_step.py", "test_the_language_names_which_paid_model_it_steps_up_to"): (
         "Paid recovery"
     ),
-    ("test_backend.py", "test_without_a_paid_alias_a_pool_miss_is_a_failure"): ("Paid recovery"),
-    ("test_backend.py", "test_without_a_paid_alias_a_deeper_analysis_is_refused"): (
+    ("test_cascade.py", "test_without_a_paid_alias_a_pool_miss_is_a_failure"): ("Paid recovery"),
+    ("test_cascade.py", "test_without_a_paid_alias_a_deeper_analysis_is_refused"): (
         "Explicit paid requests"
     ),
-    ("test_backend.py", "test_a_step_up_spends_from_the_same_wallet_as_the_deeper_analysis"): (
+    ("test_cascade.py", "test_a_step_up_spends_from_the_same_wallet_as_the_deeper_analysis"): (
         "Daily paid-call cap"
     ),
-    ("test_backend.py", "test_a_pool_miss_past_the_cap_fails_instead_of_paying"): (
+    ("test_cascade.py", "test_a_pool_miss_past_the_cap_fails_instead_of_paying"): (
         "Daily paid-call cap"
     ),
-    ("test_backend.py", "test_an_unlimited_cap_never_refuses"): "Daily paid-call cap",
-    ("test_backend.py", "test_a_language_with_its_own_model_cannot_pay_past_the_off_switch"): (
+    ("test_cascade.py", "test_an_unlimited_cap_never_refuses"): "Daily paid-call cap",
+    ("test_cascade.py", "test_a_language_with_its_own_model_cannot_pay_past_the_off_switch"): (
         "Paid recovery"
     ),
-    ("test_backend.py", "test_an_unresolvable_paid_alias_does_not_spend_the_wallet"): (
+    ("test_cascade.py", "test_an_unresolvable_paid_alias_does_not_spend_the_wallet"): (
         "Daily paid-call cap"
     ),
-    ("test_backend.py", "test_calls_today_rolls_over_in_utc_when_read"): ("Daily paid-call cap"),
+    ("test_cascade.py", "test_calls_today_rolls_over_in_utc_when_read"): ("Daily paid-call cap"),
 }
 
 _NORMALIZATION_TESTS = frozenset(

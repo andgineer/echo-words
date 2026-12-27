@@ -14,8 +14,8 @@ from fastapi.testclient import TestClient
 from echo_words.answer_parser import CARD_DELIMITER
 from echo_words.api import create_app
 from echo_words.api_words import words_router
-from echo_words.backend import PaidRefusedError
 from echo_words.broker import BackendError
+from echo_words.cascade import PaidRefusedError
 from echo_words.config import Settings
 from echo_words.events import EventHub
 from echo_words.jobs import RequestExpiredError

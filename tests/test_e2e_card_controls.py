@@ -19,7 +19,7 @@ from e2e_app import WORD, Gate, answer, live_app, submit
 from fakes import FakeDirectClient, FakeHandle
 from playwright.sync_api import Page, ViewportSize, expect
 
-from echo_words.backend import utc_today
+from echo_words.cascade import utc_today
 from echo_words.config import Settings
 
 pytestmark = pytest.mark.e2e
@@ -228,7 +228,7 @@ def test_an_article_refused_under_a_spent_cap_comes_once_the_cap_allows_it(
         expect(detail).to_be_enabled()
 
         tomorrow = utc_today() + timedelta(days=1)
-        monkeypatch.setattr("echo_words.backend.utc_today", lambda: tomorrow)
+        monkeypatch.setattr("echo_words.cascade.utc_today", lambda: tomorrow)
         detail.click()
 
         expect(article).to_contain_text("Der ganze Artikel.")

@@ -4,8 +4,8 @@ import asyncio
 from contextlib import aclosing, suppress
 
 from echo_words.answer_parser import Verdict, parse_attestation
-from echo_words.backend import Cascade
 from echo_words.broker import BackendError
+from echo_words.cascade import Cascade
 from echo_words.jobs import Job
 from echo_words.prompt import build_attestation_prompt
 from echo_words.recordings import cancel_task

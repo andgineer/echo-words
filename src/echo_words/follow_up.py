@@ -10,9 +10,9 @@ from dataclasses import dataclass, field
 from html import unescape
 from typing import Literal
 
-from echo_words.backend import Cascade, PaidRefusedError
 from echo_words.broker import BackendError
 from echo_words.card import AnswerKind
+from echo_words.cascade import Cascade, PaidRefusedError
 from echo_words.i18n import message
 from echo_words.languages import Language
 from echo_words.prompt import Chip, Exchange, FollowUpMaterial, build_follow_up_prompt

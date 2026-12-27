@@ -4,8 +4,8 @@ from collections.abc import Callable, Mapping
 from contextlib import aclosing
 
 from echo_words.answer_reading import visible_analysis
-from echo_words.backend import Cascade, PaidRefusal, told_to_the_page
 from echo_words.broker import BackendError
+from echo_words.cascade import Cascade, PaidRefusal, told_to_the_page
 from echo_words.events import EventHub
 from echo_words.history import Answer, Entry
 from echo_words.i18n import DEFAULT_LOCALE, message

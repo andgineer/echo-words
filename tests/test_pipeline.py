@@ -38,8 +38,8 @@ from llmbroker import UnknownCallError
 
 from echo_words.anki_notes import MisconfiguredNoteTypeError
 from echo_words.anki_store import Added
-from echo_words.backend import PaidRefusedError
 from echo_words.broker import BackendError
+from echo_words.cascade import PaidRefusedError
 from echo_words.events import Event, EventHub
 from echo_words.jobs import (
     ADDED_STATUS,

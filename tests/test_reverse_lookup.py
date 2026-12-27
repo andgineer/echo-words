@@ -21,7 +21,7 @@ from fakes import (
 )
 
 from echo_words.anki_store import Added
-from echo_words.backend import Cascade
+from echo_words.cascade import Cascade
 from echo_words.events import Event, EventHub
 from echo_words.jobs import ADDED_STATUS, ANALYSIS_FAILED_CODE, UNATTESTED_STATUS
 from echo_words.pipeline import WordPipeline

@@ -15,8 +15,8 @@ from echo_words.api_languages import languages_router, provision_voices
 from echo_words.api_status import status_router
 from echo_words.api_words import words_router
 from echo_words.audio import fetch_pronunciation
-from echo_words.backend import Cascade
 from echo_words.broker import create_broker
+from echo_words.cascade import Cascade
 from echo_words.config import Settings
 from echo_words.config import settings as default_settings
 from echo_words.events import EventHub

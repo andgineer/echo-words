@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 from echo_words import __version__
 from echo_words.anki_store import SyncState
 from echo_words.api import create_app
-from echo_words.backend import CallRecord
 from echo_words.config import Settings
+from echo_words.model_call import CallRecord
 
 
 def test_health_answers_without_any_backend(client: TestClient):
