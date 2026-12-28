@@ -1,0 +1,50 @@
+{
+  "recorded_in": ".bench-imperative",
+  "answers": {
+    "imperative-de-waehl-capital": {
+      "submitted": "Wähl",
+      "answered_by": "google-gemini-3.1-flash-lite",
+      "answer": "<b>wählen</b>\n\nвыбирать, подбирать.\nголосовать (на выборах).\nнабирать (номер телефона).\n\n<table>\n<tr><td>wähle</td><td>выбираю</td></tr>\n<tr><td>wählst</td><td>выбираешь</td></tr>\n<tr><td>wählt</td><td>выбирает</td></tr>\n<tr><td>wählten</td><td>выбирали</td></tr>\n<tr><td>gewählt</td><td>выбранный</td></tr>\n</table>\n\nИспользуется с прямым дополнением, когда речь идет о выборе предмета или лица. При голосовании часто употребляется с предлогом <i>für</i> (за кого-то/что-то). При наборе номера используется абсолютно (без дополнения).\n\nОт древневерхненемецкого <i>wellan</i> — выбирать, желать.\n\nIch muss eine Farbe <b>wählen</b>. (Мне нужно выбрать цвет.)\nFür wen hast du <b>gewählt</b>? (За кого ты голосовал?)\nBitte <b>wähle</b> eine Nummer. (Пожалуйста, набери номер.)\n\n===CARD===\n{\"submission\": \"W\\u00e4hl\", \"submission_language\": \"de\", \"kind\": \"unit\", \"word\": \"w\\u00e4hlen\", \"word_relation\": \"morphology\", \"suggestion\": \"\", \"meanings\": [{\"citation\": \"w\\u00e4hlen\", \"label\": \"\", \"translations\": [\"выбирать\", \"подбирать\", \"голосовать\", \"набирать номер\"], \"examples\": [{\"highlighted\": \"Ich muss eine Farbe <b>w\\u00e4hlen</b>.\", \"translation\": \"Мне нужно выбрать цвет.\"}, {\"highlighted\": \"F\\u00fcr wen hast du <b>gew\\u00e4hlt</b>?\", \"translation\": \"За кого ты голосовал?\"}, {\"highlighted\": \"Bitte <b>w\\u00e4hle</b> eine Nummer.\", \"translation\": \"Пожалуйста, набери номер.\"}]}], \"segments\": [{\"label\": \"w\\u00e4hlen\", \"surface\": \"W\\u00e4hl\", \"why\": \"усеченная форма глагола в повелительном наклонении или корень слова\"}]}"
+    },
+    "imperative-de-waehl": {
+      "submitted": "wähl",
+      "answered_by": "google-gemini-3.1-flash-lite",
+      "answer": "<b>wählen</b>\n\n1. выбирать, избирать\n2. набирать номер (по телефону)\n\n<table>\n<tr><td>ich wähle</td><td>я выбираю</td></tr>\n<tr><td>du wählst</td><td>ты выбираешь</td></tr>\n<tr><td>er wählt</td><td>он выбирает</td></tr>\n<tr><td>wir wählen</td><td>мы выбираем</td></tr>\n<tr><td>ihr wählt</td><td>вы выбираете</td></tr>\n<tr><td>sie wählen</td><td>они выбирают</td></tr>\n</table>\n\nУпотребление: В значении «выбирать» часто используется с предлогом «aus» (auswählen), чтобы подчеркнуть выделение чего-либо из множества. В политическом контексте (выборы) используется абсолютно или с дополнением. При наборе номера употребляется без предлогов.\n\nПроисхождение: Исконно германское слово, родственное готскому «waljan» (выбирать).\n\nПримеры:\nIch muss zwischen zwei Möglichkeiten <b>wählen</b>. (Мне нужно выбрать между двумя возможностями.)\nHast du schon einen neuen Job <b>gewählt</b>? (Ты уже выбрал новую работу?)\nBitte <b>wähle</b> die Nummer für den Kundenservice. (Пожалуйста, набери номер службы поддержки.)\n\n===CARD===\n{\"submission\": \"wähl\", \"submission_language\": \"de\", \"kind\": \"unit\", \"word\": \"wählen\", \"word_relation\": \"morphology\", \"suggestion\": \"\", \"meanings\": [{\"citation\": \"wählen\", \"label\": \"\", \"translations\": [\"выбирать\", \"избирать\"], \"examples\": [{\"highlighted\": \"Ich muss zwischen zwei Möglichkeiten <b>wählen</b>.\", \"translation\": \"Мне нужно выбрать между двумя возможностями.\"}, {\"highlighted\": \"Hast du schon einen neuen Job <b>gewählt</b>?\", \"translation\": \"Ты уже выбрал новую работу?\"}]}, {\"citation\": \"wählen\", \"label\": \"Nummer\", \"translations\": [\"набирать номер\"], \"examples\": [{\"highlighted\": \"Bitte <b>wähle</b> die Nummer für den Kundenservice.\", \"translation\": \"Пожалуйста, набери номер службы поддержки.\"}]}], \"segments\": [{\"label\": \"wählen\", \"surface\": \"wähl\", \"why\": \"форма глагола\"}]}"
+    },
+    "imperative-de-waehle": {
+      "submitted": "Wähle",
+      "answered_by": "google-gemini-3.5-flash-lite",
+      "answer": "<b>wählen</b>\n\nвыбирать, избирать, набрать (номер)\n\n<table>\n<tr><td>ich wähle</td><td>я выбираю</td></tr>\n<tr><td>du wählst</td><td>ты выбираешь</td></tr>\n<tr><td>er wählt</td><td>он выбирает</td></tr>\n<tr><td>wir wählten</td><td>мы выбирали</td></tr>\n<tr><td>du hast gewählt</td><td>ты выбрал</td></tr>\n<tr><td>wähle!</td><td>выбирай!</td></tr>\n</table>\n\nИспользуется как с прямым дополнителем (выбор предметов, блюд, профессий), так и с предлогом <i>aus</i> (выбирать из чего-либо) или <i>zwischen</i> (выбирать между чем-либо). В контексте телефонии означает набор номера, а в политическом контексте — голосование на выборах. Глагол образует прошедшее время (Perfekt) с вспомогательным глаголом <i>haben</i>.\n\nПроисходит от средневерхненемецкого <i>wælen</i>, восходит к общегерманскому праязыку со значением «испытывать, проверять, желать». Родственно английскому <i>well</i> (хорошо) и латинскому <i>vellere</i> (щипать, выдергивать).\n\nDu musst <b>wählen</b>, welchen Kurs du besuchen möchtest.\nIch <b>wähle</b> immer das gesündeste Essen auf der Speisekarte.\nBei der Bundestagswahl <b>wähle</b> ich meine Partei.\n\n===CARD===\n{\"submission\": \"Wähle\", \"submission_language\": \"de\", \"kind\": \"unit\", \"word\": \"wählen\", \"word_relation\": \"morphology\", \"suggestion\": \"\", \"meanings\": [{\"citation\": \"wählen\", \"label\": \"Ausbildung\", \"translations\": [\"выбирать\", \"избирать\"], \"examples\": [{\"highlighted\": \"Du musst <b>wählen</b>, welchen Kurs du besuchen möchtest.\", \"translation\": \"Ты должен выбрать, какое направление ты хочешь посетить.\"}, {\"highlighted\": \"Ich <b>wähle</b> immer das gesündeste Essen auf der Speisekarte.\", \"translation\": \"Я всегда выбираю самую здоровую еду в меню.\"}]}], \"segments\": []}"
+    },
+    "imperative-de-hol": {
+      "submitted": "Hol",
+      "answered_by": "google-gemini-3.5-flash-lite",
+      "answer": "<b>holen</b>\n\nприносить, забирать, доставать, сходить за\n\n<table>\n<tr><td>ich hole</td><td>я приношу</td></tr>\n<tr><td>du holst</td><td>ты приносишь</td></tr>\n<tr><td>er holt</td><td>он приносит</td></tr>\n<tr><td>wir holen</td><td>мы приносим</td></tr>\n<tr><td>ihr holt</td><td>вы приносите</td></tr>\n<tr><td>sie holen</td><td>они приносят</td></tr>\n</table>\n\nИспользуется для обозначения действия по перемещению чего-либо или кого-либо к себе или сопровождению кого-то. Часто употребляется с направлениями и предлогами движения (abholen, herausholen). Не путать с *kaufen* (покупать): *holen* означает пойти и взять, а не обязательно приобрести за деньги.\n\nИсконное германское слово, восходящее к древневерхнемецкому языку.\n\nKönntest du bitte das Buch <b>holen</b>?\nТы не мог бы принести книгу?\n\nIch muss noch schnell die Post <b>holen</b>.\nМне нужно быстро забрать почту.\n\nDer Hund <b>holt</b> den Ball.\nСобака приносит мяч.\n\n===CARD===\n{\"submission\": \"Hol\", \"submission_language\": \"de\", \"kind\": \"unit\", \"word\": \"holen\", \"word_relation\": \"morphology\", \"suggestion\": \"\", \"meanings\": [{\"citation\": \"holen\", \"label\": \"etwas\", \"translations\": [\"приносить\", \"забирать\", \"доставать\"], \"examples\": [{\"highlighted\": \"Könntest du bitte das Buch <b>holen</b>?\", \"translation\": \"Ты не мог бы принести книгу?\"}, {\"highlighted\": \"Ich muss noch schnell die Post <b>holen</b>.\", \"translation\": \"Мне нужно быстро забрать почту.\"}, {\"highlighted\": \"Der Hund <b>holt</b> den Ball.\", \"translation\": \"Собака приносит мяч.\"}]}], \"segments\": []}"
+    },
+    "attestation-imperative-de-waehl-capital": {
+      "submitted": "Wähl",
+      "answered_by": "groq-gpt-oss-120b",
+      "answer": "{\"used\": false, \"where\": \"\"}"
+    },
+    "attestation-imperative-de-waehl": {
+      "submitted": "wähl",
+      "answered_by": "google-gemini-3.5-flash-lite",
+      "answer": "{\"used\": true, \"where\": \"standard German, imperative\"}"
+    },
+    "attestation-imperative-de-waehle": {
+      "submitted": "Wähle",
+      "answered_by": "groq-gpt-oss-120b",
+      "answer": "{\"used\": true, \"where\": \"Standard German, singular imperative (and 1st‑person present)\"}"
+    },
+    "attestation-imperative-de-hol": {
+      "submitted": "Hol",
+      "answered_by": "google-gemini-3.5-flash-lite",
+      "answer": "{\"used\": true, \"where\": \"standard German, imperative\"}"
+    },
+    "text-de-auswaehlen": {
+      "submitted": "Wähl alle richtigen Lösungen aus.",
+      "answered_by": "google-gemini-3.1-flash-lite",
+      "answer": "Выберите все правильные решения.\n\nДанное предложение представляет собой императив (повелительное наклонение), типичный для тестов, упражнений или компьютерных интерфейсов.\n\n1. Глагол <b>auswählen</b> (выбирать) является отделяемым. В предложении он разделен: приставка <i>aus-</i> стоит в конце, а корень <i>wähl-</i> (форма повелительного наклонения <i>wähle</i>, где конечное <i>e</i> часто опускается в разговорной речи) — в начале.\n2. <b>Wähl</b> — форма 2-го лица единственного числа повелительного наклонения от глагола <i>auswählen</i>. В строгом грамматическом стиле рекомендуется форма <i>wähle</i>, однако в интерфейсах часто используется усеченная форма.\n3. <b>alle richtigen Lösungen</b> — винительный падеж (Akkusativ) множественного числа. Прилагательное <i>richtig</i> получает окончание <i>-en</i>, так как перед ним стоит определитель <i>alle</i>.\n\n===CARD===\n{\"submission\": \"W\\u00e4hl alle richtigen L\\u00f6sungen aus.\", \"submission_language\": \"de\", \"kind\": \"text\", \"combinations\": [{\"label\": \"ausw\\u00e4hlen\", \"surface\": \"w\\u00e4hl ... aus\", \"why\": \"\\u0440\\u0430\\u0437\\u0434\\u0435\\u043b\\u044f\\u0435\\u043c\\u044b\\u0439 \\u0433\\u043b\\u0430\\u0433\\u043e\\u043b \\u0441 \\u043f\\u0440\\u0438\\u0441\\u0442\\u0430\\u0432\\u043a\\u043e\\u0439 aus-\"}]}"
+    }
+  }
+}

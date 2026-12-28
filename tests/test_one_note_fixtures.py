@@ -5,6 +5,7 @@ from one_note.article_cases import ARTICLE_IDS, ArticleCase
 from one_note.fixtures import (
     FIXTURE_GROUPS,
     article_shots,
+    attestation_id,
     attestation_ids_for_tier,
     attestation_shots,
     attested_ids_for_tier,
@@ -42,11 +43,14 @@ from one_note.tier_cases import (
     CYRILLIC_BY_ID,
     CYRILLIC_IDS,
     HISTORICAL_HARD_IDS,
+    IMPERATIVE_CASES,
+    IMPERATIVE_CLICK,
     ORDINARY_ATTESTED_IDS,
     SMOKE_ATTESTED_IDS,
     SMOKE_CANONICAL_IDS,
     TIER_NAMES,
     TYPO_IDS,
+    clicks_for_tier,
 )
 from one_note.typed_cases import (
     TYPED_BY_ID,
@@ -60,7 +64,7 @@ from one_note.typed_cases import (
 )
 
 from echo_words.follow_up import follow_up_material, follow_up_prompt, reading_text
-from echo_words.prompt import Chip, build_prompt
+from echo_words.prompt import Chip, build_attestation_prompt, build_prompt
 from echo_words.wording import unit_context
 
 
@@ -72,7 +76,7 @@ def test_tier_manifests_have_frozen_non_overlapping_counts():
     assert len(canonical_ids_for_tier("full")) == 159
     assert len(initial_jobs_for_tier("smoke")) + len(CLICK_IDS) == 62
     assert len(initial_jobs_for_tier("confirmation")) + len(CLICK_IDS) == 132
-    assert len(initial_jobs_for_tier("full")) + len(CLICK_IDS) == 224
+    assert len(initial_jobs_for_tier("full")) + len(clicks_for_tier("full")) == 234
     # A source language written in the target language's script is six calls on every
     # tier: no other fixture exercises the card path where the two scripts are shared.
     assert len(cyrillic_ids_for_tier("smoke")) == 6
@@ -84,7 +88,7 @@ def test_tier_manifests_have_frozen_non_overlapping_counts():
     assert len(attested_ids_for_tier("confirmation")) == 10
     assert len(attested_ids_for_tier("full")) == 16
     # Every attested fixture is judged twice, as production judges it.
-    assert len(attestation_ids_for_tier("full")) == 22
+    assert len(attestation_ids_for_tier("full")) == 26
     # The ordinary-word class is measured on the full tier and gates nothing there.
     assert len(ORDINARY_ATTESTED_IDS) == 6
     assert not ORDINARY_ATTESTED_IDS & attested_ids_for_tier("confirmation")
@@ -108,6 +112,34 @@ def test_every_group_has_its_command_and_only_one_outside_the_tiers_its_own_repo
             assert kinds <= screened
         else:
             assert not kinds & screened
+
+
+def test_full_tier_pairs_each_imperative_with_its_own_standalone_judgement():
+    jobs = {shot.shot_id: shot for shot in initial_jobs_for_tier("full")}
+    assert dict(IMPERATIVE_CASES.values()) == {
+        "Wähl": "wählen",
+        "wähl": "wählen",
+        "Wähle": "wählen",
+        "Hol": "holen",
+    }
+    for key, (source, _lemma) in IMPERATIVE_CASES.items():
+        article, judgement = jobs[key], jobs[attestation_id(key)]
+        assert article.source == judgement.source == source
+        assert prompt_for(article) == build_prompt(
+            LANGUAGES["de"],
+            source,
+            TARGET_NAME,
+            unit_intent=True,
+            typed=True,
+        )
+        assert prompt_for(judgement) == build_attestation_prompt(LANGUAGES["de"], source)
+    assert jobs[IMPERATIVE_CLICK.text_id].source == "Wähl alle richtigen Lösungen aus."
+    assert IMPERATIVE_CLICK in clicks_for_tier("full")
+    for tier in ("smoke", "confirmation"):
+        assert IMPERATIVE_CLICK not in clicks_for_tier(tier)
+        assert not set(IMPERATIVE_CASES).intersection(
+            shot.shot_id for shot in initial_jobs_for_tier(tier)
+        )
 
 
 def test_registered_typo_inputs_are_valid_unit_intent_cases():

@@ -6,14 +6,21 @@ from pathlib import Path
 from echo_words.answer_parser import parse_attestation
 
 from one_note.fixtures import attestation_id
-from one_note.gates import withheld_in_production, click_success
+from one_note.gates import (
+    click_success,
+    imperative_click_success,
+    imperative_success,
+    withheld_in_production,
+)
 from one_note.metrics import judgement_refused
 from one_note.packets import review_item
 from one_note.shots import Shot
 from one_note.tier_cases import (
     ATTESTED_BY_ID,
     CLICK_BY_ID,
-    CLICK_CASES,
+    IMPERATIVE_CASES,
+    IMPERATIVE_CLICK,
+    clicks_for_tier,
     CYRILLIC_BY_ID,
     NEIGHBOUR_BY_ID,
 )
@@ -28,7 +35,7 @@ def review_packet(
     items = []
     expected_rows = [*expected_initial]
     expected_rows.extend(
-        Shot(case.shot_id, "context", "", case.label) for case in CLICK_CASES
+        Shot(case.shot_id, "context", "", case.label) for case in clicks_for_tier(tier)
     )
     expected_rows.extend(
         row for row in current.values() if row.kind == "correction"
@@ -91,10 +98,26 @@ def review_packet(
                 "meets beside the headword on a card answered by the translations: "
                 "judge whether a kept one is any use to them"
             )
+        if shot.shot_id in IMPERATIVE_CASES:
+            categories.add("imperative")
+            expected["headword"] = IMPERATIVE_CASES[shot.shot_id][1]
+            expected["word_relation"] = "morphology"
+            judged = current.get(attestation_id(shot.shot_id))
+            actual["success"] = imperative_success(shot, judged)
+            actual["headword"] = shot.metrics.get("card_word")
+            actual["word_relation"] = shot.metrics.get("word_relation")
+        if shot.shot_id in {IMPERATIVE_CLICK.text_id, IMPERATIVE_CLICK.shot_id}:
+            categories.add("separable_verb")
+            expected["lookup"] = "auswählen"
         if shot.kind == "context":
+            actual["headword"] = shot.metrics.get("card_word")
             categories.add("click")
             expected["surface"] = CLICK_BY_ID[shot.shot_id].label
-            actual["success"] = click_success(shot)
+            actual["success"] = (
+                imperative_click_success(shot)
+                if shot.shot_id == IMPERATIVE_CLICK.shot_id
+                else click_success(shot)
+            )
             actual["context_exact"] = shot.metrics.get("context_example_exact")
             actual["surface_exact"] = shot.metrics.get("context_surface_exact")
         if shot.kind in {"attested", "bare", "cyrillic", "neighbour", "wordlist"}:

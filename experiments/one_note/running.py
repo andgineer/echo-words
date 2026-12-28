@@ -48,7 +48,7 @@ from one_note.shots import (
     prompt_fingerprint,
     prompt_for,
 )
-from one_note.tier_cases import CLICK_IDS
+from one_note.tier_cases import CLICK_BY_ID, clicks_for_tier
 
 
 async def run_batch(
@@ -189,13 +189,13 @@ def click_jobs(recorded: dict[str, Shot], requested_ids: list[str]) -> list[Shot
     if not requested_ids:
         return jobs
     on_demand = registered_shots("run-clicks")
-    _refuse_unknown(requested_ids, {*CLICK_IDS, *(shot.shot_id for shot in on_demand)}, "click")
+    _refuse_unknown(requested_ids, {*CLICK_BY_ID, *(shot.shot_id for shot in on_demand)}, "click")
     return [shot for shot in (*jobs, *on_demand) if shot.shot_id in requested_ids]
 
 
 def _available_clicks(args: Namespace, recorded: dict[str, Shot]) -> list[Shot]:
     jobs = click_jobs(recorded, args.shot)
-    unavailable = CLICK_IDS - {job.shot_id for job in jobs}
+    unavailable = {case.shot_id for case in clicks_for_tier(args.tier)} - {job.shot_id for job in jobs}
     if unavailable:
         log("click sources unavailable: " + ", ".join(sorted(unavailable)))
     return jobs

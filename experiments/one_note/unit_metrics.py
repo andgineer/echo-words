@@ -258,6 +258,7 @@ def vocab_metrics(shot: Shot, parsed: ParsedUnit, analysis: str) -> dict:
     sense_labels = _sense_labels(shot) if shot.payload.get("kind") == "unit" else []
     return {
         "word_valid": bool(note.word),
+        "card_word": note.word,
         "meanings": len(note.meanings),
         "meanings_valid": bool(note.meanings),
         "four_cards_ready": bool(

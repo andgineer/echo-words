@@ -240,6 +240,10 @@ Answer with one line of JSON and nothing else:
 {{"used": true or false, "where": "<the register, field, dialect or period this exact
 wording is used in, in a few words; empty when used is false>"}}
 
+Consider genuine inflected forms, including short imperatives. Allow for a
+sentence-initial capital. Speakers must use this exact form: a real underlying
+lemma or a plausible formation alone is insufficient.
+
 Rarity is no objection: wording real speakers use in any register, field, dialect or
 period is used, however uncommon. Wording that is merely well formed — a compound,
 derivation or coinage nobody actually says — is not used, however natural it looks.

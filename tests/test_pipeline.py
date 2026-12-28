@@ -358,6 +358,48 @@ async def test_the_status_names_all_four_kinds_the_collection_made(languages):
     assert entry.public()["card_kinds"] == list(kinds)
 
 
+@pytest.mark.parametrize(
+    ("key", "expected_note"),
+    [
+        ("imperative-de-waehl-capital", None),
+        ("imperative-de-waehl", "wählen"),
+        ("imperative-de-waehle", "wählen"),
+        ("imperative-de-hol", "holen"),
+    ],
+)
+async def test_recorded_imperative_judgement_controls_the_note(
+    languages,
+    recorded_imperatives,
+    key,
+    expected_note,
+):
+    article = recorded_imperatives[key]
+    judgement = recorded_imperatives[f"attestation-{key}"]
+    word = article["submitted"]
+    anki = RecordingAnki(Added(1, None))
+    cascade = ScriptedCascade(
+        [Completion([article["answer"]])],
+        attestations=[judgement["answer"]],
+    )
+    pipeline = WordPipeline(cascade, target_lang="ru", anki=anki)
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["de"], word, False, intent="unit", typed=True)
+        await pipeline.join()
+    finally:
+        await pipeline.close()
+
+    assert cascade.attested == [build_attestation_prompt(languages["de"], word)]
+    assert entry.answer.suggestion is None
+    if expected_note is None:
+        assert entry.answer.card_status == UNATTESTED_STATUS
+        assert entry.answer.text == ""
+        assert anki.calls == []
+    else:
+        assert entry.answer.card_status == ADDED_STATUS
+        assert [note.word for note, *_ in anki.calls] == [expected_note]
+
+
 async def test_an_inflected_single_word_uses_the_returned_dictionary_headword(languages):
     anki = RecordingAnki(Added(1, None))
     pipeline = WordPipeline(

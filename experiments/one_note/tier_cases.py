@@ -58,8 +58,23 @@ CLICK_CASES = [
     ClickCase("click-sr-combination", "text-sr-0", "се вратио", "combination"),
     ClickCase("click-sr-function", "text-sr-0", "Он", "standalone"),
 ]
-CLICK_BY_ID = {case.shot_id: case for case in CLICK_CASES}
-CLICK_IDS = set(CLICK_BY_ID)
+IMPERATIVE_CASES = {
+    "imperative-de-waehl-capital": ("Wähl", "wählen"),
+    "imperative-de-waehl": ("wähl", "wählen"),
+    "imperative-de-waehle": ("Wähle", "wählen"),
+    # https://www.duden.de/konjugation/holen lists both hol and hole.
+    "imperative-de-hol": ("Hol", "holen"),
+}
+IMPERATIVE_CLICK = ClickCase(
+    "click-de-auswaehlen", "text-de-auswaehlen", "Wähl aus", "combination",
+)
+CLICK_BY_ID = {case.shot_id: case for case in (*CLICK_CASES, IMPERATIVE_CLICK)}
+CLICK_IDS = {case.shot_id for case in CLICK_CASES}
+
+
+def clicks_for_tier(tier: str) -> list[ClickCase]:
+    return [*CLICK_CASES, IMPERATIVE_CLICK] if tier == "full" else CLICK_CASES
+
 
 TYPO_CASES = (
     TypoCase("typo-en-recieve", "en", "recieve", "receive"),
@@ -345,6 +360,7 @@ CONFIRMATION_ANCHOR_IDS = frozenset(
 )
 
 EXPECTED_SURFACE_GROUPS = {
+    IMPERATIVE_CLICK.text_id: (("Wähl", "aus"),),
     "text-de-0": (("steht", "auf"),),
     "text-de-1": (("freue", "mich", "auf"),),
     "text-de-2": (("sagt", "ab"),),
@@ -377,6 +393,7 @@ ACCEPTED_SURFACE_ALTERNATIVES = {
 }
 
 EXPECTED_LOOKUPS = {
+    IMPERATIVE_CLICK.text_id: ("auswählen",),
     "text-de-0": ("aufstehen",),
     "text-de-1": ("sich freuen auf",),
     "text-de-2": ("absagen",),

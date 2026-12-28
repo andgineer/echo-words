@@ -34,7 +34,14 @@ from one_note.gates import (
 from one_note.metrics import judgement_refused
 from one_note.recordings import matches_canonical, read, read_arms
 from one_note.shots import Shot, asks_for_unit
-from one_note.tier_cases import ATTESTED_BY_ID, CLICK_IDS, NEIGHBOUR_BY_ID, NO_COMBINATION_SHOTS
+from one_note.tier_cases import (
+    ATTESTED_BY_ID,
+    IMPERATIVE_CASES,
+    IMPERATIVE_CLICK,
+    NEIGHBOUR_BY_ID,
+    NO_COMBINATION_SHOTS,
+    clicks_for_tier,
+)
 from one_note.tier_packet import write_review_packet
 
 
@@ -127,8 +134,7 @@ def _print_availability(
     current_initial: list[Shot], wanted_ids: set[str], usable: int, tier: str,
 ) -> None:
     missing = wanted_ids - {row.shot_id for row in current_initial}
-    # The word lists are asked on the full tier but counted in no total.
-    initial_total = len(wanted_ids - wordlist_ids_for_tier(tier))
+    initial_total = len(wanted_ids)
     print("CURRENT ATTEMPTS AND AVAILABILITY")
     print(f"  tier initial IDs              {len(current_initial)}/{initial_total}")
     print(
@@ -212,7 +218,7 @@ def _print_quality(
         (
             "known text reaches text branch",
             counts["text_branch"],
-            sum(row.kind == "text" for row in wanted_initial),
+            sum(row.kind == "text" and row.shot_id != IMPERATIVE_CLICK.text_id for row in wanted_initial),
             f">= {TEXT_BRANCH_FLOORS[tier]}",
         ),
         (
@@ -278,6 +284,12 @@ def _print_quality(
             f">= {WORDING_FLOORS[tier]}",
         ),
     )
+    if tier == "full":
+        quality_lines += (
+            ("imperatives attested and carded", counts["imperatives_kept"], len(IMPERATIVE_CASES), "== 4"),
+            ("imperative in running text", counts["imperative_sentence"], 1, "== 1"),
+            ("separated verb cards as auswählen", counts["imperative_click"], 1, "== 1"),
+        )
     _print_quality_diagnostics(counts, tier)
     for name, numerator, denominator, threshold in quality_lines:
         passed = quality[name]
@@ -289,7 +301,10 @@ def _print_quality(
 
 
 def _print_diagnostics(current_initial: list[Shot], context_rows: list[Shot]) -> None:
-    text_rows = [row for row in current_initial if row.kind == "text"]
+    text_rows = [
+        row for row in current_initial
+        if row.kind == "text" and row.shot_id != IMPERATIVE_CLICK.text_id
+    ]
     actual_text_rows = [
         row for row in text_rows if row.metrics.get("actual_kind") == "text"
     ]
@@ -462,11 +477,12 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
     current = read(out, attempts)
     wanted_initial = initial_jobs_for_tier(tier)
     wanted_ids = {shot.shot_id for shot in wanted_initial}
+    click_ids = {case.shot_id for case in clicks_for_tier(tier)}
     rows = [
         row
         for row in current.values()
         if row.shot_id in wanted_ids
-        or row.shot_id in CLICK_IDS
+        or row.shot_id in click_ids
         or row.shot_id.removeprefix("correction-") in wanted_ids
     ]
     current_initial = [row for row in rows if row.kind not in {"context", "correction"}]

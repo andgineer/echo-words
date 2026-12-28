@@ -50,6 +50,8 @@ from one_note.tier_cases import (
     EN_TEXT,
     EXPECTED_UNIT_OVERRIDES,
     HISTORICAL_HARD_IDS,
+    IMPERATIVE_CASES,
+    IMPERATIVE_CLICK,
     NEIGHBOUR_CASES,
     NEIGHBOUR_IDS,
     ORDINARY_ATTESTED_IDS,
@@ -312,7 +314,28 @@ def attestation_shots() -> list[Shot]:
             expected_kind=None,
         )
         for case in (*ATTESTED_CASES, *TYPO_CASES)
+    ] + [
+        Shot(attestation_id(shot_id), "attestation", "de", source)
+        for shot_id, (source, _lemma) in IMPERATIVE_CASES.items()
     ]
+
+
+def imperative_shots() -> list[Shot]:
+    rows = [
+        Shot(shot_id, "imperative", "de", source, expected_kind="unit", expects_morphology=True)
+        for shot_id, (source, _lemma) in IMPERATIVE_CASES.items()
+    ]
+    rows.append(
+        Shot(
+            IMPERATIVE_CLICK.text_id, "text", "de", "Wähl alle richtigen Lösungen aus.",
+            expected_kind="text", expected_groups=[["Wähl", "aus"]],
+        ),
+    )
+    return rows
+
+
+def imperative_ids_for_tier(tier: str) -> frozenset[str]:
+    return frozenset((*IMPERATIVE_CASES, IMPERATIVE_CLICK.text_id)) if tier == "full" else frozenset()
 
 
 def wordlist_shots() -> list[Shot]:
@@ -375,6 +398,8 @@ def attested_ids_for_tier(tier: str) -> frozenset[str]:
 
 def attestation_ids_for_tier(tier: str) -> frozenset[str]:
     judged = attested_ids_for_tier(tier) | typo_ids_for_tier(tier)
+    if tier == "full":
+        judged = judged.union(IMPERATIVE_CASES)
     return frozenset(attestation_id(shot_id) for shot_id in judged)
 
 
@@ -473,6 +498,7 @@ class FixtureGroup:
 
 
 FIXTURE_GROUPS = (
+    FixtureGroup("run", imperative_shots, imperative_ids_for_tier),
     FixtureGroup("run", initial_shots, canonical_ids_for_tier),
     FixtureGroup("run", typo_shots, typo_ids_for_tier),
     FixtureGroup("run", attested_shots, attested_ids_for_tier),

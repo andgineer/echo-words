@@ -17,7 +17,7 @@ from one_note.languages import LANGUAGES, normalize
 from one_note.metrics import complete, judgement_refused
 from one_note.shots import OFFER_CORRECTION_KIND, Shot
 from one_note.text_metrics import filled_combination_labels
-from one_note.tier_cases import CLICK_CASES, ClickCase
+from one_note.tier_cases import CLICK_BY_ID, ClickCase
 
 
 def correction_shots(recorded: dict[str, Shot]) -> list[Shot]:
@@ -86,7 +86,7 @@ def find_segment(shot: Shot, case: ClickCase):
 
 def context_shots(recorded: dict[str, Shot]) -> list[Shot]:
     rows: list[Shot] = []
-    for case in CLICK_CASES:
+    for case in CLICK_BY_ID.values():
         source = recorded.get(case.text_id)
         selected = find_segment(source, case) if source is not None else None
         if source is None or selected is None:

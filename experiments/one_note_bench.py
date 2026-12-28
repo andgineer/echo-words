@@ -9,7 +9,7 @@ and exact-boundary diagnostics stay visible without being misreported as
 semantic success or zero-tolerance product contracts.
 
 Raw answers are append-only so scoring can be changed without buying them again.
-The smoke tier is 61 calls, confirmation 131 and full 222, plus the second
+The smoke tier is 62 calls, confirmation 132 and full 234, plus the second
 judgements a run happens to need. A tier answered by a different tier of model
 belongs in its own `--out`: answers are matched by prompt hash, which two tiers
 share, so one directory would let them stand in for each other.

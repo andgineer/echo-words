@@ -4,10 +4,12 @@ from echo_words.answer_parser import parse_attestation
 
 from one_note.derived_shots import correction_wording
 from one_note.fixtures import (
+    attestation_id,
     attestation_ids_for_tier,
     attested_ids_for_tier,
     correction_id,
     cyrillic_ids_for_tier,
+    imperative_ids_for_tier,
     initial_jobs_for_tier,
     neighbour_ids_for_tier,
     offer_article_id,
@@ -17,7 +19,15 @@ from one_note.fixtures import (
 )
 from one_note.metrics import attested_carded, complete, judgement_refused
 from one_note.shots import REVERSE_KIND, Shot
-from one_note.tier_cases import ATTESTED_BY_ID, CLICK_IDS, EXPRESSION_IDS
+from one_note.tier_cases import (
+    ATTESTED_BY_ID,
+    CLICK_BY_ID,
+    CLICK_IDS,
+    EXPRESSION_IDS,
+    IMPERATIVE_CASES,
+    IMPERATIVE_CLICK,
+    clicks_for_tier,
+)
 
 BARE_FIXTURES = 9
 REGISTERED_UNITS = 22
@@ -70,7 +80,7 @@ def withheld_in_production(rows: list[Shot]) -> set[str]:
 
 def click_success(shot: Shot) -> bool:
     return bool(
-        shot.shot_id in CLICK_IDS
+        shot.shot_id in CLICK_BY_ID
         and shot.metrics.get("answered")
         and shot.metrics.get("payload_valid")
         and shot.metrics.get("actual_kind") == "unit"
@@ -83,7 +93,7 @@ def click_success(shot: Shot) -> bool:
 
 
 def click_gate(rows: list[Shot]) -> dict[str, bool]:
-    successful = {row.shot_id for row in rows if click_success(row)}
+    successful = {row.shot_id for row in rows if row.shot_id in CLICK_IDS and click_success(row)}
     return {
         f"at least {MIN_CLICK_SUCCESS} successful click cases": (
             len(successful) >= MIN_CLICK_SUCCESS
@@ -186,11 +196,39 @@ def hard_verdict_rate_ok(errors: int, usable: int) -> bool:
     return usable > 0 and errors * 10 <= usable
 
 
+def imperative_success(article: Shot, judgement: Shot | None) -> bool:
+    verdict = parse_attestation(judgement.text) if judgement and not judgement.error else None
+    return bool(
+        verdict is not None
+        and verdict.used
+        and article.metrics.get("answered")
+        and article.metrics.get("payload_valid")
+        and article.metrics.get("four_cards_ready")
+        and article.metrics.get("card_word") == IMPERATIVE_CASES[article.shot_id][1]
+        and article.metrics.get("word_relation") == "morphology"
+    )
+
+
+def imperative_click_success(click: Shot) -> bool:
+    return (
+        click_success(click)
+        and click.source == "auswählen"
+        and click.metrics.get("card_word") == "auswählen"
+        and click.metrics.get("word_relation") != "typo"
+    )
+
+
 def quality_counts(
     initial_rows: list[Shot],
     context_rows: list[Shot],
     corrections: list[Shot] = [],  # noqa: B006 - read only, and empty is the honest default
 ) -> dict[str, int]:
+    by_id = {row.shot_id: row for row in (*initial_rows, *context_rows)}
+    sentence = by_id.get(IMPERATIVE_CLICK.text_id)
+    click = by_id.get(IMPERATIVE_CLICK.shot_id)
+    # Keep the historical text, unit and click denominators independent of the new controls.
+    initial_rows = [row for row in initial_rows if row.shot_id != IMPERATIVE_CLICK.text_id]
+    context_rows = [row for row in context_rows if row.shot_id in CLICK_IDS]
     verdict_rows = [row for row in initial_rows if row.kind == "verdict"]
     usable_verdicts = [row for row in verdict_rows if usable_result(row)]
     text_rows = [row for row in initial_rows if row.kind == "text"]
@@ -207,13 +245,24 @@ def quality_counts(
         if usable_result(row) and row.metrics.get("actual_kind") == "text"
     ]
     return {
+        "imperatives_kept": sum(
+            imperative_success(by_id[key], by_id.get(attestation_id(key)))
+            for key in IMPERATIVE_CASES if key in by_id
+        ),
+        "imperative_sentence": int(bool(
+            sentence and usable_result(sentence)
+            and sentence.metrics.get("actual_kind") == "text"
+            and sentence.metrics.get("expected_found") == 1
+            and sentence.metrics.get("expected_lookups_found") == 1
+        )),
+        "imperative_click": int(click is not None and imperative_click_success(click)),
         "usable_initial": sum(
             usable_result(row)
             for row in initial_rows
             # The Cyrillic class is measured on its own line and enters no gate here:
             # a new class inside an old denominator moves what the old numbers mean.
             if row.kind
-            not in {"typo", "attested", "attestation", "neighbour", "wordlist", "cyrillic"}
+            not in {"imperative", "typo", "attested", "attestation", "neighbour", "wordlist", "cyrillic"}
         ),
         "cyrillic_answered": sum(bool(row.metrics.get("answered")) for row in cyrillic_rows),
         "cyrillic_cardable": sum(
@@ -351,7 +400,7 @@ def quality_gates(counts: dict[str, int], tier: str) -> dict[str, bool]:
     # in some, and a floor above the minimum reddens on that draw rather than on a
     # change. It still separates a working judgement from an absent one, which measures
     # two of six twice.
-    return {
+    gates = {
         "usable initial results": counts["usable_initial"]
         >= USABLE_INITIAL_FLOORS[tier],
         "obvious hard verdict errors": not counts["usable_verdicts"]
@@ -378,6 +427,11 @@ def quality_gates(counts: dict[str, int], tier: str) -> dict[str, bool]:
         "rare real wording still cards": counts["attested_kept"] >= WORDING_FLOORS[tier],
         "unused wording is refused": counts["unused_refused"] >= WORDING_FLOORS[tier],
     }
+    if tier == "full":
+        gates["imperatives attested and carded"] = counts["imperatives_kept"] == len(IMPERATIVE_CASES)
+        gates["imperative in running text"] = counts["imperative_sentence"] == 1
+        gates["separated verb cards as auswählen"] = counts["imperative_click"] == 1
+    return gates
 
 
 def deterministic_gates(  # noqa: PLR0913 - the screen's inputs, and every arm of them.
@@ -419,6 +473,7 @@ def deterministic_gates(  # noqa: PLR0913 - the screen's inputs, and every arm o
     ]
     expected_canonical = {31: "smoke", 82: "confirmation", 159: "full"}
     expected_typo_count = 3 if tier == "smoke" else 6
+    expected_imperative_count = len(imperative_ids_for_tier(tier))
     expected_attested_count = len(attested_ids_for_tier(tier))
     expected_attestation_count = len(attestation_ids_for_tier(tier))
     expected_neighbour_count = len(neighbour_ids_for_tier(tier))
@@ -429,6 +484,7 @@ def deterministic_gates(  # noqa: PLR0913 - the screen's inputs, and every arm o
         and {row.shot_id for row in initial_rows} == expected_ids,
         "tier manifests have frozen call counts": expected_canonical[
             len(canonical)
+            - expected_imperative_count
             - expected_typo_count
             - expected_attested_count
             - expected_attestation_count
@@ -444,8 +500,8 @@ def deterministic_gates(  # noqa: PLR0913 - the screen's inputs, and every arm o
         and sum(row.kind == "attested" for row in canonical) == expected_attested_count
         and sum(row.kind == "attestation" for row in canonical) == expected_attestation_count
         and len(CLICK_IDS) == CLICK_FIXTURES
-        and len(canonical) + len(CLICK_IDS)
-        == {"smoke": 62, "confirmation": 132, "full": 224}[tier],
+        and len(canonical) + len(clicks_for_tier(tier))
+        == {"smoke": 62, "confirmation": 132, "full": 234}[tier],
         "accepted payloads contain one branch": all(
             not row.metrics.get("mixed_branch") for row in accepted
         ),

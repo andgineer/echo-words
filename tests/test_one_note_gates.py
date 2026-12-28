@@ -6,6 +6,8 @@ from one_note.fixtures import (
     attestation_id,
     attestation_shots,
     bare_shots,
+    imperative_shots,
+    initial_jobs_for_tier,
     neighbour_shots,
     text_shots,
     typo_shots,
@@ -30,7 +32,8 @@ from one_note.languages import normalize
 from one_note.metrics import complete, score
 from one_note.running import pending
 from one_note.shots import Shot, prompt_fingerprint
-from one_note.tier_cases import BARE_CASES, CLICK_IDS
+from one_note.tier_cases import BARE_CASES, CLICK_IDS, IMPERATIVE_CASES, IMPERATIVE_CLICK
+from one_note.tier_packet import review_packet
 from one_note_answers import neighbour_answer, text_answer, unit_answer, verdict_shot
 
 
@@ -51,7 +54,81 @@ def _passing_quality_counts() -> dict[str, int]:
         "unit_intent_wrong_branch": 0,
         "attested_kept": 3,
         "unused_refused": 3,
+        "imperatives_kept": 4,
+        "imperative_sentence": 1,
+        "imperative_click": 1,
     }
+
+
+def test_recorded_imperative_articles_are_cardable_but_one_judgement_refuses(recorded_imperatives):
+    rows = {
+        shot.shot_id: score(replace(shot, text=recorded_imperatives[shot.shot_id]["answer"]))
+        for shot in initial_jobs_for_tier("full")
+        if shot.shot_id in recorded_imperatives
+    }
+    for key, (source, lemma) in IMPERATIVE_CASES.items():
+        assert rows[key].source == recorded_imperatives[key]["submitted"] == source
+        assert rows[key].metrics["card_word"] == lemma
+        assert rows[key].metrics["word_relation"] == "morphology"
+        assert rows[key].metrics["four_cards_ready"]
+    counts = quality_counts(list(rows.values()), [])
+    assert counts["imperatives_kept"] == 3
+    assert not quality_gates(counts, "full")["imperatives attested and carded"]
+
+
+def test_imperatives_need_positive_evidence_and_a_card_under_the_uncorrected_lemma():
+    bare = next(row for row in imperative_shots() if row.source == "Wähl")
+    article = score(replace(bare, text=unit_answer("wählen")))
+    judge = next(row for row in attestation_shots() if row.shot_id == attestation_id(bare.shot_id))
+    positive = score(replace(judge, text='{"used":true}'))
+    counts = quality_counts([article, positive], [])
+    assert counts["imperatives_kept"] == 1
+    assert counts["attested_kept"] == counts["ordinary_kept"] == counts["usable_initial"] == 0
+
+    assert quality_counts([article], [])["imperatives_kept"] == 0
+    for text in ('{"used":false}', '{"used":"yes"}', ""):
+        assert (
+            quality_counts([article, score(replace(judge, text=text))], [])["imperatives_kept"] == 0
+        )
+    for text in (
+        unit_answer("auswählen"),
+        unit_answer("wählen").replace('"morphology"', '"typo"'),
+        "no card",
+    ):
+        wrong = score(replace(bare, text=text))
+        assert quality_counts([wrong, positive], [])["imperatives_kept"] == 0
+
+    rows = [article, positive]
+    packet = review_packet("full", rows, {row.shot_id: row for row in rows})
+    item = next(item for item in packet["items"] if item["fixture_id"] == bare.shot_id)
+    assert item["actual"]["success"]
+    assert item["expected"]["headword"] == item["actual"]["headword"] == "wählen"
+
+
+def test_the_separated_verb_is_measured_apart_from_bare_imperatives_and_other_clicks(
+    recorded_imperatives,
+):
+    sentence = next(row for row in imperative_shots() if row.shot_id == IMPERATIVE_CLICK.text_id)
+    source = score(replace(sentence, text=recorded_imperatives[sentence.shot_id]["answer"]))
+    (click,) = context_shots({source.shot_id: source})
+    assert (click.source, click.context) == ("auswählen", sentence.source)
+    assert quality_counts([source], [])["imperative_click"] == 0
+    assert (
+        quality_counts([score(replace(sentence, text=text_answer()))], [])["imperative_sentence"]
+        == 0
+    )
+    article, raw = unit_answer("auswählen").split("===CARD===")
+    payload = json.loads(raw)
+    payload.update(
+        context_translation="Выберите все правильные решения.", context_surface="Wähl aus"
+    )
+    answer = article + "===CARD===" + json.dumps(payload, ensure_ascii=False)
+    tapped = score(replace(click, text=answer))
+    counts = quality_counts([source], [tapped])
+    assert counts["imperative_sentence"] == counts["imperative_click"] == 1
+    assert counts["click_success"] == counts["text_branch"] == counts["cardable_units"] == 0
+    wrong = score(replace(click, text=answer.replace("auswählen", "wählen")))
+    assert quality_counts([source], [wrong])["imperative_click"] == 0
 
 
 def test_the_cardable_unit_floor_sits_at_the_bottom_of_its_measured_spread():
@@ -89,6 +166,9 @@ def test_quality_thresholds_fail_immediately_below_each_minimum():
         "expression_success",
         "attested_kept",
         "unused_refused",
+        "imperatives_kept",
+        "imperative_sentence",
+        "imperative_click",
     )
     for key in keys:
         counts = _passing_quality_counts()

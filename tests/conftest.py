@@ -1,3 +1,4 @@
+import json
 import os
 import socket
 from collections.abc import Iterator
@@ -332,6 +333,12 @@ def each_engine_page(request: pytest.FixtureRequest, playwright: Playwright) -> 
         yield browser.new_page()
     finally:
         browser.close()
+
+
+@pytest.fixture
+def recorded_imperatives():
+    path = Path(__file__).parent / "data" / "imperatives_recorded.json"
+    return json.loads(path.read_text(encoding="utf-8"))["answers"]
 
 
 @pytest.fixture
