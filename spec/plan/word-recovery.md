@@ -17,7 +17,13 @@ the spelling and attestation rules, and the decisions on
 [answers](../decision-answer-shape.md), [routing](../decision-reverse-translation.md)
 and [entry lifecycle](../decision-entry-lifecycle.md). Those rules govern
 until the operator approves the changes below. This plan records the intended
-experience and proposed implementation. It grants no spending or release approval.
+experience and proposed implementation. It grants no release approval.
+
+Prefer the free pool for speed. Use a configured paid model whenever
+recovery needs it, including for a better answer on a hard case. No
+per-lookup approval is needed. Keep the existing service limits and
+measure latency and quality by answering tier. Provider selection for
+web search and the repository's benchmark rules are separate decisions.
 
 For a typed single word, the article and the independent usage judgement
 run together. A negative judgement can suppress a valid morphology article.
@@ -31,10 +37,9 @@ Before wiring recovery into the app, settle two decisions with the operator.
   the exact analysed lemma to overrule a negative judgement for a valid
   morphology article. If declined, offer the verified lemma as a link and
   leave the automatic-card requirement for “Wähl” open.
-- Agree what refused words can go to Wikimedia and an independent search
-  provider, how search is enabled, the request limits and any cost. Context
-  supplied for analysis goes only to the model by default. Never forward
-  sentences, titles supplied as context, history or Anki data to search.
+- Choose a search provider, how search is enabled, request limits and cost.
+  A refinement can yield new headwords to verify and search for. Never
+  forward entire context submissions, history or Anki data to search.
   Keep search off until configured. Recovery must work without a search key.
 
 Record approved behaviour in the functional description and relevant decisions
@@ -181,20 +186,24 @@ interpreted reliably.
 
 ### 2. Rescue confirmed morphology before withholding the article
 
-- In `answering.py`, after language routing and the current typo policy,
-  handle only an otherwise refused typed single word on the normal free
-  path. Decide before storage and before discarding the parsed article.
+- In `answering.py`, after language routing, handle an otherwise refused
+  typed single word whether the pool or a paid model supplied the article.
+  Decide before storage and before discarding the parsed article.
   Keep provisional text hidden during verification. Leave successful
   submissions, reverse translation, wrong-language routing, sentences,
-  chips, paid answers, rebuilds and spelling switches alone.
+  chips, rebuilds and spelling switches alone.
 - Under the approved exception require an otherwise cardable morphology
   article, no typo and an unambiguous form-to-lemma match in the selected
   language. Preserve the original spelling in history and pronunciation.
-  Store the normal note once under the lemma. Recheck that the job is
+  Store the normal note once under the lemma for card requests only.
+  Lookup-only requests never write to Anki. Recheck that the job is
   current before side effects. A valid lemma cannot rescue an invented
   form. A broken article cannot be stored. Offer a verified lemma for
   lookup in step 3 if the article cannot be used.
 - Replay the recorded negative judgement with and without corroboration.
+  Repeat with a pool failure followed by a paid article. Require the same
+  outcome for identical evidence. A paid answer alone cannot overturn a
+  refusal. Exercise the configured fallback when paid service is unavailable.
   Verify refusal still suppresses article, playback and note when evidence
   is insufficient. In a browser hold the reference response at a gate and
   assert both intermediate and final states. Measure the integrated rule
@@ -225,11 +234,17 @@ interpreted reliably.
   versus add-card intent. Keep the choices available. No selection means
   no note or playable audio. Never replace an existing note or recursively
   start another recovery. Handle repeat taps, deletion and expiration.
-- Replay all rows in the table. Require the intended target in the first
-  three for each known typo and for `zvizdovki`. Preserve both plausible
-  alternatives for `мозда` and `Strase`. Browser-test both scripts, keyboard
-  selection, reconnect, changed tabs, an unsuccessful selection, and no
-  accidental writes to Anki. Capture refreshed screenshots after UI changes.
+- Test dictionary ranking independently of the article and judge. Capture
+  and pin raw title lists before filtering, including both scripts for
+  `звиздовки`. The table records outputs only. Require the intended target
+  in the first three for each known typo and for `zvizdovki`. Preserve both
+  plausible alternatives for `мозда` and `Strase` in the ranking test.
+- Test the actual entry flow separately. The recorded `мозда` article
+  corrects it to `можда` and the second judgement accepts it. Replay that
+  case independently of a forced refusal that reaches the choice list.
+  Browser-test both scripts, keyboard selection, reconnect, changed tabs,
+  an unsuccessful selection and no accidental writes to Anki. Capture
+  refreshed screenshots after UI changes.
 
 ### 4. Evaluate independent web search before choosing a service
 
@@ -238,7 +253,7 @@ interpreted reliably.
   titles, ambiguous inputs, multilingual false friends and inventions.
   Check availability from the deployment region, attribution and storage
   terms, privacy, request limits, latency, cost per recovered entry and
-  free allowance. Ask before any paid call. No service is committed yet.
+  free allowance. Ask before spending on a search API. No service is committed yet.
 - Use quoted spellings, validated related lemmas and script variants only.
   Limit queries and results per entry. Record whether a source actually
   uses the form, which language it supports, whether it helps distinguish
@@ -256,7 +271,7 @@ interpreted reliably.
 
 - Automatically explore an unresolved refusal. Also provide “None of
   these” on the spelling list. Give a useful first attempt without asking
-  the learner for a sentence. One free-pool request should propose up to
+  the learner for a sentence. The initial model request should propose up to
   three distinct readings, their possible headwords and short explanations
   in the target language. Permit an empty result. Distinguish names,
   inflections, derivations and spelling errors. Treat supplied context as
@@ -271,8 +286,8 @@ interpreted reliably.
   output and reject unsafe URLs. Avoid arbitrary server-side URL fetches.
 - Keep possibilities outside the normal article and Anki path. An
   interpretation can be useful without a verified headword. Offer a
-  normal lookup link only for a checked word. No automatic notes, audio,
-  paid escalation or speculative changes to the saved word. Label
+  normal lookup link only for a checked word. No automatic notes, audio
+  or speculative changes to the saved word. Label
   uncertainty even when the base noun is known.
 - “Add a phrase or title” refines this entry with one explicit request.
   Preserve the typed word as focus. Do not enqueue the context as a new
@@ -288,19 +303,25 @@ interpreted reliably.
 ## Measurement and completion
 
 Before spending quota, register each changed model path and its controls
-in `experiments/one_note_bench.py`. Run one planned free-pool tier per
-model change, under the repository's stop rules. Another tier after the
+in `experiments/one_note_bench.py`. Measure the actual routing policy,
+including any new paid path, under the repository's quota and stop rules.
+Keep paid results separate from the required free-pool tier. Another tier after the
 failed German experiment needs the operator's decision. Resume incomplete
 calls only. Check provider availability first. A fresh agent must review
 every packet item and its actual headings, meanings, sources and proposed
 actions. Record the result in the relevant decision spec. No live external
 services in automated tests.
 
-- Keep the raw positive-judgement score separate from the end-to-end
-  outcome. Preserve the observed 3/4 baseline. If the operator approves
-  the new rule, explicitly revise the promotion criterion. Require all
-  four correct morphology cards, no typo and the correct sentence and tap.
-  Never count a dictionary rescue as a positive model verdict.
+- Report three independent counts over all four German inputs. Count
+  explicit positive judgements, usable morphology articles under the
+  right lemma without a typo, and correct final notes after recovery.
+  In the rejected experiment the first two counts were 3/4 and 4/4
+  respectively after resuming incomplete articles. The existing combined
+  gate required both on the same input and scored 3/4. Retain that gate
+  as a diagnostic. Test that a positive verdict with a broken article
+  increments only the first count. Never count a rescue as a positive
+  verdict. With the approved exception, require 4/4 correct final notes
+  plus the correct sentence and tap for promotion.
 - Retain rare and ordinary words, corrections, neighbours, and all six
   historical negatives interpreted with the [usage audit](../decision-jev-attestation.md).
   Require no new automatic cards for unverified inventions. Report
