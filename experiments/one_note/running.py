@@ -195,7 +195,9 @@ def click_jobs(recorded: dict[str, Shot], requested_ids: list[str]) -> list[Shot
 
 def _available_clicks(args: Namespace, recorded: dict[str, Shot]) -> list[Shot]:
     jobs = click_jobs(recorded, args.shot)
-    unavailable = {case.shot_id for case in clicks_for_tier(args.tier)} - {job.shot_id for job in jobs}
+    expected = set(args.shot) or {case.shot_id for case in clicks_for_tier(args.tier)}
+    jobs = [job for job in jobs if job.shot_id in expected]
+    unavailable = expected - {job.shot_id for job in jobs}
     if unavailable:
         log("click sources unavailable: " + ", ".join(sorted(unavailable)))
     return jobs

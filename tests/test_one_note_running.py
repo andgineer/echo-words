@@ -5,14 +5,31 @@ from dataclasses import replace
 
 import pytest
 from fakes import FakeBroker, FakeDirectClient
-from one_note.fixtures import deep_translation_shots, text_shots, verdict_shots
+from one_note.fixtures import deep_translation_shots, imperative_shots, text_shots, verdict_shots
 from one_note.metrics import score
 from one_note.reports import report
-from one_note.running import ask_deep_translation, pending
+from one_note.running import _available_clicks, ask_deep_translation, pending
 from one_note.shots import prompt_fingerprint
+from one_note.tier_cases import IMPERATIVE_CLICK
 from one_note_answers import unit_answer
 
 from echo_words.config import settings as default_settings
+
+
+def test_resumed_clicks_respect_the_tier_unless_explicitly_requested(recorded_imperatives):
+    sentence = next(row for row in imperative_shots() if row.shot_id == IMPERATIVE_CLICK.text_id)
+    source = score(replace(sentence, text=recorded_imperatives[sentence.shot_id]["answer"]))
+    recorded = {source.shot_id: source}
+
+    def selected(tier, *ids):
+        args = argparse.Namespace(tier=tier, shot=list(ids))
+        jobs = _available_clicks(args, recorded)
+        return [job.shot_id for job in pending(jobs, recorded, resume=True)]
+
+    assert selected("full") == [IMPERATIVE_CLICK.shot_id]
+    for tier in ("smoke", "confirmation"):
+        assert selected(tier) == []
+        assert selected(tier, IMPERATIVE_CLICK.shot_id) == [IMPERATIVE_CLICK.shot_id]
 
 
 def test_resume_retries_availability_and_parse_misses_for_verdicts():
