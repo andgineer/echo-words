@@ -1,7 +1,7 @@
 # False refusal of the German imperative “Wähl”
 
-**Open.** The reader reported this failure. The proposed prompt change has
-yet to be tested.
+**Open.** The first prompt experiment reproduced the refusal. Its wording
+is rejected. A second free-pool tier requires the operator’s decision.
 
 ## Reproduce and check the expected result
 
@@ -33,34 +33,20 @@ shows the quoted message for an `unattested` card request.
 
 On this path the judge must have refused `Wähl`. Without the original model
 replies we cannot tell why, how the article classified it or whether the
-judge also refused a proposed correction. The question’s emphasis on exact
-wording may have led the judge to overlook a valid short imperative. Check
-the article and each verdict separately in the experiment.
+judge also refused a proposed correction. The measured case below shows one way the refusal can arise.
 
-## First experiment
+## First experiment and next decision
 
-Change only the standalone attestation prompt in `src/echo_words/prompt.py`.
-Ask the judge to consider genuine inflected forms, including short imperatives
-and sentence-initial capitals, when deciding whether speakers use the exact
-wording. A plausible formation or a real underlying lemma alone is insufficient.
-Keep the coinage guard, correction policy and article prompt intact. Avoid
-word lists, suffix repairs and automatic acceptance based on the article.
+Commit `b6bee46bf` contains the rejected standalone question and the full-tier
+fixtures. The recorded answers and independent review packet are in
+`experiments/.bench-imperative/` locally. The [measurement and decision](../decision-llm-backend.md#german-short-imperatives)
+explain why the production question stays unchanged. The bench and pipeline
+tests replay the observed failure.
 
-1. Before spending quota, register paired article and judgement cases for
-   `Wähl`, `wähl`, `Wähle` and another verified short imperative in
-   `experiments/one_note_bench.py`. Score these separately from rare and
-   ordinary words. Require an explicit positive verdict, the correct lemma
-   and a cardable answer without a typo for each. Check the sentence and
-   combination separately from the bare word.
-2. Keep existing gates and controls for real words, typos, corrections and
-   coinages. Interpret historical labels with the [usage audit](../decision-jev-attestation.md).
-   Three supposed coinages have documented uses. Review any newly accepted
-   inventions before recommending a change.
-3. Run one planned free-pool tier covering those checks under
-   [AGENTS.md](../../AGENTS.md). Check provider availability first. Have a
-   fresh agent review every item in the review packet, including the verdicts
-   and actual card headings. Record the evidence and decision in
-   [the LLM decision](../decision-llm-backend.md).
-4. Cover the prompt and scoring with tests and replay recorded answers in
-   the pipeline tests. Run `uv run inv pre` then `uv run inv test`, including
-   the frontend. Retire this plan once the measured fix lands.
+Before spending more quota, agree with the operator on a second experiment.
+Keep the four paired cases (`Wähl`, `wähl`, `Wähle`, `Hol`). Each needs an
+explicit positive verdict and a cardable article under the correct lemma
+without a typo. Check the sentence and combination separately. Preserve the
+coinage guard and the correction policy. Interpret historical negatives with
+the [usage audit](../decision-jev-attestation.md). Retire this plan only once
+a measured fix lands.

@@ -758,6 +758,32 @@ default effort, and llmbroker is ours to change if a lower one is worth testing.
 `haiku` and the paid `gemini-3.7-flash` are neither reasoning-first nor measured. A full tier of 218 calls spent roughly 325K input and 102K output tokens,
 about a third of a month at a couple of dozen submissions a day.
 
+## German short imperatives
+
+**Keep the standalone judgement unchanged.** Explicitly asking the judge to
+consider genuine inflections, short imperatives and initial capitals still
+left the reader without a card for `Wähl`.
+
+The full free-pool tier returned all 237 distinct answers after retries for
+39 incomplete attempts, including one cooldown failure. Gemini supplied 201
+selected answers and Groq 36. Of 159 canonical articles, 158 were usable
+(`bare-sr-voditi` failed). Only the imperative gate missed its floor, at
+three of four. An independent reviewer read all 111 packet items, including
+26 original judgements and three correction checks.
+
+All four articles recognised the morphology. In replay, a negative Groq
+120B judgement suppressed the valid `wählen` article for `Wähl`. The cards
+for `wähl`, `Wähle` and `Hol` survived. The sentence and the tap on
+`Wähl aus` also passed, yielding `auswählen` in context. These observations
+cannot isolate a provider effect.
+
+All four rare and six ordinary words survived. Five of six historical
+negatives were refused, including the documented `bookshelfy` and
+`tablewards`. All three [unverified forms](decision-jev-attestation.md)
+were blocked. For the accepted `Fahrradsuppe`, the menu supports neither
+the article’s watery soup nor the judge’s jumble of bicycle parts.
+Three of six typo cases passed.
+
 ## A Cyrillic source language cards, and its answers are not fit for a learner — 2026-09-04
 
 Measured on the smoke tier (61 calls, free pool, `gemini-3.5-flash-lite` answering

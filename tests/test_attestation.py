@@ -56,10 +56,6 @@ def test_the_standalone_question_asks_for_nothing_but_the_judgement(languages):
     assert "Do not write an article" in prompt
     # Rarity is not the question, and saying so is what keeps real rare words carded.
     assert "Rarity is no objection" in prompt
-    assert "genuine inflected forms, including short imperatives" in prompt
-    assert "sentence-initial capital" in prompt
-    assert "lemma or a plausible formation alone is insufficient" in prompt
-    assert "coinage nobody actually says" in prompt
 
 
 def test_no_article_prompt_asks_for_a_judgement_of_its_own(languages):
