@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from echo_words.languages import Language
-from echo_words.wording import validate_word
+from echo_words.wording import MAX_WORD_LENGTH, validate_word
 
 SECTIONS = {"de": "German", "en": "English", "sr": "Serbo-Croatian"}
 _POS = {"Noun": "noun", "Adverb": "adv", "Verb": "verb"}
@@ -20,11 +20,18 @@ _ERROR = re.compile(r"\{\{misspelling of\|(de|sh|en)\|([^|{}]+)}}\.?")
 _LABEL = re.compile(r"\{\{lb\|(de|sh|en)\|([^{}]+)}} ")
 _GLOSS = re.compile(r"(?:[Tt]o (?:be |\(\[\[[^\[\]{}]+]]\) )?)?\[\[[^\[\]{}]+]]")
 # Stop each inline reference at the next tag so malformed starts cannot rescan the line.
+_REFERENCE = r"[^<>\n]*(?:/>|>[^<\n]*</ref>)"
+_TRAILING_REFERENCE = re.compile(r"<ref\b" + _REFERENCE + r"\Z", re.IGNORECASE)
 _HIDDEN = re.compile(
     r"<(?:nowiki|pre|syntaxhighlight|code|gallery|math|includeonly)\b"
-    r"|<ref\b(?![^<>\n]*(?:/>|>[^<\n]*</ref>))",
+    r"|<ref\b(?!" + _REFERENCE + r")",
     re.IGNORECASE,
 )
+
+
+def normalize_candidate(word: str) -> str:
+    # Allow decomposed letters, but bound the quadratic cost of reordering long runs of marks.
+    return unicodedata.normalize("NFC", word) if len(word) <= 4 * MAX_WORD_LENGTH else ""
 
 
 @dataclass(frozen=True)
@@ -35,7 +42,7 @@ class Evidence:
     target: str = ""
 
     def links_to(self, lemma: str) -> bool:
-        return self.kind == "form" and self.target == unicodedata.normalize("NFC", lemma)
+        return self.kind == "form" and self.target == normalize_candidate(lemma)
 
 
 UNKNOWN = Evidence("unknown")
@@ -53,6 +60,7 @@ def _has_gloss(line: str, code: str) -> bool:
 
 
 def _sense(line: str, head: str, pos: str, language: Language) -> Evidence:
+    line = _TRAILING_REFERENCE.sub("", line).rstrip()
     code = "sh" if language.code == "sr" else language.code
     if (
         code == "de"
@@ -90,6 +98,9 @@ def _visible_lines(text: str) -> list[str]:
             return []
         if not nested and not depth:
             lines.append(line.rstrip())
+        elif not nested and line.startswith("#") and not line.startswith(("#:", "#*")):
+            # Keep a multiline definition as unreadable evidence against a unique target.
+            lines.append("#")
     return [] if depth else lines
 
 
@@ -97,7 +108,7 @@ def _senses(text: str, language: Language) -> set[Evidence]:
     selected = False
     pos = head = ""
     found = set()
-    for line in _visible_lines(unicodedata.normalize("NFC", text)):
+    for line in _visible_lines(text):
         if line.startswith("=="):
             head = pos = ""
             heading = _HEADING.fullmatch(line)
@@ -109,20 +120,26 @@ def _senses(text: str, language: Language) -> set[Evidence]:
                 pos = _POS.get(heading[2].strip(), "")
         elif pos and line.startswith("{{"):
             head = line
-        elif pos and line.startswith("#"):
-            found.add(_sense(line[1:].lstrip(" \t"), head, pos, language))
-    found.discard(UNKNOWN)
+        elif selected and line.startswith("#") and not line.startswith(("#:", "#*")):
+            sense = _sense(line[1:].lstrip(" \t"), head, pos, language)
+            if sense.target:
+                target = normalize_candidate(sense.target)
+                if not target.isalpha() or validate_word(target, language):
+                    return set()
+                sense = replace(sense, target=target)
+            found.add(sense)
     return found
 
 
 def read_definitions(title: str, revision: int, text: str, language: Language) -> Evidence:
-    found = _senses(text, language)
+    senses = _senses(text, language)
+    found = senses - {UNKNOWN}
     if len(found) > 1:
         return Evidence("conflict", title, revision)
     if not found:
         return UNKNOWN
     sense = found.pop()
-    target = sense.target
-    if target and (not target.isalpha() or validate_word(target, language)):
+    # A gloss can establish a headword on its own. A link must be unambiguous.
+    if sense.target and UNKNOWN in senses:
         return UNKNOWN
     return replace(sense, title=title, revision=revision)

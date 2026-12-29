@@ -3,7 +3,6 @@
 import asyncio
 import json
 import time
-import unicodedata
 from collections import OrderedDict
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
@@ -11,7 +10,13 @@ from email.utils import parsedate_to_datetime
 import httpx
 
 from echo_words.__about__ import USER_AGENT
-from echo_words.definitions import SECTIONS, UNKNOWN, Evidence, read_definitions
+from echo_words.definitions import (
+    SECTIONS,
+    UNKNOWN,
+    Evidence,
+    normalize_candidate,
+    read_definitions,
+)
 from echo_words.languages import Language
 from echo_words.lexicon import CACHE_LIMIT, UNIVERSAL_WIKI, WIKTIONARY_URL
 from echo_words.scripts import letter_script, other_script
@@ -113,7 +118,7 @@ class Dictionary:
         return Reading(submitted)
 
     async def _one(self, word: str, language: Language) -> Evidence:
-        word = unicodedata.normalize("NFC", word.strip())
+        word = normalize_candidate(word.strip())
         if language.code not in SECTIONS or not word.isalpha() or validate_word(word, language):
             return UNKNOWN
         key = (language.code, word)

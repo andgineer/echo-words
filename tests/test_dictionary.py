@@ -1,5 +1,6 @@
 import asyncio
 import json
+import unicodedata
 from dataclasses import replace
 from email.utils import formatdate
 from pathlib import Path
@@ -12,6 +13,7 @@ from echo_words.__about__ import USER_AGENT
 from echo_words.answer_parser import extract_answer, parse_attestation
 from echo_words.definitions import UNKNOWN, Evidence, read_definitions
 from echo_words.dictionary import CONCURRENCY, MAX_BYTES, Dictionary, Reading
+from echo_words.wording import MAX_WORD_LENGTH
 
 pytestmark = pytest.mark.anyio
 
@@ -110,6 +112,31 @@ async def test_nfc_preserves_accents_and_sharp_s(languages, wiki):
     ]
 
 
+async def test_only_bounded_dictionary_candidates_are_normalized(
+    languages, wiki, entries, monkeypatch
+):
+    normalize = unicodedata.normalize
+
+    def bounded(form, value):
+        assert len(value) <= 4 * MAX_WORD_LENGTH
+        return normalize(form, value)
+
+    monkeypatch.setattr(unicodedata, "normalize", bounded)
+    marks = "\u0301" * 36_000 + "\u0316" * 36_000
+    de = languages["de"]
+    entry = entries["wähl"]
+    original = entry["content"]
+    entry["content"] += "\n" + original.splitlines()[-1].replace("ä", "a\u0308") + "\n" + marks
+    result = await Dictionary().lookup("Wähl", de, correction=marks)
+    assert result.submitted.links_to("wählen")
+    assert not result.submitted.links_to(marks)
+    assert result.correction == UNKNOWN
+    assert await Dictionary().lookup(marks, de) == Reading()
+    entry["content"] = original.replace("wählen", marks)
+    assert await Dictionary().lookup("Wähl", de) == Reading()
+    assert len(wiki.requests) == 2
+
+
 async def test_supported_exact_noun_takes_priority_over_a_lowercase_form(languages, wiki, entries):
     entries["Wähl"] = entries["Wahl"]
     reader = Dictionary()
@@ -183,18 +210,44 @@ async def test_independent_proposal_does_not_validate_an_invention(languages, wi
     assert len(wiki.requests) == 4
 
 
-@pytest.mark.parametrize("spacing", ["", " ", "  ", "\t"])
-async def test_conflicting_definitions_cannot_select_a_target(languages, wiki, entries, spacing):
+@pytest.mark.parametrize(
+    ("spacing", "suffix"),
+    [("", ""), (" ", ""), ("  ", ""), ("\t", ""), (" ", "<ref>citation</ref>")],
+)
+async def test_conflicting_definitions_cannot_select_a_target(
+    languages, wiki, entries, spacing, suffix
+):
     spelling = entries["definately"]
     first, second = spelling["content"].rsplit("# ", 1)
-    spelling["content"] = first + "#" + spacing + second
+    spelling["content"] = first + "#" + spacing + second + suffix
     conflict = await Dictionary().lookup("definately", languages["en"])
     assert conflict == Reading(Evidence("conflict", "definately", 85177833))
-    entries["wähl"]["content"] += "\n#" + spacing + "{{verb form of|de|holen||s|imp}}"
+    entries["wähl"]["content"] += "\n#" + spacing + "{{verb form of|de|holen||s|imp}}" + suffix
     conflict = await Dictionary().lookup("Wähl", languages["de"])
     assert conflict.submitted.kind == "conflict"
     assert not conflict.submitted.links_to("wählen")
     assert len(wiki.requests) == 2
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        "# {{verb form of|de|holen||s|imp}} {{q|rare}}",
+        "# {{verb form of|de|holen||s|imp|unsupported}}",
+        "# {{verb form of|de|holen||s|imp\n}}",
+    ],
+)
+async def test_unreadable_competing_definition_prevents_a_unique_link(
+    languages, wiki, entries, other
+):
+    entries["wähl"]["content"] += "\n" + other
+    assert await Dictionary().lookup("Wähl", languages["de"]) == Reading()
+
+
+async def test_unreadable_competing_spelling_prevents_a_correction_lookup(languages, wiki, entries):
+    entries["definately"]["content"] += " {{q|rare}}"
+    assert await Dictionary().lookup("definately", languages["en"]) == Reading()
+    assert len(wiki.requests) == 1
 
 
 @pytest.mark.parametrize(
