@@ -379,6 +379,41 @@ The question is asked of the headword rather than the submission, because the
 headword is what the note teaches. It is an existence check and nothing more: a
 wrong gloss on a real word passes it untouched, and that class stays open.
 
+### Dictionary evidence for a submitted form
+
+An independent check on English Wiktionary reads definitions in the selected
+language. The live refusal rule and the warning on a stored note do not use
+this check. Only an explicit German verb-form definition can establish a link
+to a lemma. A headword has its own definition. A spelling error may point to
+a correction, which needs evidence of its own. Conflicting definitions leave
+the choice open. A missing page, an unsupported reading or a failed request
+leaves the answer unknown.
+
+The submitted spelling takes priority, with alternatives for initial case and
+the other Serbian script. Accents and ß remain distinct. Shared Serbo-Croatian
+definitions count where they apply to Serbian. The Macedonian definition of
+the same Cyrillic title provides no such evidence.
+
+In the [German replay](decision-llm-backend.md#german-short-imperatives),
+the dictionary corroborates all four article lemmas. `Wähl`, `wähl` and
+`Wähle` point to `wählen`, and `Hol` points to `holen`. Only three of the
+four judgements were positive. The reader still sees a refusal for the
+recorded `Wähl` answer. `Wahl` is a noun. In English, `recieve` points to
+`receive`, while `definately` points to both `definitely` and `defiantly`.
+
+On 29 December 2026 the deployment host completed ten revision queries with
+fresh connections, one each for `Wähl`, `wähl`, `Wähle`, `Hol`, `sveštenik`,
+`recieve`, `definately`, `Straße`, `Wahl` and `подршка`. Each query included
+the initial-case variants and, for Serbian, the other script. All ten
+succeeded in 184–583 ms, median 222 ms. A two-second total budget leaves
+room for a second query to check a correction in this sample.
+
+The [abridged revisions](../tests/data/wiktionary.json) credit the English
+Wiktionary contributors, link each revision and carry the
+[CC BY-SA 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/)
+under the [Wikimedia reuse terms](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#7._Licensing_of_Content).
+The check retains the result and its source without storing the page text.
+
 ### The verdict gate is read as it stands, never re-labelled to pass
 
 Some counted hard errors card exactly the extraction their own fixture registers

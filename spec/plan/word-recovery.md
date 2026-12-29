@@ -1,7 +1,8 @@
 # Help the learner find a word after a refusal
 
-**Open · research complete for the first dictionary sample only.** Start with
-step 1. No recovery feature ships yet. The free-pool experiment on German
+**Open · step 1 has an independent reader and offline replay.** Step 2 needs
+the operator's decision on the morphology exception and another free-pool
+tier. No recovery feature ships yet. The free-pool experiment on German
 imperatives failed. The production prompt remains unchanged. No search provider
 has been selected and no contextual model request has been measured.
 
@@ -160,6 +161,16 @@ Unsupported languages retain existing behaviour until their evidence can be
 interpreted reliably.
 
 ### 1. Build a dictionary evidence reader and replay the cases offline
+
+The [dictionary evidence](../decision-answer-shape.md#dictionary-evidence-for-a-submitted-form)
+is isolated from answer delivery. Run `uv run pytest tests/test_dictionary.py`
+to replay the recorded articles and judgements against the pinned revisions.
+A local live check agreed on the four imperatives, the noun `Wahl`, all six
+Serbian entries and the English misspellings including the conflicting
+`definately`. The deployment-host timings cover individual revision queries
+only. Keep the two-second budget for the
+whole check, including a proposed correction, and measure the integrated
+delay in step 2.
 
 - Keep the warning in `lexicon.py` independent. Add a bounded async lookup
   for the submitted word. Use [revision content](https://www.mediawiki.org/wiki/API:Revisions)

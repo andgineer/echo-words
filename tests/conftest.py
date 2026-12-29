@@ -78,6 +78,7 @@ _DEFAULT_BEHAVIOR_BY_FILE: dict[str, tuple[str, str, str | None]] = {
     "test_pipeline.py": (_VOCABULARY, "Answer delivery", "Streaming pipeline"),
     "test_prompt.py": (_VOCABULARY, "Answer delivery", "Prompt construction"),
     "test_attestation.py": (_VOCABULARY, "Answer delivery", "Attested wording"),
+    "test_dictionary.py": (_VOCABULARY, "Answer delivery", "Dictionary evidence"),
     "test_lexicon.py": (_VOCABULARY, "Answer delivery", "Attested wording"),
     "test_recordings.py": (_VOCABULARY, "Pronunciation audio", "Recordings of an answer"),
     "test_release_workflows.py": (_PLATFORM, "Health and deployment", "Release pipeline"),

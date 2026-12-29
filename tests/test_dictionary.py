@@ -1,0 +1,365 @@
+import asyncio
+import json
+from dataclasses import replace
+from email.utils import formatdate
+from pathlib import Path
+
+import httpx
+import pytest
+from one_note.tier_cases import IMPERATIVE_CASES
+
+from echo_words.__about__ import USER_AGENT
+from echo_words.answer_parser import extract_answer, parse_attestation
+from echo_words.definitions import UNKNOWN, Evidence
+from echo_words.dictionary import CONCURRENCY, MAX_BYTES, Dictionary, Reading
+
+pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture
+def entries():
+    path = Path(__file__).parent / "data" / "wiktionary.json"
+    return json.loads(path.read_text(encoding="utf-8"))["articles"]
+
+
+def batch(request, entries):
+    pages = []
+    for title in reversed(request.url.params["titles"].split("|")):
+        page = {"ns": 0, "title": title}
+        if title in entries:
+            entry = entries[title]
+            slot = {"contentmodel": "wikitext", "content": entry["content"]}
+            page["revisions"] = [{"revid": entry["revision"], "slots": {"main": slot}}]
+        else:
+            page["missing"] = True
+        pages.append(page)
+    return {"batchcomplete": True, "query": {"pages": pages}}
+
+
+@pytest.fixture
+def wiki(monkeypatch, entries):
+    requests = []
+
+    async def handle(request):
+        requests.append(request)
+        assert request.url.host == "en.wiktionary.org"
+        assert request.headers["User-Agent"] == USER_AGENT
+        assert request.url.params["prop"] == "revisions"
+        assert request.url.params["rvprop"] == "ids|content"
+        assert request.url.params["rvslots"] == "main"
+        assert "redirects" not in request.url.params
+        if handle.reply:
+            return await handle.reply(request)
+        return httpx.Response(200, json=batch(request, entries))
+
+    handle.reply = None
+    handle.requests = requests
+    original = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: original(transport=httpx.MockTransport(handle), **kwargs),
+    )
+    return handle
+
+
+@pytest.mark.parametrize("key", IMPERATIVE_CASES)
+async def test_recorded_article_and_independent_judgement(
+    languages, recorded_imperatives, wiki, key
+):
+    word, lemma = IMPERATIVE_CASES[key]
+    de = languages["de"]
+    article = recorded_imperatives[key]
+    assert article["submitted"] == word
+    answer = extract_answer(article["answer"], word, de, unit_intent=True)
+    verdict = parse_attestation(recorded_imperatives[f"attestation-{key}"]["answer"])
+    assert verdict.used == (word != "Wähl")
+    assert answer.word_relation == "morphology"
+    assert answer.suggestion is None
+    assert answer.note.word == lemma
+
+    evidence = (await Dictionary().lookup(word, de)).submitted
+    assert evidence.links_to(answer.note.word)
+    assert not evidence.links_to("auswählen")
+    assert not evidence.links_to("wahlen")
+    assert evidence.title == word.lower()
+    assert len(wiki.requests) == 1
+    assert wiki.requests[0].url.params["titles"] == f"{word}|{word[0].swapcase()}{word[1:]}"
+
+
+async def test_a_missing_article_cannot_supply_a_lemma(languages, wiki):
+    de = languages["de"]
+    assert extract_answer("", "Wähl", de, unit_intent=True) is None
+    result = await Dictionary().lookup("Wähl", de)
+    assert result.submitted == Evidence("form", "wähl", 86954046, "wählen")
+    assert not result.submitted.links_to("")
+
+
+async def test_nfc_preserves_accents_and_sharp_s(languages, wiki):
+    de = languages["de"]
+    reader = Dictionary()
+    assert (await reader.lookup("Wa\u0308hl", de)).submitted.links_to("wa\u0308hlen")
+    assert (await reader.lookup("Wahl", de)).submitted == Evidence("headword", "Wahl", 96663274)
+    assert (await reader.lookup("Straße", de)).submitted.kind == "headword"
+    assert (await reader.lookup("Strasse", de)).submitted == UNKNOWN
+    assert [r.url.params["titles"] for r in wiki.requests] == [
+        "Wähl|wähl",
+        "Wahl|wahl",
+        "Straße|straße",
+        "Strasse|strasse",
+    ]
+
+
+async def test_supported_exact_noun_takes_priority_over_a_lowercase_form(languages, wiki, entries):
+    entries["Wähl"] = entries["Wahl"]
+    reader = Dictionary()
+    assert (await reader.lookup("Wähl", languages["de"])).submitted.kind == "headword"
+    assert (await reader.lookup("wähl", languages["de"])).submitted.links_to("wählen")
+
+
+async def test_script_conversion_cannot_expand_sharp_s(languages, wiki):
+    result = await Dictionary().lookup("Straße", languages["sr"])
+    assert result == Reading()
+    assert wiki.requests[0].url.params["titles"] == "Straße|straße"
+
+
+@pytest.mark.parametrize(
+    ("code", "title"),
+    [
+        ("de", "Strafe"),
+        ("de", "vielleicht"),
+        ("de", "wählen"),
+        ("de", "holen"),
+        ("sr", "sveštenik"),
+        ("sr", "свештеник"),
+        ("sr", "podrška"),
+        ("sr", "подршка"),
+        ("sr", "мода"),
+        ("sr", "можда"),
+    ],
+)
+async def test_headword_has_its_own_definition_in_the_selected_language(
+    languages, wiki, entries, code, title
+):
+    result = await Dictionary().lookup(title, languages[code])
+    assert result.submitted == Evidence("headword", title, entries[title]["revision"])
+    assert not result.submitted.links_to(title)
+
+
+async def test_scripts_checked_together_with_only_the_serbian_sense_counted(
+    languages, wiki, entries
+):
+    entries["свештеник"]["content"] = entries["свештеник"]["content"].split("==Serbo-Croatian==")[0]
+    word = "свештеник"
+    sr = languages["sr"]
+    result = await Dictionary().lookup(word, sr)
+    assert result.submitted.title == "sveštenik"
+    assert wiki.requests[0].url.params["titles"] == "свештеник|sveštenik|Свештеник|Sveštenik"
+    latin = entries["sveštenik"]
+    latin["content"] = latin["content"].replace("Serbian", "Croatian")
+    assert (await Dictionary().lookup(word, sr)).submitted == UNKNOWN
+
+
+@pytest.mark.parametrize(("word", "target"), [("recieve", "receive"), ("definatly", "definitely")])
+async def test_spelling_error_is_only_a_pointer_to_a_separately_checked_word(
+    languages, wiki, entries, word, target
+):
+    en = languages["en"]
+    result = await Dictionary().lookup(word, en)
+    assert result.submitted == Evidence("misspelling", word, entries[word]["revision"], target)
+    assert not result.submitted.links_to(target)
+    assert result.correction == Evidence("headword", target, entries[target]["revision"])
+    del entries[target]
+    missing = await Dictionary().lookup(word, en)
+    assert missing.submitted == result.submitted
+    assert missing.correction == UNKNOWN
+
+
+async def test_independent_proposal_does_not_validate_an_invention(languages, wiki):
+    result = await Dictionary().lookup("blorptium", languages["en"], correction="receive")
+    assert result == Reading(UNKNOWN, Evidence("headword", "receive", 96219017))
+    result = await Dictionary().lookup("recieve", languages["en"], correction="definatly")
+    assert result.correction.kind == "misspelling"
+    assert len(wiki.requests) == 4
+
+
+async def test_conflicting_definitions_cannot_select_a_target(languages, wiki, entries):
+    conflict = await Dictionary().lookup("definately", languages["en"])
+    assert conflict == Reading(Evidence("conflict", "definately", 85177833))
+    entries["wähl"]["content"] += "\n# {{verb form of|de|holen||s|imp}}"
+    conflict = await Dictionary().lookup("Wähl", languages["de"])
+    assert conflict.submitted.kind == "conflict"
+    assert not conflict.submitted.links_to("wählen")
+    assert len(wiki.requests) == 2
+
+
+@pytest.mark.parametrize(
+    "transform",
+    [
+        lambda s: s.replace("German", "Dutch"),
+        lambda s: s.replace("of|de|", "of|nl|"),
+        lambda s: s.replace("===Verb===", "===Usage notes==="),
+        lambda s: s.replace("verb form of", "obscure form of"),
+        lambda s: s.replace("# ", "#: "),
+        lambda s: s.split("#")[0] + "# see [[wählen]]",
+        lambda s: s.replace("wählen", "<i>wählen</i>"),
+        lambda s: s.replace("wählen", "[[wählen]]"),
+        lambda s: "#REDIRECT [[wählen]]\n" + s,
+        lambda s: "<!--\n" + s + "\n-->",
+        lambda s: "<nowiki>\n" + s + "\n</nowiki>",
+        lambda s: "<ref>\n" + s + "\n</ref>",
+        lambda s: "{{unsupported|\n" + s + "\n}}",
+        lambda s: s[:-1],
+    ],
+)
+async def test_only_an_explicit_definition_confirms_a_form(languages, wiki, entries, transform):
+    entries["wähl"]["content"] = transform(entries["wähl"]["content"])
+    assert await Dictionary().lookup("Wähl", languages["de"]) == Reading()
+
+
+async def test_invalid_words_and_unsupported_languages_make_no_requests(languages, wiki):
+    reader = Dictionary()
+    for word in ["", "wähl|holen", "Wähl aus", "w" * 51, "хоl"]:
+        assert await reader.lookup(word, languages["de"]) == Reading()
+    assert await reader.lookup("wähl", replace(languages["de"], code="nl")) == Reading()
+    assert not wiki.requests
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        lambda d: d.update(batchcomplete=False),
+        lambda d: d["query"].update(redirects=[{"from": "Wähl", "to": "wähl"}]),
+        lambda d: d["query"]["pages"].pop(),
+        lambda d: d["query"]["pages"][0].update(title="wahl"),
+        lambda d: d["query"]["pages"][0].update(redirect=True),
+        lambda d: d["query"]["pages"][0]["revisions"][0].update(revid=True),
+        lambda d: d["query"]["pages"][0]["revisions"][0].update(slots={}),
+        lambda d: d["query"]["pages"][0]["revisions"][0]["slots"]["main"].update(content=None),
+        lambda d: d.update(query=[]),
+    ],
+)
+async def test_malformed_or_incomplete_results_are_not_cached(languages, wiki, entries, damage):
+    async def damaged(request):
+        data = batch(request, entries)
+        damage(data)
+        return httpx.Response(200, json=data)
+
+    wiki.reply = damaged
+    reader = Dictionary()
+    assert await reader.lookup("Wähl", languages["de"]) == Reading()
+    wiki.reply = None
+    assert (await reader.lookup("Wähl", languages["de"])).submitted.links_to("wählen")
+
+
+async def test_oversized_result_is_not_evidence(languages, wiki, entries):
+    entries["wähl"]["content"] += "\n" + " " * MAX_BYTES
+    assert await Dictionary().lookup("Wähl", languages["de"]) == Reading()
+
+
+@pytest.mark.parametrize("outage", ["network", "json", "timeout", "server"])
+async def test_outage_is_unknown_and_the_next_job_can_try_again(languages, wiki, outage):
+    async def fail(request):
+        if outage == "network":
+            raise httpx.ConnectError("offline")
+        if outage == "timeout":
+            raise httpx.ReadTimeout("timeout")
+        if outage == "server":
+            return httpx.Response(502)
+        return httpx.Response(200, content=b"{")
+
+    wiki.reply = fail
+    reader = Dictionary()
+    assert await reader.lookup("Wähl", languages["de"]) == Reading()
+    wiki.reply = None
+    assert (await reader.lookup("Wähl", languages["de"])).submitted.links_to("wählen")
+
+
+@pytest.mark.parametrize("status", [429, 503, 200])
+async def test_backoff_applies_across_words(languages, wiki, status):
+    async def busy(request):
+        if status == 200:
+            return httpx.Response(200, json={"error": {"code": "maxlag"}})
+        retry = "60" if status == 429 else formatdate(4102444800, usegmt=True)
+        return httpx.Response(status, headers={"Retry-After": retry})
+
+    wiki.reply = busy
+    reader = Dictionary()
+    for word in ("Hol", "Wähl"):
+        assert await reader.lookup(word, languages["de"]) == Reading()
+    assert len(wiki.requests) == 1
+
+
+async def test_shared_work_survives_one_cancellation_and_the_cache_is_bounded(
+    languages, wiki, entries, monkeypatch
+):
+    monkeypatch.setattr("echo_words.dictionary.CACHE_LIMIT", 1)
+    gate = asyncio.Event()
+    started = asyncio.Event()
+
+    async def hold(request):
+        started.set()
+        await gate.wait()
+        return httpx.Response(200, json=batch(request, entries))
+
+    wiki.reply = hold
+    reader = Dictionary()
+    de = languages["de"]
+    first = asyncio.create_task(reader.lookup("Wähl", de))
+    second = asyncio.create_task(reader.lookup("Wa\u0308hl", de))
+    await started.wait()
+    first.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await first
+    gate.set()
+    assert (await second).submitted.links_to("wählen")
+    assert (await reader.lookup("Wähl", de)).submitted.links_to("wählen")
+    assert len(wiki.requests) == 1
+    assert await reader.lookup("Wähl", languages["en"]) == Reading()
+    await reader.lookup("Hol", de)
+    await reader.lookup("Wähl", de)
+    assert len(wiki.requests) == 4
+
+
+async def test_cancellation_stops_obsolete_requests_and_queued_jobs(languages, wiki):
+    full = asyncio.Event()
+    cancelled = []
+
+    async def hold(request):
+        if len(wiki.requests) == CONCURRENCY:
+            full.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cancelled.append(request)
+
+    wiki.reply = hold
+    reader = Dictionary()
+    jobs = [
+        asyncio.create_task(reader.lookup(word, languages["de"]))
+        for word in ("Wähl", "Hol", "Wähle", "Straße")
+    ]
+    await full.wait()
+    for job in jobs:
+        job.cancel()
+    await asyncio.gather(*jobs, return_exceptions=True)
+    assert len(wiki.requests) == len(cancelled) == CONCURRENCY
+
+
+async def test_deadline_also_cancels_a_stalled_correction(languages, wiki, entries):
+    cancelled = asyncio.Event()
+
+    async def stall(request):
+        if request.url.params["titles"].startswith("recieve|"):
+            return httpx.Response(200, json=batch(request, entries))
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cancelled.set()
+
+    wiki.reply = stall
+    reader = Dictionary(budget=0.1)
+    result = await reader.lookup("recieve", languages["en"])
+    assert result.submitted.kind == "misspelling"
+    assert result.correction == UNKNOWN
+    await asyncio.wait_for(cancelled.wait(), timeout=1)
