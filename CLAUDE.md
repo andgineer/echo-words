@@ -37,7 +37,7 @@ the code and does not apply to those.
   **Read these first when picking work up**: each says where its work
   stands, what is already built, what its experiments established and
   what is left. The open plan covers
-  [the false refusal of the German imperative “Wähl”](spec/plan/german-imperative.md).
+  [word recovery, including the false refusal of “Wähl”](spec/plan/word-recovery.md).
   Writing a defect into a decision spec documents it; it does not accept
   it, and only the operator accepts a limitation of the product. Write
   a new plan only for work that needs one, and delete it once that work
