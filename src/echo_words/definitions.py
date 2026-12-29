@@ -19,9 +19,10 @@ _FORM = re.compile(
 _ERROR = re.compile(r"\{\{misspelling of\|(de|sh|en)\|([^|{}]+)}}\.?")
 _LABEL = re.compile(r"\{\{lb\|(de|sh|en)\|([^{}]+)}} ")
 _GLOSS = re.compile(r"(?:[Tt]o (?:be |\(\[\[[^\[\]{}]+]]\) )?)?\[\[[^\[\]{}]+]]")
-# A hidden heading or a quoted template must not open a definition.
+# Stop each inline reference at the next tag so malformed starts cannot rescan the line.
 _HIDDEN = re.compile(
-    r"<(?:nowiki|pre|syntaxhighlight|code|gallery|math)\b|<ref\b(?![^\n]*</ref>|[^>\n]*/>)",
+    r"<(?:nowiki|pre|syntaxhighlight|code|gallery|math|includeonly)\b"
+    r"|<ref\b(?![^<>\n]*(?:/>|>[^<\n]*</ref>))",
     re.IGNORECASE,
 )
 
@@ -108,8 +109,8 @@ def _senses(text: str, language: Language) -> set[Evidence]:
                 pos = _POS.get(heading[2].strip(), "")
         elif pos and line.startswith("{{"):
             head = line
-        elif pos and line.startswith("# "):
-            found.add(_sense(line[2:], head, pos, language))
+        elif pos and line.startswith("#"):
+            found.add(_sense(line[1:].lstrip(" \t"), head, pos, language))
     found.discard(UNKNOWN)
     return found
 

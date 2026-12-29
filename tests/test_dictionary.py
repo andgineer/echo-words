@@ -10,7 +10,7 @@ from one_note.tier_cases import IMPERATIVE_CASES
 
 from echo_words.__about__ import USER_AGENT
 from echo_words.answer_parser import extract_answer, parse_attestation
-from echo_words.definitions import UNKNOWN, Evidence
+from echo_words.definitions import UNKNOWN, Evidence, read_definitions
 from echo_words.dictionary import CONCURRENCY, MAX_BYTES, Dictionary, Reading
 
 pytestmark = pytest.mark.anyio
@@ -183,10 +183,14 @@ async def test_independent_proposal_does_not_validate_an_invention(languages, wi
     assert len(wiki.requests) == 4
 
 
-async def test_conflicting_definitions_cannot_select_a_target(languages, wiki, entries):
+@pytest.mark.parametrize("spacing", ["", " ", "  ", "\t"])
+async def test_conflicting_definitions_cannot_select_a_target(languages, wiki, entries, spacing):
+    spelling = entries["definately"]
+    first, second = spelling["content"].rsplit("# ", 1)
+    spelling["content"] = first + "#" + spacing + second
     conflict = await Dictionary().lookup("definately", languages["en"])
     assert conflict == Reading(Evidence("conflict", "definately", 85177833))
-    entries["wähl"]["content"] += "\n# {{verb form of|de|holen||s|imp}}"
+    entries["wähl"]["content"] += "\n#" + spacing + "{{verb form of|de|holen||s|imp}}"
     conflict = await Dictionary().lookup("Wähl", languages["de"])
     assert conflict.submitted.kind == "conflict"
     assert not conflict.submitted.links_to("wählen")
@@ -201,12 +205,14 @@ async def test_conflicting_definitions_cannot_select_a_target(languages, wiki, e
         lambda s: s.replace("===Verb===", "===Usage notes==="),
         lambda s: s.replace("verb form of", "obscure form of"),
         lambda s: s.replace("# ", "#: "),
+        lambda s: s.replace("# ", "#*  "),
         lambda s: s.split("#")[0] + "# see [[wählen]]",
         lambda s: s.replace("wählen", "<i>wählen</i>"),
         lambda s: s.replace("wählen", "[[wählen]]"),
         lambda s: "#REDIRECT [[wählen]]\n" + s,
         lambda s: "<!--\n" + s + "\n-->",
         lambda s: "<nowiki>\n" + s + "\n</nowiki>",
+        lambda s: "<includeonly>\n" + s + "\n</includeonly>",
         lambda s: "<ref>\n" + s + "\n</ref>",
         lambda s: "{{unsupported|\n" + s + "\n}}",
         lambda s: s[:-1],
@@ -215,6 +221,19 @@ async def test_conflicting_definitions_cannot_select_a_target(languages, wiki, e
 async def test_only_an_explicit_definition_confirms_a_form(languages, wiki, entries, transform):
     entries["wähl"]["content"] = transform(entries["wähl"]["content"])
     assert await Dictionary().lookup("Wähl", languages["de"]) == Reading()
+
+
+def test_repeated_unclosed_reference_tags_cannot_share_one_terminator(languages, entries):
+    entry = entries["wähl"]
+    text = "<ref " * 12_000 + "/>\n" + entry["content"]
+    assert read_definitions("wähl", entry["revision"], text, languages["de"]) == UNKNOWN
+
+
+async def test_inline_references_allow_visible_definitions(languages, wiki, entries):
+    entry = entries["wähl"]
+    entry["content"] = '<ref name="a">source</ref><ref name="a" />\n' + entry["content"]
+    result = await Dictionary().lookup("Wähl", languages["de"])
+    assert result.submitted.links_to("wählen")
 
 
 async def test_invalid_words_and_unsupported_languages_make_no_requests(languages, wiki):
