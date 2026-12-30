@@ -471,3 +471,74 @@ def test_a_choice_after_server_expiry_can_be_refused_without_recursive_search(
         assert calls == [("Wähl", "de")]
         page.get_by_role("tab", name="Wähl", exact=True).click()
         expect(page.locator(".choice")).to_have_text("wählen")
+
+
+@pytest.mark.parametrize("reload_page", [False, True])
+def test_reopening_words_before_a_choice_receipt_keeps_one_pending_selection(
+    page, settings, monkeypatch, reload_page
+):
+    gate = Gate()
+
+    async def choices(word, language):
+        return ["Straße"]
+
+    with live_app(
+        settings,
+        monkeypatch,
+        choices=choices,
+        handles=[
+            FakeHandle([answer("refused", "Strase")]),
+            FakeHandle([answer("first selection", "Straße")], hold=gate.wait, hold_before=0),
+            FakeHandle([answer("second selection", "Straße")]),
+        ],
+        attestations=[REFUSED, VOUCHED, VOUCHED],
+    ) as app:
+        page.goto(app.url)
+        page.get_by_test_id("lang-de").click()
+        type_word(page, "Strase")
+        choice = page.get_by_role("button", name="Straße", exact=True)
+        expect(choice).to_be_visible()
+        page.evaluate("""() => {
+            const send = window.fetch;
+            window.fetch = async (...args) => {
+                const response = await send(...args);
+                if (args[0] === "/api/words" && !window.releaseReceipt) {
+                    await new Promise(resolve => { window.releaseReceipt = resolve; });
+                }
+                return response;
+            };
+        }""")
+        sent = []
+
+        def record_submission(request):
+            if request.url == f"{app.url}/api/words" and request.method == "POST":
+                sent.append(request.post_data_json)
+
+        page.on("request", record_submission)
+        try:
+            choice.click()
+            page.wait_for_function("!!window.releaseReceipt")
+            expect(page.locator(RAIL)).to_have_text(["Straße", "Strase"])
+            if reload_page:
+                page.reload()
+            else:
+                page.get_by_test_id("nav-status").click()
+                page.get_by_test_id("nav-add").click()
+            page.get_by_test_id("lang-de").click()
+            page.get_by_role("tab", name="Strase", exact=True).click()
+            choice.click()
+            expect(page.locator(".entry-title")).to_have_text("Straße")
+            expect(page.locator(".working.pending")).to_be_visible()
+            expect(page.locator(".submit")).to_be_enabled()
+            assert len(sent) == 1
+        finally:
+            page.evaluate("window.releaseReceipt?.()")
+            gate.open()
+        expect(page.locator(".entry-text")).to_have_text("first selection")
+        expect(page.locator(".delete-card")).to_be_visible()
+        page.get_by_role("tab", name="Strase", exact=True).click()
+        choice.click()
+        expect(page.locator(".entry-text")).to_have_text("second selection")
+        expect(page.locator(RAIL)).to_have_text(["Straße", "Straße", "Strase"])
+        assert len(sent) == 2
+        assert sent[0]["request_id"] != sent[1]["request_id"]

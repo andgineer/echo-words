@@ -132,6 +132,7 @@ def words_router(settings: Settings) -> APIRouter:  # noqa: C901, PLR0915
                     asked.language,
                     asked.word,
                     asked.lookup_only,
+                    request_id=submission.request_id,
                     intent=asked.intent,
                     context=asked.context,
                     reverse=asked.reverse,

@@ -4,7 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 vi.mock("../src/api/_request.js", () => ({ apiRequest: vi.fn() }));
 
 import { apiRequest } from "../src/api/_request.js";
-import { entries } from "../src/composables/useEntries.js";
+import { entries, restoreEntries } from "../src/composables/useEntries.js";
 import {
   _resetForTest as resetQueue,
   enqueueWord,
@@ -1837,4 +1837,54 @@ it("reopens its own pending choice and leaves another pending submission alone",
   await flushPromises();
   expect(wrapper.get('[data-testid="chip-selected"]').classes()).toContain("active");
   expect(apiRequest.mock.calls.filter(([path]) => path === "/api/words")).toHaveLength(1);
+});
+
+it("keeps one request before either acknowledgement, even across leaving and reloading", async () => {
+  entries.value = [
+    unit("original", "recieve", "en", {
+      card_status: "unattested",
+      word_choices: ["receive"],
+      shape: null,
+      text: "",
+    }),
+  ];
+  const sent = [];
+  let release;
+  const first = new Promise((resolve) => (release = resolve));
+  const receipt = { entry_id: "taken", word: "receive", lookup_only: false };
+  apiRequest.mockImplementation(async (path, init) => {
+    if (path === "/api/languages") return OPTIONS;
+    if (path !== "/api/words") throw new Error(path);
+    sent.push(init.body);
+    return sent.length === 1 ? first : receipt;
+  });
+  const initial = mount(AddView);
+  await flushPromises();
+  await initial.get(".choice").trigger("click");
+  await flushPromises();
+  initial.unmount();
+  const returned = mount(AddView);
+  await flushPromises();
+  await returned.get(".choice").trigger("click");
+  await flushPromises();
+  expect(sent).toHaveLength(1);
+  returned.unmount();
+
+  resetQueue();
+  restoreEntries();
+  const reloaded = mount(AddView);
+  await flushPromises();
+  await reloaded.get(".choice").trigger("click");
+  await flushPromises();
+  expect(sent).toEqual([sent[0], sent[0]]);
+  release(receipt);
+  await flushPromises();
+  expect(reloaded.get('[data-testid="chip-taken"]').classes()).toContain("active");
+  entries.value.find((item) => item.entry_id === "taken").status = "done";
+  await reloaded.get('[data-testid="chip-original"]').trigger("click");
+  await reloaded.get(".choice").trigger("click");
+  await flushPromises();
+  expect(sent).toHaveLength(3);
+  expect(sent[2].request_id).not.toBe(sent[0].request_id);
+  reloaded.unmount();
 });

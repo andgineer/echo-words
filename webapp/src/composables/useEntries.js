@@ -19,7 +19,16 @@ export function replaceEntries(snapshot) {
   writeCache(HISTORY_KEY, entries.value);
 }
 
-export function upsertEntry(entry, { newest = false } = {}) {
+export function upsertEntry({ request_id, ...entry }, { newest = false } = {}) {
+  // Either the stream or the receipt can arrive first. Save the link and retire
+  // its request ID in the same history write, before a reload can separate them.
+  if (request_id) {
+    const source = entries.value.find((item) => item.choiceRequests?.[entry.word] === request_id);
+    if (source) {
+      entry.choiceFrom = source.entry_id;
+      delete source.choiceRequests[entry.word];
+    }
+  }
   const index = entries.value.findIndex((item) => item.entry_id === entry.entry_id);
   if (index === -1) {
     if (newest) entries.value.unshift(entry);

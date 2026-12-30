@@ -114,6 +114,7 @@ export function preview(text) {
 // Receipts still on their way. A stream that opens meanwhile may have missed the whole
 // answer, and only the receipt names the entry its catch-up has to fetch.
 export const receiptsInFlight = new Set();
+export const choicesInFlight = new Set();
 
 export async function submitWord(body, onReceipt) {
   const submission = apiRequest("/api/words", {
@@ -166,7 +167,7 @@ async function sendHead() {
         lang: item.body.lang,
         lookup_only: accepted.lookup_only ?? item.body.lookup_only,
         context: item.body.context || "",
-        ...(item.choiceFrom ? { choiceFrom: item.choiceFrom } : {}),
+        ...(item.choiceFrom ? { choiceFrom: item.choiceFrom, request_id: item.body.request_id } : {}),
         requested_shape: item.body.shape ?? null,
         requested_reverse: accepted.reverse ?? null,
       });
@@ -231,6 +232,7 @@ export function useResendQueue() {
 export function _resetForTest() {
   flushing = null;
   settled.clear();
+  choicesInFlight.clear();
   refusedUnsaved = false;
   draft.value = "";
   unsaved.value = null;

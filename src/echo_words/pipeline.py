@@ -142,6 +142,7 @@ class WordPipeline:
         intent: Literal["unit"] | None = None,
         context: str = "",
         entry_id: str | None = None,
+        request_id: uuid.UUID | None = None,
         reuse_entry: str | None = None,
         kind: JobKind = "submit",
         paid_only: bool = False,
@@ -205,7 +206,10 @@ class WordPipeline:
                 equivalents=equivalents,
             ),
         )
-        await self.events.publish("accepted", entry.public())
+        accepted = entry.public()
+        if request_id is not None:
+            accepted["request_id"] = str(request_id)
+        await self.events.publish("accepted", accepted)
         return entry
 
     def _register(self, entry: Entry) -> None:

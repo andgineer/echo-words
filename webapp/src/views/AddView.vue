@@ -8,6 +8,8 @@ import { useLanguage } from "../composables/useLanguage.js";
 import { useI18n } from "../i18n/index.js";
 import { placeholder } from "../i18n/languageWording.js";
 import {
+  choicesInFlight,
+  createRequestId,
   draft,
   enqueueWord,
   flushQueue,
@@ -220,7 +222,24 @@ async function chooseWord(entry, word) {
     selectEntry(pending.entry_id);
     return;
   }
-  await sendWord(word, { shape: "unit", lang: entry.lang, lookupOnly: !!entry.lookup_only, choiceFrom });
+  // A remount can still await the original send. After a reload only the ID
+  // survives, so a retry before either acknowledgement must reuse it.
+  const requests = entry.choiceRequests ?? {};
+  const requestId = Object.hasOwn(requests, word) ? requests[word] : createRequestId();
+  if (choicesInFlight.has(requestId)) return;
+  choicesInFlight.add(requestId);
+  try {
+    upsertEntry({ entry_id: choiceFrom, choiceRequests: { ...requests, [word]: requestId } });
+    await sendWord(word, {
+      shape: "unit",
+      lang: entry.lang,
+      lookupOnly: !!entry.lookup_only,
+      choiceFrom,
+      requestId,
+    });
+  } finally {
+    choicesInFlight.delete(requestId);
+  }
 }
 
 // A typed word storage had no room for goes out again as the same submission, because its
@@ -250,6 +269,7 @@ async function sendWord(
     lookupOnly = false,
     typed = false,
     choiceFrom = null,
+    requestId = null,
   } = {},
 ) {
   busy.value = true;
@@ -261,6 +281,7 @@ async function sendWord(
     lookup_only: lookupOnly,
     ...(context ? { context } : {}),
     ...(shape ? { shape } : {}),
+    ...(requestId ? { request_id: requestId } : {}),
   };
   const body = typed ? typedSubmission(fields) : withRequestId(fields);
   try {
@@ -281,7 +302,7 @@ async function sendWord(
         context,
         // Kept so a failed entry can be sent again as submitted: `shape` is what the
         // answer turned out to be, which a failed entry never has.
-        ...(choiceFrom ? { choiceFrom } : {}),
+        ...(choiceFrom ? { choiceFrom, request_id: body.request_id } : {}),
         requested_shape: shape,
         requested_reverse: receipt.reverse ?? null,
       });
