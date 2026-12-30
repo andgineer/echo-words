@@ -784,6 +784,50 @@ were blocked. For the accepted `Fahrradsuppe`, the menu supports neither
 the article’s watery soup nor the judge’s jumble of bicycle parts.
 Three of six typo cases passed.
 
+### Dictionary confirmation of refused forms — 2026-12-30
+
+**Keep the exception experimental.** With unchanged production prompts the
+full free tier in `experiments/.bench-morphology` met every automated gate.
+All 237 answers completed in 250 attempts. Gemini Flash Lite supplied 99
+selected answers on 3.5 and 111 on 3.1, Groq 26 and Nemotron one. An
+independent reviewer read all 107 packet items, including 26 usage
+judgements and three correction checks.
+
+All four German forms received positive judgements. All four articles
+gave the right lemma and meaning without a spelling correction, so both
+the intersection and the final note count were 4/4. No refusal qualified
+for a dictionary request. The exception changed zero outcomes and rescued
+zero unverified forms. The sentence and tap correctly paired `Wähl aus`
+under `auswählen`, including both gaps on the card.
+
+The four notes pass the lemma test, but only three have sound first
+examples. The `Wähl` sentence and gap cards teach `Ich muss mich zwischen
+diesen beiden Angeboten wählen` with a spurious `mich`. This error occurs
+without recovery. A dictionary link cannot establish example quality.
+
+Only the separate replay of the earlier refusal demonstrates a gain,
+from three eligible notes to four with the same three positive judgements.
+One local dictionary request took 324 ms and confirmed
+[`wähl` → `wählen`](https://en.wiktionary.org/w/index.php?oldid=86954046).
+The run incurred no paid model cost. It leaves live recovery latency,
+paid fallback and spelling rankings unmeasured.
+
+The existing judgement rejected all six historical negatives. Five
+remained withheld, including all three [documented uses](decision-jev-attestation.md)
+and the unverified `Löffelangst` and `blorptium`. For `змркалица` the
+existing correction path would allow a note headed `žmirkalica` after
+the second judge endorsed a blinking light. Neither that judgement nor
+the article establishes the intended correction or substantiates the
+specific police beacon and strobe senses. This free-pool result cannot
+predict a paid rewrite.
+
+All four rare words survived. The judge refused `сврака` despite a correct
+magpie article, leaving five of six ordinary words. Five of six spelling
+cases passed (`podrska` became `podrška` without declaring a typo).
+None of six neighbour controls offered a false correction. Other baseline
+errors include carding only `quickly` for `window quickly` and using the
+first-person `разказвам` after `Той започна да` on a Bulgarian card.
+
 ## A Cyrillic source language cards, and its answers are not fit for a learner — 2026-09-04
 
 Measured on the smoke tier (61 calls, free pool, `gemini-3.5-flash-lite` answering
