@@ -27,6 +27,7 @@ from one_note.shots import (
     JUDGEMENT_KINDS,
     LANGUAGE_BY_ID,
     LANGUAGE_KIND,
+    READINGS_KIND,
     REVERSE_KIND,
     Shot,
     asks_for_unit,
@@ -159,7 +160,7 @@ def _wordlist_chips(shot: Shot, parsed: ParsedAnswer | None) -> int:
 
 
 def score(shot: Shot) -> Shot:
-    if shot.kind in FOLLOW_UP_KINDS:
+    if shot.kind in FOLLOW_UP_KINDS or shot.kind == READINGS_KIND:
         shot.metrics = {"answered": bool(shot.text.strip()) and not shot.error}
         return shot
     if shot.kind == DEEP_TRANSLATION_KIND:
@@ -295,7 +296,7 @@ def complete(shot: Shot) -> bool:
         return parse_attestation(shot.text) is not None
     if shot.kind == REVERSE_KIND:
         return parse_reverse(shot.text, LANGUAGES[shot.lang], TARGET_NAME) is not None
-    if shot.kind in {*FOLLOW_UP_KINDS, DEEP_TRANSLATION_KIND}:
+    if shot.kind in {*FOLLOW_UP_KINDS, DEEP_TRANSLATION_KIND, READINGS_KIND}:
         return bool(shot.metrics.get("answered"))
     if shot.kind == LANGUAGE_KIND:
         return bool(shot.metrics.get("card_block"))

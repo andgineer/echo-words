@@ -12,10 +12,11 @@ import pytest
 from fakes import Completion, RecordingAnki, ScriptedCascade, drain
 from one_note.fixtures import initial_jobs_for_tier
 from one_note.gates import quality_counts, quality_gates
+from one_note.interpretation_cases import reading_shots
 from one_note.recordings import append, read
 from one_note.recovery import measure_recovery, replay_recovery
 from one_note.reports import report
-from one_note.shots import prompt_fingerprint
+from one_note.shots import inquiry, prompt_fingerprint
 from one_note.tier_cases import IMPERATIVE_CASES
 
 from echo_words import definitions
@@ -23,7 +24,7 @@ from echo_words.__about__ import USER_AGENT
 from echo_words.anki_store import Added
 from echo_words.answer_parser import extract_answer, parse_attestation
 from echo_words.definitions import UNKNOWN, Evidence, read_definitions
-from echo_words.dictionary import CONCURRENCY, MAX_BYTES, Dictionary, Reading
+from echo_words.dictionary import CONCURRENCY, MAX_BYTES, Dictionary, Headword, Reading
 from echo_words.jobs import Job
 from echo_words.morphology import check_refused_morphology
 from echo_words.pipeline import WordPipeline
@@ -795,3 +796,57 @@ async def test_refused_imperative_offers_the_lemma_only_for_the_original_typed_w
         assert not anki.calls
     finally:
         await pipeline.close()
+
+
+async def test_independent_headwords_are_batched_and_keep_their_own_provenance(languages, wiki):
+    dictionary = Dictionary()
+    verified = await dictionary.headwords(["Straße", "Strafe", "wähl"], languages["de"])
+    assert verified == {
+        "Straße": Headword("en", "Straße", 96655726),
+        "Strafe": Headword("en", "Strafe", 96659265),
+    }
+    assert [r.url.params["titles"] for r in wiki.requests] == ["Straße|Strafe|wähl"]
+    assert await dictionary.headwords(["Strafe"], languages["en"]) == {}
+    assert await dictionary.headwords(["definately", "definatly"], languages["en"]) == {}
+    assert await dictionary.headwords(["zviždovka"], languages["sr"]) == {
+        "zviždovka": Headword("sr", "звиждовка", 251662)
+    }
+
+
+async def test_independent_headwords_stop_on_bad_input_timeout_or_unavailable(languages, wiki):
+    language = languages["de"]
+    for words in ([], ["а"], ["a|b"], ["a", "b", "c", "d"]):
+        assert await Dictionary().headwords(words, language) == {}
+    assert not wiki.requests
+
+    async def stall(request):
+        await asyncio.Event().wait()
+
+    wiki.reply = stall
+    assert await Dictionary(budget=0.01).headwords(["Straße"], language) == {}
+
+    async def unavailable(request):
+        return httpx.Response(503)
+
+    wiki.reply = unavailable
+    assert await Dictionary().headwords(["Straße"], language) == {}
+
+
+async def test_refinement_verifies_only_the_proposed_headword_and_survives_a_dictionary_outage(
+    wiki,
+):
+    shot = next(job for job in reading_shots() if job.shot_id == "reading-refine")
+    recorded = json.loads((Path(__file__).parent / "data" / "readings_recorded.json").read_text())
+    question = inquiry(shot)
+    readings = question.parse(recorded[shot.shot_id]["answer"])
+    (checked,) = await question.verify(readings, Dictionary())
+    assert checked.headword == "Strafe"
+    assert checked.evidence == Headword("en", "Strafe", 96659265)
+    assert [r.url.params["titles"] for r in wiki.requests] == ["Strafe"]
+    assert all(shot.context not in str(r.url) for r in wiki.requests)
+
+    async def unavailable(request):
+        return httpx.Response(503)
+
+    wiki.reply = unavailable
+    assert await question.verify(readings, Dictionary()) == readings

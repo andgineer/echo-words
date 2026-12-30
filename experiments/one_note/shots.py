@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from echo_words.follow_up import follow_up_material, follow_up_prompt
+from echo_words.interpretations import Inquiry
 from echo_words.prompt import (
     Chip,
     Exchange,
@@ -29,6 +30,7 @@ _OBSOLETE_PROMPTS = (
     Path(__file__).parent.parent / "prompts" / "one-note-text.txt",
     Path(__file__).parent.parent / "prompts" / "one-note-vocab.txt",
 )
+READINGS_KIND = "readings"
 REVERSE_KIND = "reverse"
 # Typed input whose answer names the language it is written in.
 LANGUAGE_KIND = "language"
@@ -101,7 +103,13 @@ def asks_for_unit(shot: Shot) -> bool:
     return shot.kind in {"context", "typo", WHOLE_CHIP_KIND} or len(split_words(shot.source)) == 1
 
 
+def inquiry(shot: Shot) -> Inquiry:
+    return Inquiry(LANGUAGES[shot.lang], shot.source, TARGET_NAME, shot.context)
+
+
 def prompt_for(shot: Shot) -> str:
+    if shot.kind == READINGS_KIND:
+        return inquiry(shot).prompt()
     if shot.kind == FOLLOW_UP_KIND:
         return follow_up_prompt_for(shot)
     if shot.kind == SENTENCE_FOLLOW_UP_KIND:

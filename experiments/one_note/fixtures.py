@@ -24,6 +24,7 @@ from one_note.follow_up_cases import (
     follow_up_entries,
     sentence_entries,
 )
+from one_note.interpretation_cases import reading_shots
 from one_note.languages import LANGUAGES, tokens
 from one_note.shots import (
     ARTICLE_KIND,
@@ -498,6 +499,7 @@ class FixtureGroup:
 
 
 FIXTURE_GROUPS = (
+    FixtureGroup("run-readings", reading_shots),
     FixtureGroup("run", imperative_shots, imperative_ids_for_tier),
     FixtureGroup("run", initial_shots, canonical_ids_for_tier),
     FixtureGroup("run", typo_shots, typo_ids_for_tier),

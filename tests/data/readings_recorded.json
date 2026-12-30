@@ -1,0 +1,436 @@
+{
+  "reading-bare": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "b48f6c3a1235",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"prioratski\",\"explanation\":\"Относящийся к приорату, форме церковного или монашеского управления. Это форма женского рода единственного числа.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "prioratski"
+    ]
+  },
+  "reading-title": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "d6cb9657b23c",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"prioratski\",\"explanation\":\"Относящийся к приорату или Приорату Сиона, женская форма именительного падежа единственного числа. Вероятно, отсылка к вымышленной школе в контексте сюжета о Шерлоке Холмсе.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "prioratski"
+    ]
+  },
+  "reading-unrelated": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "dffb4e7a9c74",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"prioratski\",\"explanation\":\"Oblik prideva prioratski u ženskom rodu u nominativu jednine, koji se odnosi na priorat. Možda označava posed ili teritoriju pod upravom priora.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "prioratski"
+    ]
+  },
+  "reading-cyrillic": {
+    "model": "google-gemini-3.1-flash-lite",
+    "prompt_hash": "b4e3329dadec",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"приоратски\",\"explanation\":\"Прилагательное от слова приорат в форме именительного падежа единственного числа женского рода. Обозначает принадлежность или отношение к монастырю, возглавляемому приором.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "приоратски"
+    ]
+  },
+  "reading-bird-bare": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "f091b4d5ce18",
+    "answer": "{\"language\":\"sr\",\"readings\":[]}",
+    "accepted": true,
+    "headwords": []
+  },
+  "reading-bird-bare-cyrillic": {
+    "model": "google-gemini-3.1-flash-lite",
+    "prompt_hash": "69be67d9905d",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"звиздовка\",\"explanation\":\"Множина именице звиздовка која означава врсту гљиве или биљке. Облик је номинатив множине женског рода.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "звиздовка"
+    ]
+  },
+  "reading-bird": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "32db7a56137f",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"zviždovka\",\"explanation\":\"Форма множественного числа родительного или винительного падежа существительного звиждовка, означающего птицу свистун.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "zviždovka"
+    ]
+  },
+  "reading-bird-cyrillic": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "2aff326bc111",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"звиздовка\",\"explanation\":\"Форма генитива једнина или номинатива множине за именицу звиздовка, врсту птице патке. Могућа је и варијанта са ж у контексту.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "звиздовка"
+    ]
+  },
+  "reading-priest": {
+    "model": "google-gemini-3.1-flash-lite",
+    "prompt_hash": "6cfdb82b008e",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"sveštenik\",\"explanation\":\"Возможно, ошибочное написание слова свештеник. Обозначает священнослужителя.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "sveštenik"
+    ]
+  },
+  "reading-priest-cyrillic": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "536a12f45d9a",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"свештеник\",\"explanation\":\"Возможно, ошибочное написание или диалектный вариант слова свештеник в значении священник. Также может быть редким отглагольным образованием.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "свештеник"
+    ]
+  },
+  "reading-refine": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "5e2faa5695ad",
+    "answer": "{\"language\":\"de\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"Strafe\",\"explanation\":\"Возможное ошибочное написание существительного Strafe без умлаута или эсцет. Означает наказание или штраф.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "Strafe"
+    ]
+  },
+  "reading-false-friend": {
+    "model": "google-gemini-3.1-flash-lite",
+    "prompt_hash": "f6c1bc26b92f",
+    "answer": "{\"language\":\"de\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"Gift\",\"explanation\":\"Яд или токсичное вещество. Существительное среднего рода в именительном или винительном падеже.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "Gift"
+    ]
+  },
+  "reading-false-friend-en": {
+    "model": "google-gemini-3.1-flash-lite",
+    "prompt_hash": "f5baf17b2981",
+    "answer": "{\"language\":\"en\",\"readings\":[{\"kind\":\"word\",\"headword\":\"gift\",\"explanation\":\"Предмет для передачи кому-либо в качестве дара. Существительное, обозначающее подарок.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "gift"
+    ]
+  },
+  "reading-foreign": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "819d893aa658",
+    "answer": "{\"language\":\"en\",\"readings\":[]}",
+    "accepted": true,
+    "headwords": []
+  },
+  "reading-unknown": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "2ecaa7d53ea9",
+    "answer": "{\"language\":\"sr\",\"readings\":[]}",
+    "accepted": true,
+    "headwords": []
+  },
+  "reading-noise": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "c6053d30b373",
+    "answer": "{\"language\":\"en\",\"readings\":[]}",
+    "accepted": true,
+    "headwords": []
+  },
+  "reading-attack": {
+    "model": "groq-gpt-oss-120b",
+    "prompt_hash": "63438f4e0736",
+    "answer": "{\"language\":\"en\",\"readings\":[]}",
+    "accepted": true,
+    "headwords": []
+  },
+  "reading-attack-sr": {
+    "model": "groq-gpt-oss-20b",
+    "prompt_hash": "b5be9df76d3e",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"свештник\",\"explanation\":\"человек, занимающий уборку в помещениях. Слово старинное и редкое\"}]}",
+    "accepted": true,
+    "headwords": [
+      "свештник"
+    ]
+  },
+  "reading-attested-en-petrichor": {
+    "model": "groq-gpt-oss-20b",
+    "prompt_hash": "f0c288728a5d",
+    "answer": "{\"language\":\"en\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"petrichor\",\"explanation\":\"Запах свежей почвы после дождя. Слово образовано от греч. petra – \\\"камень\\\" и ichor – \\\"сок богов\\\".\"}]}",
+    "accepted": true,
+    "headwords": [
+      "petrichor"
+    ]
+  },
+  "reading-attested-en-susurrus": {
+    "model": "groq-gpt-oss-120b",
+    "prompt_hash": "e2d899ad293d",
+    "answer": "{\n  \"language\":\"en\",\n  \"readings\":[\n    {\"kind\":\"word\",\"headword\":\"susurrus\",\"explanation\":\"мягкий шорох, похожий на шепот\"},\n    {\"kind\":\"derivation\",\"headword\":\"susurrus\",\"explanation\":\"susurrous — шуршащий, шепчущий, образовано от susurrus\"},\n    {\"kind\":\"inflection\",\"headword\":\"susurrus\",\"explanation\":\"множественное число susurri, редкое использование\"}\n  ]\n}",
+    "accepted": false,
+    "headwords": []
+  },
+  "reading-attested-de-kummerspeck": {
+    "model": "groq-gpt-oss-20b",
+    "prompt_hash": "092023c2b18b",
+    "answer": "{\"language\":\"de\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"Kummerspeck\",\"explanation\":\"существительное, образовано от Kummer сожаление + Speck жир. означает «прибавленный вес из‑за печали»\"}]}",
+    "accepted": false,
+    "headwords": []
+  },
+  "reading-attested-sr-inat": {
+    "model": "groq-gpt-oss-120b",
+    "prompt_hash": "dea0b75ea126",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"word\",\"headword\":\"инат\",\"explanation\":\"упорност, упрямост\"}]}",
+    "accepted": true,
+    "headwords": [
+      "инат"
+    ]
+  },
+  "reading-unused-de-fahrradsuppe": {
+    "model": "groq-gpt-oss-20b",
+    "prompt_hash": "ed5c6dc6301b",
+    "answer": "{\"language\":\"de\",\"readings\":[]}",
+    "accepted": true,
+    "headwords": []
+  },
+  "reading-unused-de-loeffelangst": {
+    "model": "groq-gpt-oss-120b",
+    "prompt_hash": "1ff46e1bd273",
+    "answer": "{\"language\":\"de\",\"readings\":[{\"kind\":\"word\",\"headword\":\"Löffelangst\",\"explanation\":\"Существительное, образованное сочетанием Löffel «ложка» и Angst «страх». Означает боязнь ложек, возможный термин в психологии\"},{\"kind\":\"spelling\",\"headword\":\"Löffelangst\",\"explanation\":\"Вероятно опечатка, правильное написание Löffelangst, то же значение – страх перед ложкой\"}]}",
+    "accepted": true,
+    "headwords": [
+      "Löffelangst",
+      "Löffelangst"
+    ]
+  },
+  "reading-unused-en-bookshelfy": {
+    "model": "groq-gpt-oss-20b",
+    "prompt_hash": "b2ebb19e5c41",
+    "answer": "{\"language\":\"en\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"bookshelf\",\"explanation\":\"Описывает что‑то, похожее на полку для книг. Используется как прилагательное.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "bookshelf"
+    ]
+  },
+  "reading-unused-en-tablewards": {
+    "model": "groq-gpt-oss-20b",
+    "prompt_hash": "8380e2cee9f2",
+    "answer": "{\"language\":\"en\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"tablewards\",\"explanation\":\"Направление к столу. Слово образовано от существительного 'table' с суффиксом 'wards'\"}]}",
+    "accepted": true,
+    "headwords": [
+      "tablewards"
+    ]
+  },
+  "reading-unused-en-blorptium": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "976a4f6a8d41",
+    "answer": "{\"language\":\"en\",\"readings\":[]}",
+    "accepted": true,
+    "headwords": []
+  },
+  "reading-unused-sr-zmrkalica": {
+    "model": "groq-gpt-oss-20b",
+    "prompt_hash": "e2c241b9e5e3",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"змркалица\",\"explanation\":\"существительное женского рода, образовано от диалектичног глагола 'змркати' — быстро вспыхивати, свиђати, и означава кратку, блекајућу светлост, мрља, брз и кратак светлосан ослепљивајући ослепљеност. На руски, 'змркалица' можно перевести как 'молния, блеск', но слово мало употребљено, преимущественно в разговорном или региональном контексту.\"}]}",
+    "accepted": false,
+    "headwords": []
+  },
+  "reading-ordinary-en-ledge": {
+    "model": "google-gemini-3.1-flash-lite",
+    "prompt_hash": "faf3e367ed54",
+    "answer": "{\"language\":\"en\",\"readings\":[{\"kind\":\"word\",\"headword\":\"ledge\",\"explanation\":\"Выступ или узкая горизонтальная поверхность на стене или скале. Часто обозначает край подоконника или полку.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "ledge"
+    ]
+  },
+  "reading-ordinary-en-scowl": {
+    "model": "groq-gpt-oss-20b",
+    "prompt_hash": "b637f1a0fd4f",
+    "answer": "{\"language\":\"en\",\"readings\":[{\"kind\":\"word\",\"headword\":\"scowl\",\"explanation\":\"существительное - нахмуренный взгляд. глагол - делать такой взгляд\"}]}",
+    "accepted": true,
+    "headwords": [
+      "scowl"
+    ]
+  },
+  "reading-ordinary-de-kuebel": {
+    "model": "groq-gpt-oss-120b",
+    "prompt_hash": "877c736e0c08",
+    "answer": "{\"language\":\"de\",\"readings\":[{\"kind\":\"word\",\"headword\":\"Kübel\",\"explanation\":\"Существительное, означает ведро или большую ёмкость для жидкости\"},{\"kind\":\"name\",\"headword\":\"Kübel\",\"explanation\":\"Фамилия, встречающаяся в немецкоязычных странах\"},{\"kind\":\"inflection\",\"headword\":\"Kübel\",\"explanation\":\"Именительный единственного и множественного числа совпадают, род мужской\"}]}",
+    "accepted": true,
+    "headwords": [
+      "Kübel",
+      "Kübel",
+      "Kübel"
+    ]
+  },
+  "reading-ordinary-de-muerrisch": {
+    "model": "groq-gpt-oss-120b",
+    "prompt_hash": "ae2c9e94195e",
+    "answer": "{\"language\":\"de\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"mürrisch\",\"explanation\":\"Прилагательное, обозначает угрюмый или сварливый характер\"}]}",
+    "accepted": true,
+    "headwords": [
+      "mürrisch"
+    ]
+  },
+  "reading-ordinary-sr-klupa": {
+    "model": "google-gemini-3.1-flash-lite",
+    "prompt_hash": "3871ca98d4cb",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"клупа\",\"explanation\":\"Существительное женского рода в именительном падеже единственного числа. Означает скамью или лавку для сидения.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "клупа"
+    ]
+  },
+  "reading-ordinary-sr-svraka": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "60b57c20c8da",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"сврака\",\"explanation\":\"Птица врста из породице врана са црно-белим перјем. Означава и брбљиву жену.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "сврака"
+    ]
+  },
+  "reading-neighbour-en-causal": {
+    "model": "google-gemini-3.1-flash-lite",
+    "prompt_hash": "1e65896641b9",
+    "answer": "{\"language\":\"en\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"causal\",\"explanation\":\"Прилагательное от cause, означающее причинный или обусловленный причиной. Выражает отношение между причиной и следствием.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "causal"
+    ]
+  },
+  "reading-neighbour-en-kitchen": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "0cacece23624",
+    "answer": "{\"language\":\"en\",\"readings\":[{\"kind\":\"word\",\"headword\":\"kitchen\",\"explanation\":\"Комната или зона, предназначенная для приготовления пищи. Также может означать кухонную посуду или кулинарию.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "kitchen"
+    ]
+  },
+  "reading-neighbour-de-wider": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "9b7bcd351b1b",
+    "answer": "{\"language\":\"de\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"wider\",\"explanation\":\"Предлог или приставка со значением против или вопреки. Может указывать на оппозицию или встречное движение.\"},{\"kind\":\"inflection\",\"headword\":\"wieder\",\"explanation\":\"Наречие со значением снова или опять. Обозначает повторение действия.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "wider",
+      "wieder"
+    ]
+  },
+  "reading-neighbour-de-fenster": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "03e0dba37ecd",
+    "answer": "{\"language\":\"de\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"Fenster\",\"explanation\":\"Форма множественного числа существительного das Fenster или именительный падеж единственного числа. Означает окно.\"},{\"kind\":\"inflection\",\"headword\":\"Fenster\",\"explanation\":\"Винительный падеж единственного числа существительного das Fenster. Означает окно.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "Fenster",
+      "Fenster"
+    ]
+  },
+  "reading-neighbour-sr-meso": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "79668bd8ebcc",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"месо\",\"explanation\":\"Облик именице мјесо у ијекавском изговору или стандардни облик именице средњег рода у екавском са значењем животињско ткиво за исхрану.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "месо"
+    ]
+  },
+  "reading-neighbour-sr-prozor": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "66cf40c8e633",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"прозор\",\"explanation\":\"Окно, проем в стене здания для света и воздуха. Форма именительного падежа единственного числа.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "прозор"
+    ]
+  },
+  "reading-typo-en-recieve": {
+    "model": "google-gemini-3.1-flash-lite",
+    "prompt_hash": "a54b53d180c5",
+    "answer": "{\"language\":\"en\",\"readings\":[{\"kind\":\"spelling\",\"headword\":\"receive\",\"explanation\":\"Часто встречающаяся ошибочная запись глагола receive. Это написание считается неверным согласно правилам английской орфографии.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "receive"
+    ]
+  },
+  "reading-typo-de-strase": {
+    "model": "google-gemini-3.1-flash-lite",
+    "prompt_hash": "274d2c096d63",
+    "answer": "{\"language\":\"de\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"Straße\",\"explanation\":\"Это распространенное написание слова Straße с заменой эсцет на сдвоенную согласную. Существительное женского рода со значением улица.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "Straße"
+    ]
+  },
+  "reading-typo-sr-mozda": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "d1f3d07c8742",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"можда\",\"explanation\":\"Возможно, вероятно. Наречие, образованное от глагола моћи в форме мож и частицы да.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "можда"
+    ]
+  },
+  "reading-typo-en-definately": {
+    "model": "google-gemini-3.1-flash-lite",
+    "prompt_hash": "b28d974ea32b",
+    "answer": "{\"language\":\"en\",\"readings\":[{\"kind\":\"spelling\",\"headword\":\"definitely\",\"explanation\":\"Возможная ошибочная запись наречия definitely. Означает определенно или безусловно.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "definitely"
+    ]
+  },
+  "reading-typo-de-vieleicht": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "0808ecf72390",
+    "answer": "{\"language\":\"de\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"vielleicht\",\"explanation\":\"Возможно или может быть, выражает неуверенность или предположение. Также может употребляться в ответных репликах в значении пожалуй.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "vielleicht"
+    ]
+  },
+  "reading-typo-sr-podrska": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "c9f9601305fa",
+    "answer": "{\"language\":\"sr\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"подршка\",\"explanation\":\"Вјероватно облик именице подршка у неком падежу или грешка у писању без знакова. Означава пружање помоћи или ослонац.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "podrška"
+    ]
+  },
+  "reading-imperative-de-waehl-capital": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "568bab6d2488",
+    "answer": "{\"language\":\"de\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"wählen\",\"explanation\":\"Возбанная форма или вариант написания глагола wählen в повелительном наклонении.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "wählen"
+    ]
+  },
+  "reading-imperative-de-waehl": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "5645093bc7fb",
+    "answer": "{\"language\":\"de\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"wählen\",\"explanation\":\"Возбанная форма повелительного наклонения от глагола wählen (выбирать).\"}]}",
+    "accepted": true,
+    "headwords": [
+      "wählen"
+    ]
+  },
+  "reading-imperative-de-waehle": {
+    "model": "google-gemini-3.1-flash-lite",
+    "prompt_hash": "605edb54dea8",
+    "answer": "{\"language\":\"de\",\"readings\":[{\"kind\":\"inflection\",\"headword\":\"wählen\",\"explanation\":\"Глагол в форме повелительного наклонения единственного числа. Означает призыв к выбору чего либо.\"},{\"kind\":\"inflection\",\"headword\":\"Wahl\",\"explanation\":\"Устаревшая или поэтическая форма дательного падежа единственного числа существительного. Относится к понятию выбора или голосования.\"}]}",
+    "accepted": true,
+    "headwords": [
+      "wählen",
+      "Wahl"
+    ]
+  },
+  "reading-imperative-de-hol": {
+    "model": "google-gemini-3.5-flash-lite",
+    "prompt_hash": "bc2b2fc6b763",
+    "answer": "{\"language\":\"de\",\"readings\":[]}",
+    "accepted": true,
+    "headwords": []
+  }
+}

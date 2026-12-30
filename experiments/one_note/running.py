@@ -32,6 +32,7 @@ from one_note.follow_up_cases import (
     SENTENCE_FOLLOW_UP_CASES,
     FollowUpCase,
 )
+from one_note.interpretations import ask_readings
 from one_note.metrics import complete, score
 from one_note.recordings import (
     deep_translation_profile,
@@ -244,6 +245,7 @@ def _asking(*rounds: Round) -> Callable[[Namespace, Path], Awaitable[None]]:
 
 COMMANDS: dict[str, Callable[[Namespace, Path], Awaitable[None]]] = {
     "run-recovery": measure_recovery,
+    "run-readings": partial(ask_readings, broker_factory=_broker),
     "run": _asking(Round("initial", tier_jobs)),
     "run-clicks": _asking(Round("clicks", _available_clicks)),
     "run-typed": _asking(

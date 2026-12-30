@@ -37,6 +37,13 @@ type _Key = tuple[str, str]
 
 
 @dataclass(frozen=True)
+class Headword:
+    wiki: str
+    title: str
+    revision: int
+
+
+@dataclass(frozen=True)
 class Reading:
     submitted: Evidence = UNKNOWN
     correction: Evidence = UNKNOWN
@@ -232,27 +239,42 @@ class Dictionary:
         checked = await self._headwords(ranked, language)
         return tuple(title for title in ranked if title in checked)[:_CHOICE_LIMIT]
 
-    async def _headwords(self, ranked: list[str], language: Language) -> set[str]:
+    async def headwords(self, words: list[str], language: Language) -> dict[str, Headword]:
+        if (
+            language.code not in SECTIONS
+            or not words
+            or len(words) > _CHOICE_LIMIT
+            or any(not word.isalpha() or validate_word(word, language) for word in words)
+        ):
+            return {}
+        try:
+            async with asyncio.timeout(self._budget):
+                return await self._headwords(words, language)
+        except (TimeoutError, *_LOOKUP_ERRORS):
+            return {}
+
+    async def _headwords(self, ranked: list[str], language: Language) -> dict[str, Headword]:
         variants = {title: _scripts(title, language) for title in ranked}
         titles = list(dict.fromkeys(t for group in variants.values() for t in group))
         pages = _pages(await self._request(titles), titles)
-        checked = set()
+        checked = {}
         missing = {}
         for title, group in variants.items():
             for spelling in group:
                 evidence = _read_page(pages[spelling], language, UNIVERSAL_WIKI)
                 if evidence != UNKNOWN:
                     break
-            if evidence.kind == "headword":
-                checked.add(title)
+            if evidence.kind == "headword" and evidence.revision:
+                checked[title] = Headword(UNIVERSAL_WIKI, evidence.title, evidence.revision)
             elif evidence == UNKNOWN and language.code == "sr":
                 missing.update({s: title for s in group if letter_script(s[0]) == CYRILLIC})
         if missing:
             titles = list(missing)
             data = await self._query("sr", _revisions(titles))
             for spelling, page in _pages(data, titles).items():
-                if _read_page(page, language, "sr").kind == "headword":
-                    checked.add(missing[spelling])
+                evidence = _read_page(page, language, "sr")
+                if evidence.kind == "headword" and evidence.revision:
+                    checked[missing[spelling]] = Headword("sr", evidence.title, evidence.revision)
         return checked
 
     def _backoff(self, header: str) -> None:

@@ -14,7 +14,7 @@ from one_note.derived_shots import DERIVED_GROUPS, follow_up_next_turns
 from one_note.fixtures import follow_up_first_turns, registered_shots
 from one_note.follow_up_cases import FOLLOW_UP_CASES, FollowUpCase
 from one_note.metrics import complete, score
-from one_note.shots import Shot, prompt_fingerprint
+from one_note.shots import READINGS_KIND, Shot, prompt_fingerprint
 
 
 def output_path(out: Path) -> Path:
@@ -79,6 +79,7 @@ def _score_canonical(stored: Shot, canonical: Shot) -> Shot:
             t_total=stored.t_total,
             error=stored.error,
             text=stored.text,
+            payload=stored.payload if stored.kind == READINGS_KIND else canonical.payload,
         ),
     )
 

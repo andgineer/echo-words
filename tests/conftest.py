@@ -49,6 +49,7 @@ _DEFAULT_BEHAVIOR_BY_FILE: dict[str, tuple[str, str, str | None]] = {
     "test_e2e_reverse.py": (_VOCABULARY, "Answer delivery", "Browser end to end"),
     "test_e2e_resilience.py": (_PLATFORM, "PWA resilience", "Browser end to end"),
     "test_echo_words.py": (_PLATFORM, "Configuration and lifecycle", "CLI startup"),
+    "test_interpretations.py": (_VOCABULARY, "Answer delivery", "Tentative interpretations"),
     "test_i18n.py": (_PLATFORM, "Interface language", None),
     "test_language_catalog.py": (_VOCABULARY, "Input and languages", "Language directory"),
     "test_languages.py": (_VOCABULARY, "Input and languages", "Language configuration"),

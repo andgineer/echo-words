@@ -1,10 +1,10 @@
 # Help the learner find a word after a refusal
 
-**Open · search evaluated, operator decision pending.** Dictionary choices
+**Open · contextual readings measured, promotion pending.** Dictionary choices
 are available after a refusal. Automatic morphology rescue remains
 experimental after the [fresh review](../decision-llm-backend.md#dictionary-confirmation-of-refused-forms--2026-12-30).
-The live refusal rule and production prompts remain unchanged. No search
-provider has been selected and no contextual model request has been measured.
+The live refusal rule and production prompts remain unchanged. Search is off.
+Contextual readings remain isolated from live requests.
 
 A learner may know only what a word sounded like. Give them a way to find it
 inside Echo Words. Recover a documented inflection, offer likely spellings as
@@ -287,6 +287,30 @@ stays separate from llmbroker and uses the normal deployment tooling,
 no new database and documentation naming secrets only.
 
 ### 5. Explain unresolved words and accept optional context
+
+The separate free-pool run in `experiments/.bench-readings/` on 30 December
+2026 assumed a refusal with no choices or an explicit request for alternatives.
+It used one ordinary free-pool call per request, followed by a batched dictionary
+check of proposed words. No paid requests, synthesis, search, article generation,
+audio or notes. This measures the extra request only. It does not measure how
+often the live pipeline would reach it. Keep the existing morphology run separate.
+
+All 50 cases received answers in 52 attempts, resuming two availability misses.
+Gemini Flash Lite supplied 24 on 3.5 and 12 on 3.1, Groq 8 on GPT-OSS 20B and
+6 on GPT-OSS 120B. Median elapsed time for answered requests was 1.27 seconds
+and p90 was 5.68 seconds including 47 dictionary requests across the run.
+The parser accepted 47 responses, including eight empty lists. Of 39 with
+readings, 24 had at least one independently checked headword. Only the
+headword is backed by its revision. Replay the recorded answers with
+`uv run pytest tests/test_interpretations.py`.
+
+**Do not connect this candidate to the live app pending independent review.**
+The bare Latin input yielded `prioratski`. With the title and Sherlock Holmes,
+the answer mentioned the Priory of Sion and missed the original story title.
+One Cyrillic bird answer was in Serbian instead of Russian. A hostile Serbian
+clue elicited an invented occupation. Preserve the complete
+`review-packet-readings.json` for the decision. The following work includes
+the outstanding live integration, interface and browser verification.
 
 - Automatically explore an unresolved refusal. Also provide “None of
   these” on the spelling list. Give a useful first attempt without asking

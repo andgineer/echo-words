@@ -12,11 +12,13 @@ from one_note.family_reports import (
     report_typed,
     report_whole_text,
 )
+from one_note.interpretations import report_readings
 from one_note.recordings import output_path, read, read_attempts
 from one_note.shots import (
     ARTICLE_KIND,
     DEEP_TRANSLATION_KIND,
     FOLLOW_UP_KIND,
+    READINGS_KIND,
     REVERSE_BENCH_KINDS,
     SENTENCE_FOLLOW_UP_KIND,
     TYPED_KIND,
@@ -29,6 +31,7 @@ from one_note.tier_report import report_tier
 
 # Each family measured outside the tiers, by the kinds of its shots; every other kind is a tier's.
 FAMILY_REPORTS = (
+    ({READINGS_KIND}, report_readings),
     (REVERSE_BENCH_KINDS, report_reverse),
     ({FOLLOW_UP_KIND}, report_follow_up),
     ({SENTENCE_FOLLOW_UP_KIND}, partial(report_follow_up, sentence=True)),
