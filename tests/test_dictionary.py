@@ -4,11 +4,13 @@ import unicodedata
 from dataclasses import replace
 from email.utils import formatdate
 from pathlib import Path
+from unittest.mock import Mock
 
 import httpx
 import pytest
 from one_note.tier_cases import IMPERATIVE_CASES
 
+from echo_words import definitions
 from echo_words.__about__ import USER_AGENT
 from echo_words.answer_parser import extract_answer, parse_attestation
 from echo_words.definitions import UNKNOWN, Evidence, read_definitions
@@ -293,6 +295,17 @@ def test_visible_form_survives_comments(languages, entries):
     entry = entries["wähl"]
     text = "<!--\n==English==\n-->\n" + entry["content"] + "<!-- 14th c. -->"
     assert read_definitions("wähl", entry["revision"], text, languages["de"]).links_to("wählen")
+
+
+def test_long_head_is_matched_only_once_across_many_definitions(languages, entries, monkeypatch):
+    head = Mock(wraps=definitions._HEAD)
+    monkeypatch.setattr(definitions, "_HEAD", head)
+    entry = entries["Wahl"]
+    text = entry["content"].replace("|f}}", "|" + "a" * 32_000 + "}}")
+    text = text.replace("# ", "#\n" * 128 + "# ")
+    result = read_definitions("Wahl", entry["revision"], text, languages["de"])
+    assert result.kind == "headword"
+    assert head.fullmatch.call_count == 1
 
 
 @pytest.mark.parametrize("link", ["Category:German nouns", "File:Wahl.jpg|choice"])

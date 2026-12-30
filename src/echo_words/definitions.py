@@ -61,24 +61,22 @@ def _has_gloss(line: str, code: str) -> bool:
     return bool(_GLOSS.match(line))
 
 
-def _sense(line: str, head: str, pos: str, language: Language) -> Evidence:
+def _head_kind(line: str, pos: str, code: str) -> str:
+    if code == "de" and pos == "verb" and line == "{{head|de|verb form}}":
+        return "form"
+    if line == "{{head|" + code + "|misspelling}}":
+        return "misspelling"
+    header = _HEAD.fullmatch(line)
+    return "headword" if header and header.groups() == (code, pos) else ""
+
+
+def _sense(line: str, head: str, code: str) -> Evidence:
     line = _TRAILING_REFERENCE.sub("", line).rstrip()
-    code = "sh" if language.code == "sr" else language.code
-    if (
-        code == "de"
-        and pos == "verb"
-        and head == "{{head|de|verb form}}"
-        and (match := _FORM.fullmatch(line))
-    ):
+    if head == "form" and (match := _FORM.fullmatch(line)):
         return Evidence("form", target=match[1])
-    if (
-        head == "{{head|" + code + "|misspelling}}"
-        and (match := _ERROR.fullmatch(line))
-        and match[1] == code
-    ):
+    if head == "misspelling" and (match := _ERROR.fullmatch(line)) and match[1] == code:
         return Evidence("misspelling", target=match[2])
-    header = _HEAD.fullmatch(head)
-    if header and header.groups() == (code, pos) and _has_gloss(line, code):
+    if head == "headword" and _has_gloss(line, code):
         return Evidence("headword")
     return UNKNOWN
 
@@ -126,6 +124,7 @@ def _visible_lines(text: str) -> list[str]:
 
 
 def _senses(text: str, language: Language) -> set[Evidence]:
+    code = "sh" if language.code == "sr" else language.code
     selected = False
     pos = head = ""
     found = set()
@@ -140,9 +139,9 @@ def _senses(text: str, language: Language) -> set[Evidence]:
             elif selected:
                 pos = _POS.get(heading[2].strip(), "")
         elif pos and line.startswith("{{"):
-            head = line
+            head = _head_kind(line, pos, code)
         elif selected and line.startswith("#") and not line.startswith(("#:", "#*")):
-            sense = _sense(line[1:].lstrip(" \t"), head, pos, language)
+            sense = _sense(line[1:].lstrip(" \t"), head, code)
             if sense.target:
                 target = normalize_candidate(sense.target)
                 if not target.isalpha() or validate_word(target, language):
