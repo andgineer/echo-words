@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Literal
 
 from echo_words.anki_store import CardStore
-from echo_words.answering import Answering, Clock
+from echo_words.answering import Answering, ChoiceLookup, Clock
 from echo_words.card_controls import CardControls
 from echo_words.cascade import Cascade, PaidRefusedError
 from echo_words.detail import DeeperArticle
@@ -60,6 +60,7 @@ class WordPipeline:
         audio: AudioFetcher = _no_audio,
         dictionary: DictionaryLookup = _no_lookup,
         usage: UsageLookup = _no_usage,
+        choices: ChoiceLookup | None = None,
         audio_timeout: float = 10,
         history_size: int = 50,
         clock: Clock = time.monotonic,
@@ -87,6 +88,7 @@ class WordPipeline:
                 dictionary=dictionary,
                 usage=usage,
             ),
+            choices=choices,
             router=LanguageRouter(
                 ReverseLookup(cascade, target_lang, reverse_pool_models),
                 target_lang=target_lang,

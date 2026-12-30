@@ -1809,3 +1809,32 @@ describe("AddView", () => {
     expect(wrapper.find(".about").exists()).toBe(false);
   });
 });
+
+it("reopens its own pending choice and leaves another pending submission alone", async () => {
+  accepts("selected");
+  entries.value = [
+    unit("original", "recieve", "en", {
+      card_status: "unattested",
+      word_choices: ["receive"],
+      shape: null,
+      text: "",
+    }),
+    unit("another", "receive", "en", { status: "pending", requested_shape: "unit" }),
+  ];
+  const wrapper = mount(AddView);
+  await flushPromises();
+  await wrapper.get(".choice").trigger("click");
+  await flushPromises();
+  expect(posted()).toEqual({
+    word: "receive",
+    lang: "en",
+    lookup_only: false,
+    shape: "unit",
+    request_id: expect.any(String),
+  });
+  await wrapper.get('[data-testid="chip-original"]').trigger("click");
+  await wrapper.get(".choice").trigger("click");
+  await flushPromises();
+  expect(wrapper.get('[data-testid="chip-selected"]').classes()).toContain("active");
+  expect(apiRequest.mock.calls.filter(([path]) => path === "/api/words")).toHaveLength(1);
+});

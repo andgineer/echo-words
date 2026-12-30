@@ -19,6 +19,7 @@ from echo_words.broker import create_broker
 from echo_words.cascade import Cascade
 from echo_words.config import Settings
 from echo_words.config import settings as default_settings
+from echo_words.dictionary import Dictionary
 from echo_words.events import EventHub
 from echo_words.languages import load_languages
 from echo_words.lexicon import Wikipedia, Wiktionary
@@ -54,6 +55,7 @@ def _lifespan(settings: Settings):
             anki=app.state.anki,
             audio=partial(fetch_pronunciation, settings=settings),
             dictionary=Wiktionary().documents,
+            choices=Dictionary().choices,
             usage=Wikipedia().usage,
             audio_timeout=settings.audio_timeout,
             reverse_pool_models=settings.reverse_pool_models,

@@ -27,6 +27,8 @@ export default {
   "add.unattested":
     "“{word}” — the model does not vouch for this word. No card was made.",
   "add.unattestedLookup": "“{word}” — the model does not vouch for this word.",
+  "add.choiceCard": "Analyse and add a card if confirmed",
+  "add.choiceLookup": "Look up without adding a card",
   "add.cardedInstead":
     "“{word}” looks like a typo, so the card is for “{carded}” instead.",
   "add.analysedInstead": "This is “{shown}”, not the “{word}” you typed.",

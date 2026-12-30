@@ -59,6 +59,7 @@ def _no_lookups(
     monkeypatch: pytest.MonkeyPatch,
     audio: object = None,
     dictionary: object = None,
+    choices: object = None,
     usage: object = None,
 ) -> None:
     """Silence the boundaries an answer touches on its way to the page. All reach the
@@ -68,6 +69,12 @@ def _no_lookups(
     async def nothing(*_args: object, **_kwargs: object) -> None:
         return None
 
+    async def no_choices(*_args: object) -> list[str]:
+        return []
+
+    monkeypatch.setattr(
+        "echo_words.api.Dictionary", lambda: SimpleNamespace(choices=choices or no_choices)
+    )
     monkeypatch.setattr("echo_words.api.fetch_pronunciation", audio or nothing)
     monkeypatch.setattr(
         "echo_words.api.Wiktionary",
@@ -96,6 +103,7 @@ def live_app(
     static_build: Path = BUILT_PWA,
     audio: object = None,
     dictionary: object = None,
+    choices: object = None,
     usage: object = None,
     port: int = 0,
     **script: object,
@@ -106,7 +114,7 @@ def live_app(
         pytest.fail(f"{BUILT_PWA}/index.html is missing — run `uv run inv build-static`")
     box: list[FakeBroker] = []
     monkeypatch.setattr("llmbroker.AsyncBroker", _wired_broker(script, box))
-    _no_lookups(monkeypatch, audio, dictionary, usage)
+    _no_lookups(monkeypatch, audio, dictionary, choices, usage)
     served = Settings(**{**settings.model_dump(), "static_dir": static_build})
     server = uvicorn.Server(
         uvicorn.Config(

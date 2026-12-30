@@ -9,6 +9,7 @@ from unittest.mock import Mock
 
 import httpx
 import pytest
+from fakes import Completion, RecordingAnki, ScriptedCascade, drain
 from one_note.fixtures import initial_jobs_for_tier
 from one_note.gates import quality_counts, quality_gates
 from one_note.recordings import append, read
@@ -19,11 +20,14 @@ from one_note.tier_cases import IMPERATIVE_CASES
 
 from echo_words import definitions
 from echo_words.__about__ import USER_AGENT
+from echo_words.anki_store import Added
 from echo_words.answer_parser import extract_answer, parse_attestation
 from echo_words.definitions import UNKNOWN, Evidence, read_definitions
 from echo_words.dictionary import CONCURRENCY, MAX_BYTES, Dictionary, Reading
 from echo_words.jobs import Job
 from echo_words.morphology import check_refused_morphology
+from echo_words.pipeline import WordPipeline
+from echo_words.spellings import rank_titles
 from echo_words.wording import MAX_WORD_LENGTH
 
 pytestmark = pytest.mark.anyio
@@ -50,13 +54,33 @@ def batch(request, entries):
 
 
 @pytest.fixture
-def wiki(monkeypatch, entries):
+def titles():
+    path = Path(__file__).parent / "data" / "wiktionary_titles.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def wiki(monkeypatch, entries, titles):
     requests = []
+    path = Path(__file__).parent / "data" / "wiktionary.json"
+    serbian = json.loads(path.read_text(encoding="utf-8"))["serbian"]
 
     async def handle(request):
         requests.append(request)
-        assert request.url.host == "en.wiktionary.org"
         assert request.headers["User-Agent"] == USER_AGENT
+        if "pssearch" in request.url.params:
+            wiki = request.url.host.split(".")[0]
+            assert request.url.params["list"] == "prefixsearch"
+            assert request.url.params["psprofile"] == "fuzzy"
+            assert request.url.params["pslimit"] == "10"
+            words = titles[wiki][request.url.params["pssearch"]]
+            results = [{"ns": 0, "title": word} for word in words]
+            return httpx.Response(
+                200, json={"batchcomplete": True, "query": {"prefixsearch": results}}
+            )
+        if request.url.host == "sr.wiktionary.org":
+            return httpx.Response(200, json=batch(request, serbian))
+        assert request.url.host == "en.wiktionary.org"
         assert request.url.params["prop"] == "revisions"
         assert request.url.params["rvprop"] == "ids|content"
         assert request.url.params["rvslots"] == "main"
@@ -563,3 +587,211 @@ async def test_deadline_also_cancels_a_stalled_correction(languages, wiki, entri
     assert result.submitted.kind == "misspelling"
     assert result.correction == UNKNOWN
     await asyncio.wait_for(cancelled.wait(), timeout=1)
+
+
+_CASES = [
+    ("sr", "свештаник", ["свештеник"]),
+    ("sr", "sveštanik", ["sveštenik"]),
+    ("sr", "svestenik", ["sveštenik"]),
+    ("sr", "svestanik", ["sveštenik"]),
+    ("sr", "мозда", ["можда", "мода"]),
+    ("sr", "podrska", ["podrška"]),
+    ("sr", "zvizdovki", ["zviždovka"]),
+    ("sr", "звиздовки", ["звиждовка"]),
+    ("de", "Strase", ["Straße", "Strafe"]),
+    ("de", "vieleicht", ["vielleicht"]),
+    ("en", "recieve", ["receive"]),
+    ("en", "definately", ["definitely"]),
+    ("de", "Löffelangst", []),
+    ("en", "blorptium", []),
+    ("sr", "змркалица", []),
+    ("sr", "приоратска", []),
+    ("sr", "prioratska", []),
+]
+
+
+@pytest.mark.parametrize(("code", "word", "expected"), _CASES)
+def test_rank_unfiltered_wiktionary_titles_without_model_or_definition_checks(
+    languages, titles, code, word, expected
+):
+    ranked = rank_titles(word, titles[code][word], languages[code])
+    if expected:
+        assert ranked[:3][: len(expected)] == expected
+    else:
+        assert ranked == []
+    if word == "definately":
+        assert ranked == ["definitely", "definatly"]
+
+
+def test_serbian_converts_either_script_and_ranks_accents_first(languages):
+    sr = languages["sr"]
+    assert rank_titles("мозда", ["мода", "možda", "Можда", "moзda", "мозда", "мо зда"], sr) == [
+        "можда",
+        "мода",
+    ]
+    assert rank_titles("zvizdovki", ["звиждовка"], sr) == ["zviždovka"]
+    assert rank_titles("звиздовки", ["zviždovka"], sr) == ["звиждовка"]
+
+
+@pytest.mark.parametrize(
+    ("code", "word", "expected"),
+    _CASES
+    + [
+        ("de", "Wähl", ["wählen"]),
+        ("de", "Hol", ["holen"]),
+        ("de", "Wahl", []),
+    ],
+)
+async def test_only_defined_choices_survive_with_a_separate_check_of_linked_words(
+    languages, wiki, code, word, expected
+):
+    assert await Dictionary().choices(word, languages[code]) == expected
+    if word in {"Wähl", "Hol", "recieve"}:
+        assert len(wiki.requests) == 2
+        assert wiki.requests[-1].url.params["titles"] == expected[0]
+    if word == "Strase":
+        assert len(wiki.requests) == 3
+        assert wiki.requests[-1].url.params["titles"] == "Straße|Strafe"
+    if word == "Wahl":
+        assert len(wiki.requests) == 1
+
+
+async def test_choices_exclude_unsupported_titles_and_preserve_provider_order_up_to_three(
+    languages, wiki, titles, entries
+):
+    titles["de"]["Strase"] = [
+        "StraSe",
+        "Strasé",
+        "Strase!",
+        "Strаse",
+        "Straße",
+        "Strafe",
+        "Straze",
+        "Straye",
+    ]
+    entries["Strasé"] = entries["Hol"]
+    entries["Straze"] = entries["Straye"] = entries["Strafe"]
+    assert await Dictionary().choices("Strase", languages["de"]) == ["Straße", "Strafe", "Straze"]
+    assert wiki.requests[-1].url.params["titles"] == "Strasé|Straße|Strafe|Straze|Straye"
+
+
+async def test_unverified_lemma_or_spelling_gets_no_link(languages, wiki, entries):
+    del entries["wählen"]
+    entries["receive"] = entries["recieve"]
+    reader = Dictionary()
+    assert await reader.choices("Wähl", languages["de"]) == []
+    assert await reader.choices("recieve", languages["en"]) == []
+
+
+async def test_failed_candidate_check_is_retried_and_success_shared(languages, wiki, entries):
+    async def fail_batch(request):
+        if request.url.params["titles"] == "Straße|Strafe":
+            return httpx.Response(502)
+        return httpx.Response(200, json=batch(request, entries))
+
+    wiki.reply = fail_batch
+    reader = Dictionary()
+    de = languages["de"]
+    assert await reader.choices("Strase", de) == []
+    wiki.reply = None
+    first, second = await asyncio.gather(reader.choices("Strase", de), reader.choices("Strase", de))
+    assert first == second == ["Straße", "Strafe"]
+    assert await reader.choices("Strase", de) == first
+    assert len(wiki.requests) == 6
+
+
+async def test_one_deadline_covers_the_entire_choice_search(languages, wiki, entries):
+    async def stall(request):
+        if request.url.params["titles"] == "Straße|Strafe":
+            await asyncio.Event().wait()
+        return httpx.Response(200, json=batch(request, entries))
+
+    wiki.reply = stall
+    reader = Dictionary(budget=0.3)
+    assert await asyncio.wait_for(reader.choices("Strase", languages["de"]), timeout=1) == []
+    assert len(wiki.requests) == 3
+
+
+async def test_ineligible_input_never_goes_to_a_dictionary(languages, wiki):
+    reader = Dictionary()
+    assert await reader.choices("bonjour", replace(languages["de"], code="fr")) == []
+    for word in ["", "z" * 51, "A B", "аb", "A+B"]:
+        assert await reader.choices(word, languages["sr"]) == []
+    assert not wiki.requests
+
+
+@pytest.mark.parametrize("accept_correction", [True, False])
+async def test_approved_mozda_correction_and_forced_refusal_are_separate_paths(
+    languages,
+    wiki,
+    accept_correction,
+):
+    path = Path(__file__).parent / "data" / "mozda_recorded.json"
+    answers = json.loads(path.read_text(encoding="utf-8"))["answers"]
+    second = answers["correction" if accept_correction else "attestation"]
+    cascade = ScriptedCascade(
+        [Completion([answers["typo"]])], attestations=[answers["attestation"], second]
+    )
+    anki = RecordingAnki(Added(1, None, ("Recognition",)))
+    pipeline = WordPipeline(cascade, target_lang="Russian", anki=anki, choices=Dictionary().choices)
+    pipeline.start()
+    try:
+        async with pipeline.events.subscribe() as events:
+            entry = await pipeline.enqueue(
+                languages["sr"],
+                "мозда",
+                False,
+                intent="unit",
+                typed=True,
+                shared_script=True,
+                offers_reverse=True,
+            )
+            await pipeline.join()
+            assert len(cascade.attested) == 2
+            assert "можда" in cascade.attested[-1]
+            assert len(cascade.calls) == 1
+            final = drain(events)[-1]
+            assert final.name == "done"
+            assert final.data["word_choices"] == pipeline.recent()[0]["word_choices"]
+            if accept_correction:
+                assert final.data["word_choices"] == []
+                assert not wiki.requests
+                assert [call[0].word for call in anki.calls] == ["можда"]
+                assert entry.answer.card_status == "added"
+            else:
+                assert final.data["word_choices"] == ["можда", "мода"]
+                assert entry.answer.reverse_offered
+                assert entry.answer.card_status == "unattested"
+                assert entry.answer.suggestion is None
+                assert not entry.answer.text and not entry.answer.audio_url
+                assert not anki.calls
+    finally:
+        await pipeline.close()
+
+
+@pytest.mark.parametrize("typed", [True, False])
+async def test_refused_imperative_offers_the_lemma_only_for_the_original_typed_word(
+    languages,
+    recorded_imperatives,
+    wiki,
+    typed,
+):
+    key = "imperative-de-waehl-capital"
+    cascade = ScriptedCascade(
+        [Completion([recorded_imperatives[key]["answer"]])],
+        attestations=[recorded_imperatives[f"attestation-{key}"]["answer"]],
+    )
+    anki = RecordingAnki(Added(1, None, ("Recognition",)))
+    pipeline = WordPipeline(cascade, target_lang="Russian", anki=anki, choices=Dictionary().choices)
+    pipeline.start()
+    try:
+        entry = await pipeline.enqueue(languages["de"], "Wähl", False, intent="unit", typed=typed)
+        await pipeline.join()
+        assert entry.answer.card_status == "unattested"
+        assert entry.answer.word_choices == (["wählen"] if typed else [])
+        assert bool(wiki.requests) == typed
+        assert not entry.answer.typo_suspected
+        assert not entry.answer.text and not entry.answer.audio_url
+        assert not anki.calls
+    finally:
+        await pipeline.close()

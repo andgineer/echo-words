@@ -27,6 +27,7 @@ const emit = defineEmits([
   "paid-answer",
   "remove-entry",
   "reverse",
+  "choose",
 ]);
 
 const isText = computed(() => props.entry.shape === "text");
@@ -148,6 +149,7 @@ const segments = computed(() => visibleSegments(props.entry));
       :expired="expired"
       @switch="emit('switch')"
       @reverse="emit('reverse')"
+      @choose="emit('choose', $event)"
     />
 
     <EntryActions

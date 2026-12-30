@@ -107,6 +107,7 @@ async def test_deltas_are_throttled_cut_sanitized_and_finished(languages):
                 "detail_word": None,
                 "paid_answer_available": True,
                 "reverse_offered": False,
+                "word_choices": [],
                 "foreign_language": None,
             },
         )
@@ -196,6 +197,7 @@ async def test_card_parse_quality_and_suggestion_are_published_after_completion(
                 "detail_word": "recieve",
                 "paid_answer_available": True,
                 "reverse_offered": False,
+                "word_choices": [],
                 "foreign_language": None,
             },
         )
@@ -257,6 +259,7 @@ async def test_card_without_examples_is_rated_as_a_failure_without_losing_analys
                 "detail_word": None,
                 "paid_answer_available": True,
                 "reverse_offered": False,
+                "word_choices": [],
                 "foreign_language": None,
             },
         )

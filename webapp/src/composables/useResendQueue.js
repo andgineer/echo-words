@@ -86,8 +86,10 @@ export function withRequestId(body) {
 
 // Whether the word is saved: one that storage has no room for is not queued, because
 // the page would name it as waiting and lose it with the next reload.
-export function enqueueWord(body) {
-  const queue = [...queuedWords.value, { body: withRequestId(body), queued_at: Date.now() }];
+export function enqueueWord(body, choiceFrom = null) {
+  const item = { body: withRequestId(body), queued_at: Date.now() };
+  if (choiceFrom) item.choiceFrom = choiceFrom;
+  const queue = [...queuedWords.value, item];
   if (!store(STORAGE_KEY, queue)) return false;
   queuedWords.value = queue;
   return true;
@@ -164,6 +166,7 @@ async function sendHead() {
         lang: item.body.lang,
         lookup_only: accepted.lookup_only ?? item.body.lookup_only,
         context: item.body.context || "",
+        ...(item.choiceFrom ? { choiceFrom: item.choiceFrom } : {}),
         requested_shape: item.body.shape ?? null,
         requested_reverse: accepted.reverse ?? null,
       });

@@ -205,6 +205,24 @@ async function analyseSegment(entry, segment) {
   });
 }
 
+async function chooseWord(entry, word) {
+  if (busy.value) return;
+  const choiceFrom = entry.entry_id;
+  // Only another tap on this link belongs to the same request. A chip for
+  // the same word can be an unrelated submission for a different sense.
+  if (queuedWords.value.some((item) => item.choiceFrom === choiceFrom && item.body.word === word)) {
+    return;
+  }
+  const pending = entries.value.find(
+    (item) => item.choiceFrom === choiceFrom && item.word === word && item.status === "pending" && !item.hidden,
+  );
+  if (pending) {
+    selectEntry(pending.entry_id);
+    return;
+  }
+  await sendWord(word, { shape: "unit", lang: entry.lang, lookupOnly: !!entry.lookup_only, choiceFrom });
+}
+
 // A typed word storage had no room for goes out again as the same submission, because its
 // first reply may only have been lost.
 function typedSubmission(fields) {
@@ -225,7 +243,14 @@ function clearField(body) {
 
 async function sendWord(
   submittedWord,
-  { context = "", shape = null, lang = selected.value, lookupOnly = false, typed = false } = {},
+  {
+    context = "",
+    shape = null,
+    lang = selected.value,
+    lookupOnly = false,
+    typed = false,
+    choiceFrom = null,
+  } = {},
 ) {
   busy.value = true;
   clearHint();
@@ -256,6 +281,7 @@ async function sendWord(
         context,
         // Kept so a failed entry can be sent again as submitted: `shape` is what the
         // answer turned out to be, which a failed entry never has.
+        ...(choiceFrom ? { choiceFrom } : {}),
         requested_shape: shape,
         requested_reverse: receipt.reverse ?? null,
       });
@@ -271,7 +297,7 @@ async function sendWord(
     if (!isRetryableWordError(e)) {
       forgetUnsaved(body);
       hint.value = e.message;
-    } else if (enqueueWord(body)) {
+    } else if (enqueueWord(body, choiceFrom)) {
       if (typed) clearField(body);
       await nextTick();
       hint.value = t(queuedHint(e));
@@ -463,6 +489,7 @@ async function requestDetail(entry) {
       @paid-answer="entryAction(selectedEntry, 'rebuild')"
       @retry="retry(selectedEntry)"
       @reverse="lookUpAsTarget(selectedEntry)"
+      @choose="chooseWord(selectedEntry, $event)"
       @segment="analyseSegment(selectedEntry, $event)"
       @remove-entry="removeEntry(selectedEntry)"
       @swipe="swipe"

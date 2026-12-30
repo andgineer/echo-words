@@ -64,6 +64,7 @@ class Answer:
     paid_answer_available: bool = False
     # The tab's language refused the typed word, so it may be a target word instead.
     reverse_offered: bool = False
+    word_choices: list[str] = field(default_factory=list)
     # The code of the language the answer says the input is in, when no tab teaches it.
     foreign_language: str | None = None
 

@@ -9,12 +9,14 @@ raced.
 import json
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from e2e_app import Gate, answer, live_app, wait_for_server_entry
 from fakes import FakeDirectClient, FakeHandle
 from playwright.sync_api import Page, expect
 
+from echo_words.anki_store import AnkiStore
 from echo_words.config import Settings
 from echo_words.language_catalog import BY_CODE
 
@@ -336,3 +338,136 @@ def test_the_input_hint_fits_a_phone_for_the_longest_language_names(
     assert len({item["hint"] for item in measured}) > len(tabs) // 2
     clipped = [item for item in measured if item["width"] > item["room"]]
     assert clipped == []
+
+
+@pytest.mark.parametrize(
+    ("submitted", "alternatives", "lookup"),
+    [
+        ("мозда", ["можда", "мода"], False),
+        ("sveštanik", ["sveštenik"], True),
+    ],
+)
+def test_dictionary_choice_is_an_independent_unit_even_after_a_missed_refusal(
+    page, settings, monkeypatch, submitted, alternatives, lookup
+):
+    gate = Gate()
+    calls = []
+    writes = []
+    add = AnkiStore.add_note
+
+    async def track_add(self, note, deck, audio_path):
+        writes.append((note.word, deck))
+        return await add(self, note, deck, audio_path)
+
+    async def choices(word, language):
+        calls.append((word, language.code))
+        await gate.wait()
+        return alternatives
+
+    monkeypatch.setattr(AnkiStore, "add_note", track_add)
+    chosen = alternatives[0]
+    handles = [
+        FakeHandle(
+            [article("must stay hidden", submitted, submission=submitted, submission_language="sr")]
+        ),
+        FakeHandle([answer("the selected word", chosen)]),
+    ]
+    with live_app(
+        settings, monkeypatch, choices=choices, handles=handles, attestations=[REFUSED, VOUCHED]
+    ) as app:
+        page.goto(app.url)
+        page.get_by_test_id("lang-sr").click()
+        type_word(page, ("?" if lookup else "") + submitted)
+        expect(page.locator(".working.pending")).to_be_visible()
+        expect(page.locator(".entry-text")).to_have_count(0)
+        expect(page.locator(".choice")).to_have_count(0)
+        page.get_by_test_id("nav-status").click()
+        expect(page.locator("#word")).to_have_count(0)
+        gate.open()
+        wait_for_server_entry(page, app.url, lambda entry: entry["status"] == "done")
+        page.get_by_test_id("nav-add").click()
+        page.get_by_test_id("lang-sr").click()
+        expect(page.locator(".choice")).to_have_text(alternatives)
+        expect(page.locator(".entry-text, .correction, audio, .delete-card")).to_have_count(0)
+        expect(page.locator(".reverse-offer")).to_have_count(0 if lookup else 1)
+        assert not writes
+
+        page.reload()
+        page.get_by_test_id("lang-sr").click()
+        page.locator(".remove-entry").click()
+        expect(page.locator(".choice")).to_have_count(0)
+        page.locator(".undo-remove").click()
+        expect(page.locator(".choice")).to_have_text(alternatives)
+        page.locator("#word").fill("keep this draft")
+        with page.expect_request("**/api/words") as sent:
+            page.get_by_role("button", name=chosen, exact=True).press("Enter")
+        body = sent.value.post_data_json
+        assert (body["word"], body["lang"], body["lookup_only"], body["shape"]) == (
+            chosen,
+            "sr",
+            lookup,
+            "unit",
+        )
+        page.get_by_test_id("lang-de").click()
+        wait_for_server_entry(page, app.url, lambda entry: entry["status"] == "done")
+        expect(page.locator(".entry-title")).to_have_count(0)
+        page.get_by_test_id("lang-sr").click()
+        expect(page.locator("#word")).to_have_value("keep this draft")
+        expect(page.locator(".entry-text")).to_have_text("the selected word")
+        expect(page.locator(RAIL)).to_have_text([chosen, submitted])
+        assert writes == ([] if lookup else [(chosen, "Serbian::Vocabulary")])
+        if not lookup:
+            page.locator(".delete-card").click()
+            page.locator(".confirm-yes").click()
+            expect(page.locator(".delete-card")).to_have_count(0)
+        page.get_by_role("tab", name=submitted, exact=True).click()
+        expect(page.locator(".choice")).to_have_text(alternatives)
+        assert calls == [(submitted, "sr")]
+
+
+def test_a_choice_after_server_expiry_can_be_refused_without_recursive_search(
+    page,
+    settings,
+    monkeypatch,
+    recorded_imperatives,
+):
+    key = "imperative-de-waehl-capital"
+    calls = []
+
+    async def choices(word, language):
+        calls.append((word, language.code))
+        return ["wählen"]
+
+    with live_app(
+        settings,
+        monkeypatch,
+        choices=choices,
+        handles=[FakeHandle([recorded_imperatives[key]["answer"]])],
+        attestation=recorded_imperatives[f"attestation-{key}"]["answer"],
+    ) as first:
+        page.goto(first.url)
+        page.get_by_test_id("lang-de").click()
+        type_word(page, "Wähl")
+        expect(page.locator(".choice")).to_have_text("wählen")
+        expect(page.locator(".entry-text, .delete-card")).to_have_count(0)
+    port = urlsplit(first.url).port
+
+    with live_app(
+        settings,
+        monkeypatch,
+        port=port,
+        choices=choices,
+        handles=[FakeHandle([answer("must stay hidden", "wählen")])],
+        attestation=REFUSED,
+    ) as second:
+        page.reload()
+        page.get_by_test_id("lang-de").click()
+        page.locator(".choice").evaluate("(button) => { button.click(); button.click(); }")
+        expect(page.locator(".entry-title")).to_have_text("wählen")
+        expect(page.locator(".notice-text")).to_contain_text("No card was made")
+        expect(page.locator(".entry-text, .choice, .delete-card")).to_have_count(0)
+        assert len(second.broker.attestation_calls) == 1
+        assert len(page.request.get(f"{second.url}/api/words/recent").json()) == 1
+        assert calls == [("Wähl", "de")]
+        page.get_by_role("tab", name="Wähl", exact=True).click()
+        expect(page.locator(".choice")).to_have_text("wählen")

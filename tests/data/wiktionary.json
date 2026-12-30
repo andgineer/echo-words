@@ -1,5 +1,5 @@
 {
-  "attribution": "English Wiktionary contributors. Abridged revision extracts with omitted sections, examples, blank lines and senses. See each revision and its page history for authors.",
+  "attribution": "English and Serbian Wiktionary contributors. Abridged revision extracts with omitted sections, examples, blank lines and senses. See each revision and its page history for authors.",
   "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
   "articles": {
     "Hol": {
@@ -106,6 +106,13 @@
       "revision": 85672654,
       "url": "https://en.wiktionary.org/w/index.php?oldid=85672654",
       "content": "==Macedonian==\n===Noun===\n{{mk-noun|m|свештеници|f=свештеничка|adj=свештенички}}\n# [[priest]]\n==Serbo-Croatian==\n===Noun===\n{{sh-noun|свѐштенӣк|m-an}}\n# {{lb|sh|Serbian}} [[priest]]\n# {{lb|sh|Bosnian|Croatian}} [[Orthodox]] [[priest]]"
+    }
+  },
+  "serbian": {
+    "звиждовка": {
+      "revision": 251662,
+      "url": "https://sr.wiktionary.org/w/index.php?oldid=251662",
+      "content": "'''звиждовка'''\n== звиждовка ([[Викиречник:Српски|српски]], [[Викиречник:Latinica|lat.]] [[zviždovka]])) ==\n\n=== Именица ===\n{{српски-именица|род=ж}}\n\n{{Значење|\n# Род птица (лат.) Charadrius Charadriidae Linnaeus <ref name=\"Орнитолошки речник, Имена птица, Матица српска\">Дејан Милорадов – Слободан Пузовић – Васа Павковић – Јавор Рашајски, Орнитолошки речник, Имена птица, Матица српска, Нови Сад.</ref>\n}}"
     }
   }
 }

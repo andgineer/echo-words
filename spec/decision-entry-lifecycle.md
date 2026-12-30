@@ -50,6 +50,15 @@ from an empty answer, so nothing of the previous one can remain. Deleting a
 card changes only what is said about the card: resending the whole answer
 could overwrite something newer.
 
+## A refusal can lead to a new entry
+
+Dictionary choices belong to the refused answer and travel with it through
+reconnect and local history. The selected word starts a separate submission in
+the original tab, so the links still work after a server restart. Hiding the
+refusal or deleting a note made from a choice leaves the other entry alone.
+While a selection is in flight or queued offline, another tap on it does not
+send a second copy. Once it has finished, the reader may ask again as usual.
+
 ## Unknown is not absence
 
 The reader is warned that no reference has a wording only when every source

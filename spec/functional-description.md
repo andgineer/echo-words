@@ -500,9 +500,20 @@ stood; `сумралица`, offered as the correction of the coinage `змрк�
 unused and nothing was shown — the one case where the refusal used to be discarded
 with nothing put in its place, and four cards for an invented word were stored under a
 second invented word. The extra question is asked only on that path, and only where
-the first judgement refused. What it still leaves uncovered is a misspelling no answer
-declares as one: the entry then says the wording is not vouched for, which is the right
-thing to say about it and not the correction the reader wanted.
+the first judgement refused.
+
+**A refused word can still lead to a new lookup.** For a single word typed
+in German, Serbian or English, the refusal can offer up to three dictionary
+headwords in the same language and script. A documented form such as German
+`Wähl` can point to `wählen` without calling the form a mistake. A spelling
+like `Strase` may offer both `Straße` and `Strafe`. The original refusal and
+any offer to look up a target-language word stay visible. Missing dictionary
+evidence or a service failure can leave the entry without choices.
+
+Each choice opens a separate entry, just like a word tapped in an analysis,
+with the original request's card or lookup-only intent. A choice still has
+to pass the normal usage check. A refusal there offers no further dictionary
+choices. The refused entry itself has no note or playable audio.
 
 **A note is stored only for the wording its answer analysed.** Where the answer
 analysed another spelling, the card is for that word — applied, not offered, because

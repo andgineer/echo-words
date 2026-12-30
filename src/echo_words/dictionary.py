@@ -4,8 +4,10 @@ import asyncio
 import json
 import time
 from collections import OrderedDict
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
+from typing import Any
 
 import httpx
 
@@ -16,16 +18,21 @@ from echo_words.definitions import (
     Evidence,
     normalize_candidate,
     read_definitions,
+    read_serbian_noun,
 )
-from echo_words.languages import Language
+from echo_words.languages import CYRILLIC, Language
 from echo_words.lexicon import CACHE_LIMIT, UNIVERSAL_WIKI, WIKTIONARY_URL
 from echo_words.scripts import letter_script, other_script
+from echo_words.spellings import MIN_FUZZY_LENGTH, in_script, rank_titles
 from echo_words.wording import validate_word
 
 BUDGET_SECONDS = 2.0
 MAX_BYTES = 256 * 1024
 CONCURRENCY = 2
 _BACKOFF_SECONDS = 5.0
+_TITLE_LIMIT = 10
+_CHOICE_LIMIT = 3
+_LOOKUP_ERRORS = (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError, RecursionError)
 type _Key = tuple[str, str]
 
 
@@ -36,12 +43,37 @@ class Reading:
 
 
 @dataclass
-class _Pending:
-    task: asyncio.Task[Evidence]
+class _Pending[T]:
+    task: asyncio.Task[T]
     readers: int = 0
 
 
-def _titles(word: str, language: Language) -> list[str]:
+async def _shared[T](
+    pending: dict[_Key, _Pending[T]],
+    key: _Key,
+    fetch: Callable[[], Coroutine[Any, Any, T]],
+) -> T:
+    if key not in pending:
+        pending[key] = _Pending(asyncio.create_task(fetch()))
+    work = pending[key]
+    work.readers += 1
+    try:
+        return await asyncio.shield(work.task)
+    finally:
+        # Cancellation belongs to one job. Only the last reader can abandon the request.
+        work.readers -= 1
+        if not work.readers:
+            del pending[key]
+            work.task.cancel()
+
+
+def _remember[T](cache: OrderedDict[_Key, T], key: _Key, value: T) -> None:
+    cache[key] = value
+    if len(cache) > CACHE_LIMIT:
+        cache.popitem(last=False)
+
+
+def _scripts(word: str, language: Language) -> list[str]:
     titles = [word]
     other = other_script(word, language)
     # Script conversion casefolds its input, so exclude expansions such as ß to ss.
@@ -53,6 +85,11 @@ def _titles(word: str, language: Language) -> list[str]:
         and validate_word(other, language) is None
     ):
         titles.append(other.capitalize() if word[0].isupper() else other)
+    return titles
+
+
+def _titles(word: str, language: Language) -> list[str]:
+    titles = _scripts(word, language)
     for title in titles.copy():
         initial = title[0].swapcase()
         # Uppercasing ß produces two letters, a different title.
@@ -61,7 +98,7 @@ def _titles(word: str, language: Language) -> list[str]:
     return titles
 
 
-def _read_page(page: dict, language: Language) -> Evidence:
+def _read_page(page: dict, language: Language, wiki: str) -> Evidence:
     if page.get("missing") is True or "redirect" in page:
         return UNKNOWN
     (revision,) = page["revisions"]
@@ -69,10 +106,11 @@ def _read_page(page: dict, language: Language) -> Evidence:
     slot = revision["slots"]["main"]
     if type(number) is not int or number <= 0 or slot["contentmodel"] != "wikitext":
         raise ValueError("invalid revision")
-    return read_definitions(page["title"], number, slot["content"], language)
+    read = read_serbian_noun if wiki == "sr" else read_definitions
+    return read(page["title"], number, slot["content"], language)
 
 
-def _read_batch(data: dict, titles: list[str], language: Language) -> Evidence:
+def _pages(data: dict, titles: list[str]) -> dict[str, dict]:
     query = data["query"]
     if data.get("batchcomplete") is not True or "redirects" in query or "warnings" in data:
         raise ValueError("incomplete revision query")
@@ -80,11 +118,23 @@ def _read_batch(data: dict, titles: list[str], language: Language) -> Evidence:
     indexed = {page["title"]: page for page in pages if page["ns"] == 0}
     if len(indexed) != len(pages) or indexed.keys() != set(titles):
         raise ValueError("unexpected page titles")
-    for title in titles:
-        evidence = _read_page(indexed[title], language)
-        if evidence != UNKNOWN:
-            return evidence
-    return UNKNOWN
+    return indexed
+
+
+def _revisions(titles: list[str]) -> dict[str, str]:
+    return {
+        "prop": "revisions",
+        "titles": "|".join(titles),
+        "rvprop": "ids|content",
+        "rvslots": "main",
+    }
+
+
+def _prefix_titles(data: dict) -> list[str]:
+    results = data["query"]["prefixsearch"]
+    if not isinstance(results, list) or len(results) > _TITLE_LIMIT or "warnings" in data:
+        raise ValueError("invalid prefix search")
+    return [r["title"] for r in results if r["ns"] == 0 and isinstance(r["title"], str)]
 
 
 def _retry_delay(header: str) -> float:
@@ -102,7 +152,9 @@ class Dictionary:
         self._slots = asyncio.Semaphore(CONCURRENCY)
         self._resume = 0.0
         self._known: OrderedDict[_Key, Evidence] = OrderedDict()
-        self._pending: dict[_Key, _Pending] = {}
+        self._pending: dict[_Key, _Pending[Evidence]] = {}
+        self._choices: OrderedDict[_Key, tuple[str, ...]] = OrderedDict()
+        self._searches: dict[_Key, _Pending[tuple[str, ...]]] = {}
 
     async def lookup(self, word: str, language: Language, *, correction: str = "") -> Reading:
         submitted = UNKNOWN
@@ -125,63 +177,106 @@ class Dictionary:
         if key in self._known:
             self._known.move_to_end(key)
             return self._known[key]
-        if key not in self._pending:
-            self._pending[key] = _Pending(asyncio.create_task(self._fetch(word, language)))
-        pending = self._pending[key]
-        pending.readers += 1
-        try:
-            return await asyncio.shield(pending.task)
-        finally:
-            # Cancellation belongs to one job. Only the last reader can abandon the request.
-            pending.readers -= 1
-            if not pending.readers:
-                del self._pending[key]
-                pending.task.cancel()
+        return await _shared(self._pending, key, lambda: self._fetch(word, language))
 
     async def _fetch(self, word: str, language: Language) -> Evidence:
         titles = _titles(word, language)
-        async with self._slots:
-            if self._resume > time.monotonic():
-                return UNKNOWN
-            try:
-                data = await self._request(titles)
-                if "error" in data:
-                    self._backoff(data["error"].get("retry-after", ""))
-                    return UNKNOWN
-                result = _read_batch(data, titles, language)
-            except (
-                httpx.HTTPError,
-                ValueError,
-                TypeError,
-                KeyError,
-                AttributeError,
-                RecursionError,
-            ):
-                return UNKNOWN
-        if result != UNKNOWN:
-            self._known[language.code, word] = result
-            if len(self._known) > CACHE_LIMIT:
-                self._known.popitem(last=False)
-        return result
+        try:
+            pages = _pages(await self._request(titles), titles)
+            for title in titles:
+                evidence = _read_page(pages[title], language, UNIVERSAL_WIKI)
+                if evidence != UNKNOWN:
+                    _remember(self._known, (language.code, word), evidence)
+                    return evidence
+        except _LOOKUP_ERRORS:
+            pass
+        return UNKNOWN
+
+    async def choices(self, word: str, language: Language) -> list[str]:
+        word = normalize_candidate(word)
+        if language.code not in SECTIONS or not word.isalpha() or validate_word(word, language):
+            return []
+        key = (language.code, word)
+        if key in self._choices:
+            self._choices.move_to_end(key)
+            return list(self._choices[key])
+        try:
+            async with asyncio.timeout(self._budget):
+                result = await _shared(self._searches, key, lambda: self._search(word, language))
+        except (TimeoutError, *_LOOKUP_ERRORS):
+            return []
+        if result:
+            _remember(self._choices, key, result)
+        return list(result)
+
+    async def _search(self, word: str, language: Language) -> tuple[str, ...]:
+        evidence = await self._one(word, language)
+        if evidence.target:
+            target = in_script(evidence.target, word, language)
+            ranked = [target] if target and target.lower() != word.lower() else []
+        elif len(word) >= MIN_FUZZY_LENGTH:
+            data = await self._query(
+                language.code,
+                {
+                    "list": "prefixsearch",
+                    "psprofile": "fuzzy",
+                    "pslimit": str(_TITLE_LIMIT),
+                    "pssearch": word,
+                },
+            )
+            ranked = rank_titles(word, _prefix_titles(data), language)
+        else:
+            return ()
+        if not ranked:
+            return ()
+        checked = await self._headwords(ranked, language)
+        return tuple(title for title in ranked if title in checked)[:_CHOICE_LIMIT]
+
+    async def _headwords(self, ranked: list[str], language: Language) -> set[str]:
+        variants = {title: _scripts(title, language) for title in ranked}
+        titles = list(dict.fromkeys(t for group in variants.values() for t in group))
+        pages = _pages(await self._request(titles), titles)
+        checked = set()
+        missing = {}
+        for title, group in variants.items():
+            for spelling in group:
+                evidence = _read_page(pages[spelling], language, UNIVERSAL_WIKI)
+                if evidence != UNKNOWN:
+                    break
+            if evidence.kind == "headword":
+                checked.add(title)
+            elif evidence == UNKNOWN and language.code == "sr":
+                missing.update({s: title for s in group if letter_script(s[0]) == CYRILLIC})
+        if missing:
+            titles = list(missing)
+            data = await self._query("sr", _revisions(titles))
+            for spelling, page in _pages(data, titles).items():
+                if _read_page(page, language, "sr").kind == "headword":
+                    checked.add(missing[spelling])
+        return checked
 
     def _backoff(self, header: str) -> None:
         self._resume = max(self._resume, time.monotonic() + _retry_delay(str(header)))
 
     async def _request(self, titles: list[str]) -> dict:
-        params = {
-            "action": "query",
-            "prop": "revisions",
-            "titles": "|".join(titles),
-            "rvprop": "ids|content",
-            "rvslots": "main",
-            "format": "json",
-            "formatversion": "2",
-            "maxlag": "5",
-        }
+        return await self._query(UNIVERSAL_WIKI, _revisions(titles))
+
+    async def _query(self, wiki: str, params: dict[str, str]) -> dict:
+        async with self._slots:
+            if self._resume > time.monotonic():
+                raise ValueError("dictionary backoff")
+            data = await self._get(wiki, params)
+            if "error" in data:
+                self._backoff(data["error"].get("retry-after", ""))
+                raise ValueError("dictionary unavailable")
+            return data
+
+    async def _get(self, wiki: str, params: dict[str, str]) -> dict:
+        params.update(action="query", format="json", formatversion="2", maxlag="5")
         headers = {"User-Agent": USER_AGENT, "Accept-Encoding": "identity"}
         async with (
             httpx.AsyncClient(timeout=self._budget, headers=headers) as client,
-            client.stream("GET", WIKTIONARY_URL.format(wiki=UNIVERSAL_WIKI), params=params) as r,
+            client.stream("GET", WIKTIONARY_URL.format(wiki=wiki), params=params) as r,
         ):
             if "Retry-After" in r.headers or r.status_code in {429, 503}:
                 self._backoff(r.headers.get("Retry-After", ""))

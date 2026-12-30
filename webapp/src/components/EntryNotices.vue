@@ -10,7 +10,7 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
   expired: { type: Boolean, default: false },
 });
-const emit = defineEmits(["switch", "reverse"]);
+const emit = defineEmits(["switch", "reverse", "choose"]);
 
 const spellingNotice = computed(() => {
   // Whatever the answer did with the spelling is said above the analysis, because
@@ -81,6 +81,20 @@ const correctionLabel = computed(() => {
     >
       {{ correctionLabel }}
     </button>
+    <fieldset v-if="entry.card_status === 'unattested' && entry.word_choices?.length" class="choices">
+      <legend>{{ t(entry.lookup_only ? "add.choiceLookup" : "add.choiceCard") }}</legend>
+      <button
+        v-for="word in entry.word_choices"
+        :key="word"
+        type="button"
+        class="btn-inline choice"
+        :lang="entry.lang"
+        :disabled="busy"
+        @click="emit('choose', word)"
+      >
+        {{ word }}
+      </button>
+    </fieldset>
     <button
       v-if="entry.reverse_offered"
       class="btn-inline reverse-offer"
@@ -118,6 +132,24 @@ const correctionLabel = computed(() => {
 
 .entry-notice .btn-inline {
   margin-top: 0.4rem;
+}
+
+.choices {
+  margin-top: 0.7rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  font-size: 0.85rem;
+}
+
+.choices .choice {
+  min-height: 2.5rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  margin-right: 0.4rem;
+  border-color: var(--accent);
+  color: var(--text);
+  font-size: 1rem;
 }
 
 /* Unverified wording is marked apart from a spelling notice: one is about how the

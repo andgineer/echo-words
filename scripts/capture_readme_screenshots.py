@@ -25,6 +25,18 @@ SCREENSHOTS = REPO / "docs" / "common" / "images" / "screenshots"
 VIEWPORT: ViewportSize = {"width": 390, "height": 640}
 PAGE_MARGIN = 16
 
+REFUSED_ENTRY = {
+    "entry_id": "spelling-demo",
+    "word": "Strase",
+    "lang": "de",
+    "language": "Deutsch",
+    "lookup_only": False,
+    "status": "done",
+    "card_status": "unattested",
+    "word_choices": ["Straße", "Strafe"],
+    "reverse_offered": True,
+}
+
 WORD_ENTRY = {
     "entry_id": "word-demo",
     "word": "Sehnsucht",
@@ -361,6 +373,11 @@ def capture(browser: Browser, url: str, out: Path) -> None:
 
         page.get_by_role("tab", name="Српски", exact=True).click()
         settled_card(page).screenshot(path=out / "cyrillic-card.png", animations="disabled")
+
+        page.evaluate(SEED_HISTORY, [REFUSED_ENTRY])
+        page.reload(wait_until="networkidle")
+        page.get_by_role("tab", name="Deutsch", exact=True).click()
+        settled_card(page).screenshot(path=out / "word-choices.png", animations="disabled")
 
         for view, name in (("Stats", "stats.png"), ("Status", "status.png")):
             page.get_by_role("tab", name=view, exact=True).click()

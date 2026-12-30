@@ -784,3 +784,49 @@ def test_an_event_stream_given_up_while_the_app_was_down_is_opened_again(
         expect(page.locator(".working.pending")).to_have_count(0)
         expect(page.get_by_test_id("waiting-words")).to_have_count(0)
         assert _articles(app) == 1
+
+
+def test_repeated_offline_dictionary_choice_is_queued_once_in_the_original_language(
+    unrouted_worker_page,
+    settings,
+    monkeypatch,
+):
+    page = unrouted_worker_page
+    lookups = []
+
+    async def choices(word, language):
+        lookups.append((word, language.code))
+        return ["Straße", "Strafe"]
+
+    with live_app(
+        settings,
+        monkeypatch,
+        choices=choices,
+        handles=[
+            FakeHandle([answer("refused", "Strase")]),
+            FakeHandle([answer("selected", "Straße")]),
+        ],
+        attestation='{"used": false, "where": ""}',
+    ) as app:
+        page.goto(app.url)
+        page.get_by_test_id("lang-de").click()
+        page.locator("#word").fill("?Strase")
+        page.get_by_role("button", name="Analyse").click()
+        choice = page.get_by_role("button", name="Straße", exact=True)
+        expect(choice).to_be_visible()
+        page.route("**/api/words", lambda route: route.abort("namenotresolved"))
+        choice.click()
+        expect(page.get_by_test_id("waiting-words")).to_have_text("Waiting to send: Straße")
+        choice.click()
+        expect(page.get_by_test_id("waiting-words")).to_have_text("Waiting to send: Straße")
+        page.get_by_test_id("lang-en").click()
+        _bring_server_back(page)
+        expect(page.get_by_test_id("waiting-words")).to_have_count(0, timeout=RECONNECT_TIMEOUT_MS)
+        page.get_by_test_id("lang-de").click()
+        page.get_by_role("tab", name="Straße", exact=True).click()
+        expect(page.locator(".notice-text")).to_have_text(
+            "“Straße” — the model does not vouch for this word."
+        )
+        expect(page.locator(".choice")).to_have_count(0)
+        assert lookups == [("Strase", "de")]
+        assert _articles(app) == 2

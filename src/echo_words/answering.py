@@ -51,6 +51,9 @@ UPDATE_INTERVAL_SECONDS = 0.5
 logger = logging.getLogger(__name__)
 
 
+type ChoiceLookup = Callable[[str, Language], Awaitable[list[str]]]
+
+
 class Clock(Protocol):
     def __call__(self) -> float: ...
 
@@ -90,6 +93,7 @@ class Answering:
         anki: CardStore | None,
         record: Callable[[Job], Recordings],
         absent_from_references: Callable[[str, Language], Awaitable[tuple[bool, str | None]]],
+        choices: ChoiceLookup | None,
         router: LanguageRouter,
         is_current: Callable[[Job], bool],
         paid_refusal: PaidRefusal,
@@ -104,6 +108,7 @@ class Answering:
         self._anki = anki
         self._record = record
         self._absent_from_references = absent_from_references
+        self._choices = choices
         self._router = router
         self._is_current = is_current
         self._paid_refusal = paid_refusal
@@ -156,6 +161,11 @@ class Answering:
             audio = self._playable(job, run.parsed, stored, audio)
             if stored.status == UNATTESTED_STATUS:
                 run.withhold()
+                if job.typed and job.kind == "submit" and self._choices is not None:
+                    choices = await self._choices(job.word, job.language)
+                    if not self._is_current(job):
+                        return None
+                    entry.answer.word_choices = choices
             await self._describe(job, entry, run, route, stored, audio)
             await self._finish(entry, run, stored)
         finally:

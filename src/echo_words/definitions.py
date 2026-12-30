@@ -1,4 +1,4 @@
-"""The small subset of English Wiktionary definitions we can interpret."""
+"""The small subset of Wiktionary definitions we can interpret."""
 
 import re
 import unicodedata
@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from echo_words.languages import Language
+from echo_words.scripts import other_script
 from echo_words.wording import MAX_WORD_LENGTH, validate_word
 
 SECTIONS = {"de": "German", "en": "English", "sr": "Serbo-Croatian"}
@@ -163,3 +164,26 @@ def read_definitions(title: str, revision: int, text: str, language: Language) -
     if sense.target and UNKNOWN in senses:
         return UNKNOWN
     return replace(sense, title=title, revision=revision)
+
+
+def read_serbian_noun(title: str, revision: int, text: str, language: Language) -> Evidence:
+    # The Serbian edition also has Latin cross-references. Require the Cyrillic
+    # entry itself and a definition, not just the link to its other spelling.
+    latin = other_script(title, language)
+    heading = (
+        f"== {title} ([[Викиречник:Српски|српски]], [[Викиречник:Latinica|lat.]] [[{latin}]])) =="
+    )
+    lines = text.split("\n", 9)
+    minimum_lines = 9
+    if (
+        len(lines) >= minimum_lines
+        and lines[:4] == [f"'''{title}'''", heading, "", "=== Именица ==="]
+        and re.fullmatch(r"\{\{српски-именица\|род=[мжс]}}", lines[4])
+        and lines[5:7] == ["", "{{Значење|"]
+        and re.fullmatch(
+            r"# [А-Яа-яЉЊЏЂЈЋљњџђјћ][^{}<>\[\]]+", _TRAILING_REFERENCE.sub("", lines[7])
+        )
+        and lines[8] == "}}"
+    ):
+        return Evidence("headword", title, revision)
+    return UNKNOWN

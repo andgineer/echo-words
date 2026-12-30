@@ -1,9 +1,10 @@
 # Help the learner find a word after a refusal
 
-**Open · step 2 is measuring the proposed morphology exception.** The
-operator requested a fresh free-pool tier. The live refusal rule and
-production prompts remain unchanged. No search provider has been selected
-and no contextual model request has been measured.
+**Open · next is the step 4 provider evaluation.** Dictionary choices
+are available after a refusal. Automatic morphology rescue remains
+experimental after the [fresh review](../decision-llm-backend.md#dictionary-confirmation-of-refused-forms--2026-12-30).
+The live refusal rule and production prompts remain unchanged. No search
+provider has been selected and no contextual model request has been measured.
 
 A learner may know only what a word sounded like. Give them a way to find it
 inside Echo Words. Recover a documented inflection, offer likely spellings as
@@ -31,12 +32,12 @@ A declared correction gets a separate check. A missing judgement alone
 cannot cause this refusal. The dictionary warning checks the headword after
 a note is stored. It never sees a refused submission. Keep that warning.
 
-Before wiring recovery into the app, settle two decisions with the operator.
+The following decisions remain with the operator.
 
 - Allow an explicit dictionary relationship between the submitted form and
   the exact analysed lemma to overrule a negative judgement for a valid
-  morphology article. If declined, offer the verified lemma as a link and
-  leave the automatic-card requirement for “Wähl” open.
+  morphology article. Keep the automatic-card requirement for “Wähl” open
+  while the verified lemma is available as a link.
 - Choose a search provider, how search is enabled, request limits and cost.
   A refinement can yield new headwords to verify and search for. Never
   forward entire context submissions, history or Anki data to search.
@@ -209,13 +210,11 @@ dictionary check of that recorded refusal on 30 December 2026 took 324 ms
 locally, one request to confirm `Wähl` → `wählen` at revision 86954046.
 This is one observation, separate from the fresh model sample.
 
-Use `experiments/.bench-morphology/` for the full free tier with unchanged
-prompts. Resume incomplete articles and judgements only. Include the
-derived taps and correction checks. After checking availability, run
-`run-recovery --tier full --resume` on that directory before `report`.
-Reporting replays the saved evidence offline. Record the fresh review and
-promotion decision in [the LLM decision](../decision-llm-backend.md#german-short-imperatives)
-before wiring the candidate into the live path.
+The full free tier in `experiments/.bench-morphology/` and its
+[independent review](../decision-llm-backend.md#dictionary-confirmation-of-refused-forms--2026-12-30)
+are complete. The four judgements were positive. No refusal exercised the
+candidate, and the `Wähl` example used a spurious reflexive pronoun. Keep
+the rule experimental. The following work depends on a promotion decision.
 
 - In `answering.py`, after language routing, handle an otherwise refused
   typed single word whether the pool or a paid model supplied the article.
@@ -242,40 +241,11 @@ before wiring the candidate into the live path.
 
 ### 3. Offer spelling choices within the refused entry
 
-- Start with an explicit correction if available. Otherwise run the fuzzy
-  query above. The probe kept alphabetic same-script titles, excluded the
-  submitted spelling and allowed one case-insensitive Damerau–Levenshtein
-  edit including adjacent swaps. For Serbian words of at least six letters,
-  it also allowed two edits if removing accents left at most one. Sort by
-  Serbian accent-insensitive distance, literal distance, then provider order.
-  Compare **both** Serbian scripts through Latin for ranking, deduplicate
-  equivalents and display the original script. Test the Cyrillic miss above
-  before claiming this extension works. Keep very short noisy queries out
-  until measured.
-- Batch-check candidate definitions. Exclude misspelling-only pages,
-  wrong-language results and unsupported interpretations. Show up to three
-  distinct credible choices even if only one survives. Add a short gloss
-  only when reliably available in the learner's target language. Avoid
-  per-candidate model calls. Never call an inflection a spelling mistake
-  just because the lemma differs.
-- Carry choices through the entry, final events and reload. In
-  `EntryNotices.vue` provide accessible localized links separate from the
-  existing replace-card control. Preserve reverse lookup. A tap opens a
-  fresh normal entry in the original language and preserves lookup-only
-  versus add-card intent. Keep the choices available. No selection means
-  no note or playable audio. Never replace an existing note or recursively
-  start another recovery. Handle repeat taps, deletion and expiration.
-- Test dictionary ranking independently of the article and judge. Capture
-  and pin raw title lists before filtering, including both scripts for
-  `звиздовки`. The table records outputs only. Require the intended target
-  in the first three for each known typo and for `zvizdovki`. Preserve both
-  plausible alternatives for `мозда` and `Strase` in the ranking test.
-- Test the actual entry flow separately. The recorded `мозда` article
-  corrects it to `можда` and the second judgement accepts it. Replay that
-  case independently of a forced refusal that reaches the choice list.
-  Browser-test both scripts, keyboard selection, reconnect, changed tabs,
-  an unsuccessful selection and no accidental writes to Anki. Capture
-  refreshed screenshots after UI changes.
+[Dictionary choices](../decision-answer-shape.md#dictionary-choices-after-a-refusal)
+are available in the original refused entry. The [entry lifecycle](../decision-entry-lifecycle.md#a-refusal-can-lead-to-a-new-entry)
+keeps the selected word separate. Replay the ranking, verified words and
+recorded corrections with `uv run pytest tests/test_dictionary.py`.
+Browser coverage includes both scripts, reconnect, offline retry and expiry.
 
 ### 4. Evaluate independent web search before choosing a service
 

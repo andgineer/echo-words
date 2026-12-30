@@ -27,6 +27,8 @@ export default {
   "add.unattested":
     "«{word}» — модель не подтверждает такое слово. Карточка не создана.",
   "add.unattestedLookup": "«{word}» — модель не подтверждает такое слово.",
+  "add.choiceCard": "Разобрать и добавить карточку, если слово подтвердится",
+  "add.choiceLookup": "Разобрать без карточки",
   "add.cardedInstead":
     "«{word}» похоже на опечатку, поэтому карточка создана для «{carded}».",
   "add.analysedInstead": "Это «{shown}», а не набранное вами «{word}».",

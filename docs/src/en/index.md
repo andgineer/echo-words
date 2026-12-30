@@ -103,6 +103,16 @@ It keeps **no database**: your Anki collection is the only thing it stores.
 </tr>
 </table>
 
+## When the model cannot confirm a word
+
+For English, German and Serbian, echo-words checks Wiktionary for up to
+three words you can try. For example, `Strase` can lead to `Straße` (street)
+or `Strafe` (punishment). Select a word to open a new entry. If you started
+with `?`, the new entry stays lookup-only. You can return to the original
+word to try another choice.
+
+<img src="images/screenshots/word-choices.png" width="320" alt="The refused word Strase with choices Straße and Strafe"/>
+
 ## Under the hood
 
 **Getting a complete answer from a changing model pool.** Free LLM providers vary

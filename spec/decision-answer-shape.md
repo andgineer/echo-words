@@ -409,10 +409,46 @@ succeeded in 184–583 ms, median 222 ms. A two-second total budget leaves
 room for a second query to check a correction in this sample.
 
 The [abridged revisions](../tests/data/wiktionary.json) credit the English
-Wiktionary contributors, link each revision and carry the
+and Serbian Wiktionary contributors, link each revision and carry the
 [CC BY-SA 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/)
 under the [Wikimedia reuse terms](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#7._Licensing_of_Content).
 The check retains the result and its source without storing the page text.
+
+### Dictionary choices after a refusal
+
+The search starts from the original typed word in its selected language.
+No withheld analysis, conversation or context is shared. A single explicit
+correction or lemma takes priority and its definition is checked independently.
+Otherwise a word of at least five letters can use the first ten fuzzy title
+matches on the source language's Wiktionary. Shorter fuzzy searches have
+no supporting measurement. Choices require a headword definition in the right
+language on English Wiktionary. For Serbian nouns, the Serbian edition also
+supplies evidence where the English edition lacks it. The
+[bird entry](https://sr.wiktionary.org/w/index.php?oldid=251662) supports
+`звиждовка` as a choice for `звиздовки` without confirming that inflection.
+These checks establish a headword, with no reliable short explanation in the
+learner's target language. The links therefore carry only the words.
+
+Keep neighbours one edit away, including adjacent swaps. Compare both
+Serbian scripts through Latin. From six letters, two edits are allowed in
+Serbian if ignoring accents leaves at most one. Order by accent-insensitive
+distance for Serbian, then literal distance and dictionary order. Exclude the
+submission itself and merge equivalent titles. Check the remaining words in
+batches and offer the first three with evidence. The two-second budget covers
+all dictionary requests together.
+
+On 30 December 2026, [unfiltered title lists](../tests/data/wiktionary_titles.json)
+ranked the intended word first on all six registered typos, four spellings of
+`sveštenik` and both scripts of `zvizdovki`. A local live check with fresh
+caches retained all twelve after verification. `мозда` also offered `мода`
+and `Strase` also offered `Strafe`. The misspelling-only page `definatly`
+dropped out. Both scripts of `prioratska`, plus `змркалица`, `Löffelangst`
+and `blorptium`, offered nothing. All four German imperative probes linked
+to their lemmas. These 21 checks took 511–1,401 ms each, median 764 ms,
+with 56 public dictionary requests in total, two to four per word, and no
+model calls. This sample measures the dictionary alone. In the
+[recorded correction](../tests/data/mozda_recorded.json), the second
+judgement accepts `можда` and the normal note proceeds without this search.
 
 ### The verdict gate is read as it stands, never re-labelled to pass
 

@@ -55,6 +55,7 @@ BLANK = {
     "detail_model": None,
     "paid_answer_available": False,
     "reverse_offered": False,
+    "word_choices": [],
     "foreign_language": None,
 }
 
@@ -89,6 +90,7 @@ ANSWERED = {
     "detail_model": None,
     "paid_answer_available": False,
     "reverse_offered": False,
+    "word_choices": [],
     "foreign_language": None,
 }
 
