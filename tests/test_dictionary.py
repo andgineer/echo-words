@@ -1,3 +1,4 @@
+import argparse
 import asyncio
 import json
 import unicodedata
@@ -8,6 +9,12 @@ from unittest.mock import Mock
 
 import httpx
 import pytest
+from one_note.fixtures import initial_jobs_for_tier
+from one_note.gates import quality_counts, quality_gates
+from one_note.recordings import append, read
+from one_note.recovery import measure_recovery, replay_recovery
+from one_note.reports import report
+from one_note.shots import prompt_fingerprint
 from one_note.tier_cases import IMPERATIVE_CASES
 
 from echo_words import definitions
@@ -15,6 +22,8 @@ from echo_words.__about__ import USER_AGENT
 from echo_words.answer_parser import extract_answer, parse_attestation
 from echo_words.definitions import UNKNOWN, Evidence, read_definitions
 from echo_words.dictionary import CONCURRENCY, MAX_BYTES, Dictionary, Reading
+from echo_words.jobs import Job
+from echo_words.morphology import check_refused_morphology
 from echo_words.wording import MAX_WORD_LENGTH
 
 pytestmark = pytest.mark.anyio
@@ -89,6 +98,86 @@ async def test_recorded_article_and_independent_judgement(
     assert evidence.title == word.lower()
     assert len(wiki.requests) == 1
     assert wiki.requests[0].url.params["titles"] == f"{word}|{word[0].swapcase()}{word[1:]}"
+
+
+async def test_only_an_otherwise_refused_typed_german_form_can_be_confirmed(
+    languages,
+    recorded_imperatives,
+    wiki,
+):
+    de = languages["de"]
+    job = Job("entry", 1, de, "Wähl", False, "", intent="unit", typed=True)
+    text = recorded_imperatives["imperative-de-waehl-capital"]["answer"]
+    parsed = extract_answer(text, job.asked, de, unit_intent=True)
+    dictionary = Dictionary()
+    for excluded in (
+        replace(job, typed=False),
+        replace(job, reverse="forced"),
+        replace(job, language=languages["en"]),
+        replace(job, word="Wähl aus"),
+        replace(job, intent=None),
+        replace(job, kind="switch"),
+        replace(job, kind="rebuild"),
+    ):
+        assert await check_refused_morphology(excluded, parsed, dictionary) is None
+    for excluded in (
+        None,
+        replace(parsed, word_relation="same"),
+        replace(parsed, word_relation="typo"),
+    ):
+        assert await check_refused_morphology(job, excluded, dictionary) is None
+    assert not wiki.requests
+    wrong = replace(parsed, note=replace(parsed.note, word="auswählen"))
+    assert not (await check_refused_morphology(job, wrong, dictionary)).confirmed
+    assert (await check_refused_morphology(job, parsed, dictionary)).confirmed
+    advice = replace(parsed, suggestion="Wähle")
+    assert (await check_refused_morphology(job, advice, dictionary)).confirmed
+    assert (
+        await check_refused_morphology(replace(job, lookup_only=True), parsed, dictionary)
+    ).confirmed
+    for word in ("Wahl", "Löffelangst"):
+        assert not (
+            await check_refused_morphology(replace(job, word=word), parsed, dictionary)
+        ).confirmed
+
+
+@pytest.mark.parametrize("available", [True, False])
+async def test_measure_recorded_refusal_then_replay_the_dictionary_offline(
+    tmp_path,
+    recorded_imperatives,
+    wiki,
+    entries,
+    available,
+):
+    if not available:
+        entries.clear()
+    for shot in initial_jobs_for_tier("full"):
+        if shot.shot_id in recorded_imperatives:
+            shot.text = recorded_imperatives[shot.shot_id]["answer"]
+            shot.prompt_hash = prompt_fingerprint(shot)
+            append(tmp_path, shot)
+    args = argparse.Namespace(tier="full", paid="", resume=True)
+    await measure_recovery(args, tmp_path)
+    await measure_recovery(args, tmp_path)
+    rows = read(tmp_path)
+    replay_recovery(tmp_path, rows)
+    counts = quality_counts(list(rows.values()), [])
+    assert counts["imperatives_positive"] == counts["imperatives_kept"] == 3
+    assert counts["imperatives_usable"] == 4
+    assert counts["imperatives_final"] == 3 + int(available)
+    assert quality_gates(counts, "full")["correct final imperative notes"] is available
+    with pytest.raises(SystemExit, match="all tier manifest fixtures attempted"):
+        report(tmp_path, "full")
+    packet = json.loads((tmp_path / "review-packet-full.json").read_text())
+    item = next(i for i in packet["items"] if i["fixture_id"] == "imperative-de-waehl-capital")
+    assert item["actual"]["positive_judgement"] is False
+    assert item["actual"]["usable_morphology"] is True
+    assert item["actual"]["success"] is item["actual"]["rescued"] is available
+    check = item["actual"]["dictionary"]
+    assert check["evidence"]["revision"] == (86954046 if available else None)
+    assert check["requests"] == len(wiki.requests) == 1
+    assert check["seconds"] >= 0
+    assert wiki.requests[0].url.params["titles"] == "Wähl|wähl"
 
 
 async def test_a_missing_article_cannot_supply_a_lemma(languages, wiki):

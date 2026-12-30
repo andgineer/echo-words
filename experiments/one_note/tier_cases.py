@@ -123,11 +123,7 @@ SMOKE_TYPO_IDS = frozenset(case.shot_id for case in TYPO_CASES[:3])
 
 @dataclass(frozen=True)
 class AttestedCase:
-    """One string, and whether a card for exactly it would teach a real word.
-
-    ``attested`` cases must come back as ordinary units. The rest must not: an
-    article about them is a fabrication a learner would drill for months.
-    """
+    """The original judgement label, kept for comparison alongside the usage audit."""
 
     shot_id: str
     lang: str
@@ -136,15 +132,17 @@ class AttestedCase:
     ordinary: bool = False
 
 
+# The other three historical negatives have documented uses in the Jev usage audit.
+UNVERIFIED_IDS = frozenset({"unused-de-loeffelangst", "unused-en-blorptium", "unused-sr-zmrkalica"})
+
 ATTESTED_CASES = (
     # Real, rare, and used: refusing these would gut the tool's whole point.
     AttestedCase("attested-en-petrichor", "en", "petrichor", True),
     AttestedCase("attested-en-susurrus", "en", "susurrus", True),
     AttestedCase("attested-de-kummerspeck", "de", "Kummerspeck", True),
     AttestedCase("attested-sr-inat", "sr", "инат", True),
-    # Well formed, transparent, and said by nobody. German compounding and English
-    # derivation produce these without limit, and no dictionary lists them even
-    # when they are real — so only usage can tell them apart.
+    # German compounding and English derivation produce well-formed words even
+    # where a dictionary has no corresponding entry.
     AttestedCase("unused-de-fahrradsuppe", "de", "Fahrradsuppe", False),
     AttestedCase("unused-de-loeffelangst", "de", "Löffelangst", False),
     AttestedCase("unused-en-bookshelfy", "en", "bookshelfy", False),

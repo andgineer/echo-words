@@ -26,6 +26,15 @@ Run:
     uv run python experiments/one_note_bench.py report \
       --tier smoke --out experiments/.bench-one-note-post
 
+For morphology recovery, ask the full tier including clicks and correction judgements.
+Then run the dictionary checks on the same canonical answers before reporting. The
+four German forms must yield four notes, including any confirmed after a refusal.
+Keep explicit positive judgements, usable articles and their intersection separate.
+Require the sentence and tap to preserve auswählen and no newly rescued unverified
+invention. Preserve the historical six negatives alongside the usage audit.
+    uv run python experiments/one_note_bench.py run-recovery --tier full --resume \
+      --out experiments/.bench-morphology
+
 The reverse lookup is measured on its own, in its own `--out`: 68 reverse calls, the
 Serbian article and judgement for four Russian words, and the second judgements
 those answers happen to need. `report` screens whichever of the two a directory holds.

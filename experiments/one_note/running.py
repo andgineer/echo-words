@@ -41,6 +41,7 @@ from one_note.recordings import (
     read_attempts,
     read_follow_up,
 )
+from one_note.recovery import measure_recovery
 from one_note.shots import (
     DEEP_TRANSLATION_KIND,
     Shot,
@@ -242,6 +243,7 @@ def _asking(*rounds: Round) -> Callable[[Namespace, Path], Awaitable[None]]:
 
 
 COMMANDS: dict[str, Callable[[Namespace, Path], Awaitable[None]]] = {
+    "run-recovery": measure_recovery,
     "run": _asking(Round("initial", tier_jobs)),
     "run-clicks": _asking(Round("clicks", _available_clicks)),
     "run-typed": _asking(

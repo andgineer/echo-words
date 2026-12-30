@@ -54,7 +54,9 @@ def _passing_quality_counts() -> dict[str, int]:
         "unit_intent_wrong_branch": 0,
         "attested_kept": 3,
         "unused_refused": 3,
-        "imperatives_kept": 4,
+        "imperatives_kept": 3,
+        "imperatives_final": 4,
+        "unverified_rescued": 0,
         "imperative_sentence": 1,
         "imperative_click": 1,
     }
@@ -73,7 +75,49 @@ def test_recorded_imperative_articles_are_cardable_but_one_judgement_refuses(rec
         assert rows[key].metrics["four_cards_ready"]
     counts = quality_counts(list(rows.values()), [])
     assert counts["imperatives_kept"] == 3
-    assert not quality_gates(counts, "full")["imperatives attested and carded"]
+    assert counts["imperatives_positive"] == 3
+    assert counts["imperatives_usable"] == 4
+    assert counts["imperatives_final"] == 3
+    assert not quality_gates(counts, "full")["correct final imperative notes"]
+
+
+def test_a_positive_judgement_survives_a_broken_article_only_in_its_own_count(
+    recorded_imperatives,
+):
+    key = "imperative-de-waehl"
+    article = next(row for row in imperative_shots() if row.shot_id == key)
+    judge = next(row for row in attestation_shots() if row.shot_id == attestation_id(key))
+    positive = score(replace(judge, text=recorded_imperatives[judge.shot_id]["answer"]))
+    text = recorded_imperatives[key]["answer"]
+    broken = score(replace(article, text=text.split("===CARD===")[0]))
+    for rows in ([positive], [positive, broken]):
+        counts = quality_counts(rows, [])
+        assert counts["imperatives_positive"] == 1
+        assert counts["imperatives_usable"] == 0
+        assert counts["imperatives_kept"] == 0
+        assert counts["imperatives_final"] == 0
+
+    foreign = score(
+        replace(
+            article, text=text.replace('"submission_language": "de"', '"submission_language": "fr"')
+        )
+    )
+    assert quality_counts([positive, foreign], [])["imperatives_final"] == 0
+    target = score(
+        replace(
+            article,
+            text=text.replace('"submission_language": "de"', '"submission_language": "target"'),
+        )
+    )
+    assert quality_counts([positive, target], [])["imperatives_final"] == 1
+
+
+def test_a_new_automatic_card_for_any_unverified_invention_blocks_promotion():
+    for key in ("unused-de-loeffelangst", "unused-en-blorptium", "unused-sr-zmrkalica"):
+        job = next(row for row in initial_jobs_for_tier("full") if row.shot_id == key)
+        job.metrics["rescued"] = True
+        counts = quality_counts([job], [])
+        assert not quality_gates(counts, "full")["no unverified invention rescued"]
 
 
 def test_imperatives_need_positive_evidence_and_a_card_under_the_uncorrected_lemma():
@@ -166,7 +210,7 @@ def test_quality_thresholds_fail_immediately_below_each_minimum():
         "expression_success",
         "attested_kept",
         "unused_refused",
-        "imperatives_kept",
+        "imperatives_final",
         "imperative_sentence",
         "imperative_click",
     )

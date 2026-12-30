@@ -1,10 +1,9 @@
 # Help the learner find a word after a refusal
 
-**Open · step 1 has an independent reader and offline replay.** Step 2 needs
-the operator's decision on the morphology exception and another free-pool
-tier. No recovery feature ships yet. The free-pool experiment on German
-imperatives failed. The production prompt remains unchanged. No search provider
-has been selected and no contextual model request has been measured.
+**Open · step 2 is measuring the proposed morphology exception.** The
+operator requested a fresh free-pool tier. The live refusal rule and
+production prompts remain unchanged. No search provider has been selected
+and no contextual model request has been measured.
 
 A learner may know only what a word sounded like. Give them a way to find it
 inside Echo Words. Recover a documented inflection, offer likely spellings as
@@ -203,6 +202,21 @@ Wiktionary content or there is a genuine availability or security risk.
 
 ### 2. Rescue confirmed morphology before withholding the article
 
+The candidate rule is available for benchmarking only. In the recorded
+replay, the three positive judgements and four usable articles would allow
+four notes with dictionary confirmation and three without. A separate live
+dictionary check of that recorded refusal on 30 December 2026 took 324 ms
+locally, one request to confirm `Wähl` → `wählen` at revision 86954046.
+This is one observation, separate from the fresh model sample.
+
+Use `experiments/.bench-morphology/` for the full free tier with unchanged
+prompts. Resume incomplete articles and judgements only. Include the
+derived taps and correction checks. After checking availability, run
+`run-recovery --tier full --resume` on that directory before `report`.
+Reporting replays the saved evidence offline. Record the fresh review and
+promotion decision in [the LLM decision](../decision-llm-backend.md#german-short-imperatives)
+before wiring the candidate into the live path.
+
 - In `answering.py`, after language routing, handle an otherwise refused
   typed single word whether the pool or a paid model supplied the article.
   Decide before storage and before discarding the parsed article.
@@ -322,8 +336,7 @@ Wiktionary content or there is a genuine availability or security risk.
 Before spending quota, register each changed model path and its controls
 in `experiments/one_note_bench.py`. Measure the actual routing policy,
 including any new paid path, under the repository's quota and stop rules.
-Keep paid results separate from the required free-pool tier. Another tier after the
-failed German experiment needs the operator's decision. Resume incomplete
+Keep paid results separate from the required free-pool tier. Resume incomplete
 calls only. Check provider availability first. A fresh agent must review
 every packet item and its actual headings, meanings, sources and proposed
 actions. Record the result in the relevant decision spec. No live external

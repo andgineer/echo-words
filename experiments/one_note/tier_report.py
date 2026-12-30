@@ -33,12 +33,14 @@ from one_note.gates import (
 )
 from one_note.metrics import judgement_refused
 from one_note.recordings import matches_canonical, read, read_arms
+from one_note.recovery import replay_recovery
 from one_note.shots import Shot, asks_for_unit
 from one_note.tier_cases import (
     ATTESTED_BY_ID,
     IMPERATIVE_CASES,
     IMPERATIVE_CLICK,
     NEIGHBOUR_BY_ID,
+    UNVERIFIED_IDS,
     NO_COMBINATION_SHOTS,
     clicks_for_tier,
 )
@@ -285,8 +287,13 @@ def _print_quality(
         ),
     )
     if tier == "full":
+        print("  imperative diagnostics out of four")
+        print(f"    explicit positive judgements {counts['imperatives_positive']}")
+        print(f"    usable morphology articles   {counts['imperatives_usable']}")
+        print(f"    both on the same input       {counts['imperatives_kept']}")
         quality_lines += (
-            ("imperatives attested and carded", counts["imperatives_kept"], len(IMPERATIVE_CASES), "== 4"),
+            ("correct final imperative notes", counts["imperatives_final"], len(IMPERATIVE_CASES), "== 4"),
+            ("no unverified invention rescued", counts["unverified_rescued"], len(UNVERIFIED_IDS), "== 0"),
             ("imperative in running text", counts["imperative_sentence"], 1, "== 1"),
             ("separated verb cards as auswählen", counts["imperative_click"], 1, "== 1"),
         )
@@ -475,6 +482,8 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
         report_arm(list(arm.values()), index, canonical_jobs)
 
     current = read(out, attempts)
+    if tier == "full":
+        replay_recovery(out, current)
     wanted_initial = initial_jobs_for_tier(tier)
     wanted_ids = {shot.shot_id for shot in wanted_initial}
     click_ids = {case.shot_id for case in clicks_for_tier(tier)}
@@ -496,6 +505,11 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
     print("Fresh-agent semantic review of the concrete review packet is mandatory before acceptance.")
     print("Record the prompt-bound review decision in a checked-in decision spec.\n")
     _print_availability(current_initial, wanted_ids, counts["usable_initial"], tier)
+    checks = [row.metrics["dictionary"] for row in current_initial if "dictionary" in row.metrics]
+    if (out / "morphology.json").exists() and tier == "full":
+        print(f"DICTIONARY — {len(checks)} checks, {sum(r['requests'] for r in checks)} requests, no API charge")
+        for check in checks:
+            print(f"  {check['submitted']} {check['seconds']}s  {check['evidence']}")
     _print_contracts(hard)
     _print_quality(counts, quality, tier, current_initial, wanted_initial)
     _print_diagnostics(current_initial, context_rows)

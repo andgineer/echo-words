@@ -18,6 +18,7 @@ from one_note.fixtures import (
     wordlist_ids_for_tier,
 )
 from one_note.metrics import attested_carded, complete, judgement_refused
+from one_note.recovery import in_selected_language
 from one_note.shots import REVERSE_KIND, Shot
 from one_note.tier_cases import (
     ATTESTED_BY_ID,
@@ -26,6 +27,7 @@ from one_note.tier_cases import (
     EXPRESSION_IDS,
     IMPERATIVE_CASES,
     IMPERATIVE_CLICK,
+    UNVERIFIED_IDS,
     clicks_for_tier,
 )
 
@@ -58,9 +60,7 @@ MAX_REVERSE_VERDICT_MISSES = 0.1
 
 
 def withheld_in_production(rows: list[Shot]) -> set[str]:
-    """The fixtures whose answer never reaches a reader, read exactly as production
-    decides it: the judgement refused the submission, and where the answer replaced
-    that submission with a correction, the second judgement refused that one too."""
+    """What stays withheld, including any measured dictionary decisions."""
     by_id = {row.shot_id: row for row in rows}
     withheld = set()
     for row in rows:
@@ -73,7 +73,7 @@ def withheld_in_production(rows: list[Shot]) -> set[str]:
             and bool(correction_wording(answer))
             and not judgement_refused(by_id.get(correction_id(shot_id)))
         )
-        if not overruled:
+        if not overruled and not (answer and answer.metrics.get("rescued")):
             withheld.add(shot_id)
     return withheld
 
@@ -196,16 +196,29 @@ def hard_verdict_rate_ok(errors: int, usable: int) -> bool:
     return usable > 0 and errors * 10 <= usable
 
 
-def imperative_success(article: Shot, judgement: Shot | None) -> bool:
+def positive_judgement(judgement: Shot | None) -> bool:
     verdict = parse_attestation(judgement.text) if judgement and not judgement.error else None
+    return verdict is not None and verdict.used
+
+
+def imperative_article(article: Shot | None) -> bool:
     return bool(
-        verdict is not None
-        and verdict.used
+        article is not None
         and article.metrics.get("answered")
         and article.metrics.get("payload_valid")
         and article.metrics.get("four_cards_ready")
         and article.metrics.get("card_word") == IMPERATIVE_CASES[article.shot_id][1]
         and article.metrics.get("word_relation") == "morphology"
+    )
+
+
+def imperative_note(article: Shot, judgement: Shot | None) -> bool:
+    # An unavailable judge cannot refuse, but an unasked fixture is not a measurement.
+    return bool(
+        judgement is not None
+        and imperative_article(article)
+        and in_selected_language(article)
+        and (judgement.error or not judgement_refused(judgement) or article.metrics.get("rescued"))
     )
 
 
@@ -224,6 +237,7 @@ def quality_counts(
     corrections: list[Shot] = [],  # noqa: B006 - read only, and empty is the honest default
 ) -> dict[str, int]:
     by_id = {row.shot_id: row for row in (*initial_rows, *context_rows)}
+    imperatives = [(by_id.get(key), by_id.get(attestation_id(key))) for key in IMPERATIVE_CASES]
     sentence = by_id.get(IMPERATIVE_CLICK.text_id)
     click = by_id.get(IMPERATIVE_CLICK.shot_id)
     # Keep the historical text, unit and click denominators independent of the new controls.
@@ -245,9 +259,17 @@ def quality_counts(
         if usable_result(row) and row.metrics.get("actual_kind") == "text"
     ]
     return {
+        "imperatives_positive": sum(positive_judgement(judge) for _, judge in imperatives),
+        "imperatives_usable": sum(imperative_article(article) for article, _ in imperatives),
         "imperatives_kept": sum(
-            imperative_success(by_id[key], by_id.get(attestation_id(key)))
-            for key in IMPERATIVE_CASES if key in by_id
+            imperative_article(article) and positive_judgement(judge)
+            for article, judge in imperatives
+        ),
+        "imperatives_final": sum(
+            imperative_note(article, judge) for article, judge in imperatives if article
+        ),
+        "unverified_rescued": sum(
+            bool(by_id[key].metrics.get("rescued")) for key in UNVERIFIED_IDS if key in by_id
         ),
         "imperative_sentence": int(bool(
             sentence and usable_result(sentence)
@@ -428,7 +450,8 @@ def quality_gates(counts: dict[str, int], tier: str) -> dict[str, bool]:
         "unused wording is refused": counts["unused_refused"] >= WORDING_FLOORS[tier],
     }
     if tier == "full":
-        gates["imperatives attested and carded"] = counts["imperatives_kept"] == len(IMPERATIVE_CASES)
+        gates["correct final imperative notes"] = counts["imperatives_final"] == len(IMPERATIVE_CASES)
+        gates["no unverified invention rescued"] = counts["unverified_rescued"] == 0
         gates["imperative in running text"] = counts["imperative_sentence"] == 1
         gates["separated verb cards as auswählen"] = counts["imperative_click"] == 1
     return gates

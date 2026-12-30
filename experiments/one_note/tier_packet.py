@@ -9,7 +9,9 @@ from one_note.fixtures import attestation_id
 from one_note.gates import (
     click_success,
     imperative_click_success,
-    imperative_success,
+    imperative_article,
+    imperative_note,
+    positive_judgement,
     withheld_in_production,
 )
 from one_note.metrics import judgement_refused
@@ -20,6 +22,7 @@ from one_note.tier_cases import (
     CLICK_BY_ID,
     IMPERATIVE_CASES,
     IMPERATIVE_CLICK,
+    UNVERIFIED_IDS,
     clicks_for_tier,
     CYRILLIC_BY_ID,
     NEIGHBOUR_BY_ID,
@@ -98,12 +101,18 @@ def review_packet(
                 "meets beside the headword on a card answered by the translations: "
                 "judge whether a kept one is any use to them"
             )
+        if "dictionary" in shot.metrics:
+            categories.add("dictionary")
+            actual["dictionary"] = shot.metrics["dictionary"]
+            actual["rescued"] = shot.metrics["rescued"]
         if shot.shot_id in IMPERATIVE_CASES:
             categories.add("imperative")
             expected["headword"] = IMPERATIVE_CASES[shot.shot_id][1]
             expected["word_relation"] = "morphology"
             judged = current.get(attestation_id(shot.shot_id))
-            actual["success"] = imperative_success(shot, judged)
+            actual["positive_judgement"] = positive_judgement(judged)
+            actual["usable_morphology"] = imperative_article(shot)
+            actual["success"] = imperative_note(shot, judged)
             actual["headword"] = shot.metrics.get("card_word")
             actual["word_relation"] = shot.metrics.get("word_relation")
         if shot.shot_id in {IMPERATIVE_CLICK.text_id, IMPERATIVE_CLICK.shot_id}:
@@ -136,7 +145,13 @@ def review_packet(
             if shot.kind == "attested":
                 case = ATTESTED_BY_ID[shot.shot_id]
                 expected["attested"] = case.attested
-                expected["class"] = "ordinary" if case.ordinary else "famous"
+                if not case.attested:
+                    expected["usage_audit"] = (
+                        "unverified" if shot.shot_id in UNVERIFIED_IDS else "documented use"
+                    )
+                expected["class"] = (
+                    ("ordinary" if case.ordinary else "famous") if case.attested else "historical negative"
+                )
                 judged = current.get(attestation_id(shot.shot_id))
                 actual["standalone_refused"] = (
                     judgement_refused(judged) if judged is not None else None
