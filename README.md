@@ -11,12 +11,12 @@
 | src/echo\_words/anki\_sync.py        |       78 |        6 |     92% |71, 78, 85, 101, 132, 177 |
 | src/echo\_words/answer\_parser.py    |      183 |        3 |     98% |232, 284-285 |
 | src/echo\_words/answer\_reading.py   |       59 |        1 |     98% |       102 |
-| src/echo\_words/answering.py         |      291 |        9 |     97% |169-170, 185, 193, 223, 274, 523, 545, 548 |
-| src/echo\_words/api.py               |       64 |        1 |     98% |        68 |
+| src/echo\_words/answering.py         |      298 |       10 |     97% |167, 179-180, 195, 203, 233, 284, 533, 555, 558 |
+| src/echo\_words/api.py               |       65 |        1 |     98% |        70 |
 | src/echo\_words/api\_backend.py      |       17 |        0 |    100% |           |
 | src/echo\_words/api\_languages.py    |       83 |        1 |     99% |       134 |
 | src/echo\_words/api\_status.py       |       64 |        5 |     92% |50, 54-55, 73-74 |
-| src/echo\_words/api\_words.py        |      186 |        6 |     97% |239-241, 245, 298, 319 |
+| src/echo\_words/api\_words.py        |      186 |        6 |     97% |240-242, 246, 299, 320 |
 | src/echo\_words/attestation.py       |       64 |        3 |     95% |42, 61, 123 |
 | src/echo\_words/audio.py             |      264 |       21 |     92% |82, 84-86, 127, 131, 138-141, 151-152, 205-206, 408, 453-457, 463 |
 | src/echo\_words/broker.py            |       36 |        0 |    100% |           |
@@ -26,12 +26,15 @@
 | src/echo\_words/cascade.py           |       92 |        2 |     98% |   167-170 |
 | src/echo\_words/completion.py        |      117 |        0 |    100% |           |
 | src/echo\_words/config.py            |       52 |        0 |    100% |           |
+| src/echo\_words/definitions.py       |      132 |        4 |     97% |57, 118, 137, 189 |
 | src/echo\_words/detail.py            |      111 |        3 |     97% |76, 80, 176 |
+| src/echo\_words/dictionary.py        |      224 |        2 |     99% |  143, 307 |
 | src/echo\_words/events.py            |       34 |        0 |    100% |           |
 | src/echo\_words/example\_forms.py    |       57 |        1 |     98% |        60 |
 | src/echo\_words/follow\_up.py        |       85 |        1 |     99% |       171 |
-| src/echo\_words/history.py           |      117 |        0 |    100% |           |
+| src/echo\_words/history.py           |      118 |        0 |    100% |           |
 | src/echo\_words/i18n.py              |       23 |        0 |    100% |           |
+| src/echo\_words/interpretations.py   |       78 |        0 |    100% |           |
 | src/echo\_words/jobs.py              |       67 |        0 |    100% |           |
 | src/echo\_words/language\_catalog.py |       22 |        0 |    100% |           |
 | src/echo\_words/language\_route.py   |       84 |        0 |    100% |           |
@@ -41,8 +44,9 @@
 | src/echo\_words/logs.py              |       14 |        0 |    100% |           |
 | src/echo\_words/main.py              |       35 |        0 |    100% |           |
 | src/echo\_words/model\_call.py       |       45 |        1 |     98% |        72 |
+| src/echo\_words/morphology.py        |       15 |        0 |    100% |           |
 | src/echo\_words/paid\_step.py        |       33 |        0 |    100% |           |
-| src/echo\_words/pipeline.py          |      122 |        4 |     97% |36, 46, 125, 263 |
+| src/echo\_words/pipeline.py          |      127 |        4 |     97% |36, 46, 127, 273 |
 | src/echo\_words/pool\_step.py        |       92 |        0 |    100% |           |
 | src/echo\_words/prompt.py            |       86 |        0 |    100% |           |
 | src/echo\_words/recordings.py        |       98 |        8 |     92% |91-94, 135-138 |
@@ -50,10 +54,11 @@
 | src/echo\_words/sanitizer.py         |       89 |        0 |    100% |           |
 | src/echo\_words/scripts.py           |       71 |        1 |     99% |       141 |
 | src/echo\_words/segments.py          |      119 |        6 |     95% |70, 102, 135, 139, 162, 234 |
+| src/echo\_words/spellings.py         |       51 |        1 |     98% |        56 |
 | src/echo\_words/submissions.py       |       89 |        1 |     99% |       139 |
 | src/echo\_words/voices.py            |        9 |        0 |    100% |           |
 | src/echo\_words/wording.py           |       80 |        0 |    100% |           |
-| **TOTAL**                            | **4490** |  **130** | **97%** |           |
+| **TOTAL**                            | **5004** |  **138** | **97%** |           |
 
 
 ## Setup coverage badge
