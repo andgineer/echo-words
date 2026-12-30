@@ -450,6 +450,55 @@ model calls. This sample measures the dictionary alone. In the
 [recorded correction](../tests/data/mozda_recorded.json), the second
 judgement accepts `можда` and the normal note proceeds without this search.
 
+### Web evidence after a refusal
+
+On 30 December 2026 two independent web indexes each added a plausible
+reading for **one of twelve** public inputs beyond the app's dictionary
+choices. Both found the same English title. Neither added a German or
+Serbian reading. Search remains off.
+
+The comparison ran the dictionary on each word with a fresh cache. It
+offered the bird lemma on four inputs and no choices on the other eight.
+Each index received the same twelve quoted spellings, plus the verified
+lemma in each script for the two unaccented bird queries. We inspected the
+first three results per query. To count, a source had to use the exact form
+in the selected language and support a reading the dictionary choices
+lacked. A title can suggest a possible reading without proving intent.
+We checked the linked sources for the counted readings by hand.
+
+| Language and input | Dictionary alone | [Mwmbl](https://mwmbl.org/) | [Wiby](https://wiby.me/) |
+| --- | --- | --- | --- |
+| Serbian `prioratska`, `приоратска` | None | No results | No results |
+| Serbian `zvizdovki`, `звиздовки` | `zviždovka`, `звиждовка` respectively | Only the Latin lemma search returned a [shared dictionary entry](https://sh.wiktionary.org/wiki/zvi%C5%BEdovka) | No results for forms or lemmas |
+| Serbian `zviždovki`, `звиждовки` | Same two choices by script | No results | No results |
+| English `Hamlet` | None | [Shakespeare's play and its protagonist](https://en.wikipedia.org/wiki/Hamlet) at rank 1 | [Play title](https://darkwing.uoregon.edu/~rbear/ren.htm) at rank 2, flanked by lowercase uses for a settlement |
+| German `Faust` | Headword, no choice | [Legendary character](https://en.wikipedia.org/wiki/Faust) in English | English snippets about software, the tragedy and a surname |
+| German `Bank` | Headword, no choice | English relatives such as [banking](https://www.nasa.gov/?p=949470) | Exact spelling in [English](https://calpaterson.com/bank-python.html). Neither index distinguishes a bench from a financial institution in German |
+| German `Gift` | Headword, no choice | [English verb](https://www.eff.org/neongift) | [English noun](http://www.railgamefans.com/rbp/giftfaq.htm). Neither supports German “poison” |
+| German `Löffelangst`, English `blorptium` | None | No results | No results |
+
+Both indexes missed [Serbian prose using the inflection](https://anarhisticka-biblioteka.net/library/petar-kropotkin-uzajamna-pomoc-faktor-evolucije).
+[Croatian usage](https://hrcak.srce.hr/en/file/136071#page=6) of `prioratska`
+leaves Serbian usage open. Empty results on the inventions cannot establish
+absence either. Quotation alone failed to exclude related spellings and
+false friends. The manual screen admitted no unsupported readings. This
+sample measures retrieval only, with no model or automatic acceptance.
+
+From the deployment host, each request used a fresh connection. Times
+include reading the response and exclude pacing. The dictionary alone
+took 419–1,331 ms per word locally, median 632.5 ms. These are separate
+measurements, with no end-to-end latency estimate.
+
+| Index | Deployment host, first pass | Added readings | Search spend per added entry |
+| --- | --- | ---: | ---: |
+| Mwmbl anonymous | 14/14 responses, 63–202 ms, median 85.5 ms | 1 | $0 |
+| Wiby | 14/14 responses, 403–604 ms, median 440 ms | 1 | $0 |
+| Marginalia public test access | HTTP 429 after 237 ms on `prioratska`, stopped | Unknown | Unknown |
+
+The first pass recorded only timings and result counts for Wiby.
+We repeated the four nonempty searches to read their results, bringing
+its total to 18 requests. No index received learner context.
+
 ### The verdict gate is read as it stands, never re-labelled to pass
 
 Some counted hard errors card exactly the extraction their own fixture registers

@@ -1,6 +1,6 @@
 # Help the learner find a word after a refusal
 
-**Open · next is the step 4 provider evaluation.** Dictionary choices
+**Open · search evaluated, operator decision pending.** Dictionary choices
 are available after a refusal. Automatic morphology rescue remains
 experimental after the [fresh review](../decision-llm-backend.md#dictionary-confirmation-of-refused-forms--2026-12-30).
 The live refusal rule and production prompts remain unchanged. No search
@@ -249,24 +249,42 @@ Browser coverage includes both scripts, reconnect, offline retry and expiry.
 
 ### 4. Evaluate independent web search before choosing a service
 
-- Compare candidate search APIs against dictionary-only evidence on a
-  fixed, public set. Include `prioratska`, both scripts of the bird example,
-  titles, ambiguous inputs, multilingual false friends and inventions.
-  Check availability from the deployment region, attribution and storage
-  terms, privacy, request limits, latency, cost per recovered entry and
-  free allowance. Ask before spending on a search API. No service is committed yet.
-- Use quoted spellings, validated related lemmas and script variants only.
-  Limit queries and results per entry. Record whether a source actually
-  uses the form, which language it supports, whether it helps distinguish
-  meanings and whether it adds anything over the dictionary. Compare with
-  and without search on the same cases. A result count or empty search
-  cannot settle validity. Do not confuse Croatian evidence with Serbian.
-- Recommend a provider only if it adds substantiated readings without
-  introducing confident false ones and fits the agreed budget. Record the
-  comparison, source links, fallback and operator decision. Keep the
-  adapter separate from llmbroker. No new application database. Wire any
-  configuration through normal deployment tooling and document secrets
-  by name only.
+**Recommendation, 30 December 2026.** Keep web search off for step 5.
+The [twelve public cases and deployment timings](../decision-answer-shape.md#web-evidence-after-a-refusal)
+show a gain only for `Hamlet`. Neither index found even the documented
+Serbian bird inflection. The operator has yet to decide whether to proceed
+without search or authorize further evaluation. The comparison needed
+no signup, personal API key, spending or integration.
+
+- [Mwmbl](https://developer.mwmbl.org/) advertises anonymous trials at
+  1,000 requests per IP per month and one per second. Its
+  [terms](https://developer.mwmbl.org/terms/) also mention registration,
+  so clarify ongoing anonymous use before adoption. A free account allows
+  2,000 per month at five per second. At the optional $5 per thousand
+  overage rate, 14 metered requests for one added reading would cost $0.07.
+  The [privacy policy](https://developer.mwmbl.org/privacy/) rules out query
+  retention and keeps IPs in memory. Service attribution is optional, but
+  the results carry [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+  and original owners' rights. Preserve credits and licence on shared
+  material, mark changes and share adaptations alike for noncommercial use.
+- [Wiby](https://wiby.me/json/) requires a link to [Wiby](https://wiby.me/)
+  beside results. Its API terms list no price, guaranteed free quota, rate
+  limit or explicit storage permission. Its [privacy policy](https://wiby.me/about/pp.html)
+  allows up to 48 hours of raw access logs.
+- [Marginalia](https://about.marginalia-search.com/article/api/) warns
+  of frequent rate limits on shared test access. A free individual key
+  requires email and carries CC BY-NC-SA 4.0. No numerical free allowance
+  or separate storage terms are stated there. The [site policy](https://about.marginalia-search.com/article/privacy/)
+  gives 24 hours for access logs. API-specific retention is unclear.
+
+For another comparison use the same public cases. Allow one quoted spelling
+and at most one quoted verified lemma or script variant, up to three
+results each. Check exact usage and language by hand. Ask before spending.
+Leave the dictionary choices, editing and any local refinement available
+when search is disabled, inconclusive, unavailable or over quota. Avoid
+saving snippets in history without reuse rights. Any approved adapter
+stays separate from llmbroker and uses the normal deployment tooling,
+no new database and documentation naming secrets only.
 
 ### 5. Explain unresolved words and accept optional context
 
