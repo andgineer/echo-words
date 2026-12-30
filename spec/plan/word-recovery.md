@@ -172,6 +172,12 @@ only. Keep the two-second budget for the
 whole check, including a proposed correction, and measure the integrated
 delay in step 2.
 
+The operator approved a narrow scope for this dictionary parser. Support
+only a small subset of Wiktionary markup and return unknown for structures
+the reader cannot interpret. Keep parsing safe and bounded. Further parser
+findings block this step only when a failure is demonstrated on real
+Wiktionary content or there is a genuine availability or security risk.
+
 - Keep the warning in `lexicon.py` independent. Add a bounded async lookup
   for the submitted word. Use [revision content](https://www.mediawiki.org/wiki/API:Revisions)
   with revision IDs and main slots. Batch exact and initial-case variants,

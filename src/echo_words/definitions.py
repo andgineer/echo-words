@@ -18,12 +18,14 @@ _FORM = re.compile(
 )
 _ERROR = re.compile(r"\{\{misspelling of\|(de|sh|en)\|([^|{}]+)}}\.?")
 _LABEL = re.compile(r"\{\{lb\|(de|sh|en)\|([^{}]+)}} ")
-_GLOSS = re.compile(r"(?:[Tt]o (?:be |\(\[\[[^\[\]{}]+]]\) )?)?\[\[[^\[\]{}]+]]")
+_WORDS = r"[A-Za-z]+(?: [A-Za-z]+)*"
+_LINK = rf"\[\[{_WORDS}(?:\|{_WORDS})?]]"
+_GLOSS = re.compile(rf"(?:[Tt]o (?:be |\({_LINK}\) )?)?{_LINK}")
 # Stop each inline reference at the next tag so malformed starts cannot rescan the line.
 _REFERENCE = r"[^<>\n]*(?:/>|>[^<\n]*</ref>)"
 _TRAILING_REFERENCE = re.compile(r"<ref\b" + _REFERENCE + r"\Z", re.IGNORECASE)
 _HIDDEN = re.compile(
-    r"<(?:nowiki|pre|syntaxhighlight|code|gallery|math|includeonly)\b"
+    r"<(?:nowiki|pre|syntaxhighlight|source|code|gallery|math|includeonly)\b"
     r"|<ref\b(?!" + _REFERENCE + r")",
     re.IGNORECASE,
 )
@@ -81,17 +83,36 @@ def _sense(line: str, head: str, pos: str, language: Language) -> Evidence:
     return UNKNOWN
 
 
+def _without_comments(text: str) -> str:
+    # Scan delimiters once. Searching for an end at each unmatched start is quadratic.
+    parts = []
+    start = 0
+    inside = False
+    for marker in re.finditer(r"<!--|-->", text):
+        if marker[0] == "<!--":
+            if inside:
+                return ""
+            parts.append(text[start : marker.start()])
+            inside = True
+        else:
+            if not inside:
+                return ""
+            start = marker.end()
+            inside = False
+    parts.append(text[start:])
+    return "" if inside else "".join(parts)
+
+
 def _visible_lines(text: str) -> list[str]:
-    if text.count("<!--") != text.count("-->") or _HIDDEN.search(text):
-        return []
-    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
-    if "<!--" in text or text.lstrip().lower().startswith("#redirect"):
+    text = _without_comments(text)
+    if "<!--" in text or _HIDDEN.search(text) or text.lstrip().lower().startswith("#redirect"):
         return []
 
     # Skip multiline templates. An unclosed one could conceal another definition.
     lines = []
     depth = 0
-    for line in text.splitlines():
+    # Only LF starts a wiki line, including inside reference markup.
+    for line in text.split("\n"):
         nested = depth
         depth += line.count("{{") - line.count("}}")
         if depth < 0:

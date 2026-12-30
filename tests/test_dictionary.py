@@ -267,6 +267,8 @@ async def test_unreadable_competing_spelling_prevents_a_correction_lookup(langua
         lambda s: "<nowiki>\n" + s + "\n</nowiki>",
         lambda s: "<includeonly>\n" + s + "\n</includeonly>",
         lambda s: "<ref>\n" + s + "\n</ref>",
+        lambda s: "<ref>\u2028" + s.replace("\n", "\u2028") + "\u2028</ref>",
+        lambda s: '<source lang="text">\n' + s + "\n</source>",
         lambda s: "{{unsupported|\n" + s + "\n}}",
         lambda s: s[:-1],
     ],
@@ -274,6 +276,30 @@ async def test_unreadable_competing_spelling_prevents_a_correction_lookup(langua
 async def test_only_an_explicit_definition_confirms_a_form(languages, wiki, entries, transform):
     entries["wähl"]["content"] = transform(entries["wähl"]["content"])
     assert await Dictionary().lookup("Wähl", languages["de"]) == Reading()
+
+
+@pytest.mark.parametrize(
+    "markers",
+    ["-->" * 16_000 + "<!--" * 16_000, "-->\n<!--<!-- -->", "<!--", "<!--<!-- -->-->"],
+    ids=["reversed", "stray-end", "unclosed", "nested"],
+)
+def test_misordered_comment_markers_are_rejected(languages, entries, markers):
+    entry = entries["wähl"]
+    text = markers + "\n" + entry["content"]
+    assert read_definitions("wähl", entry["revision"], text, languages["de"]) == UNKNOWN
+
+
+def test_visible_form_survives_comments(languages, entries):
+    entry = entries["wähl"]
+    text = "<!--\n==English==\n-->\n" + entry["content"] + "<!-- 14th c. -->"
+    assert read_definitions("wähl", entry["revision"], text, languages["de"]).links_to("wählen")
+
+
+@pytest.mark.parametrize("link", ["Category:German nouns", "File:Wahl.jpg|choice"])
+def test_namespace_links_are_not_glosses(languages, entries, link):
+    entry = entries["Wahl"]
+    text = entry["content"].split("#")[0] + f"# [[{link}]]"
+    assert read_definitions("Wahl", entry["revision"], text, languages["de"]) == UNKNOWN
 
 
 def test_repeated_unclosed_reference_tags_cannot_share_one_terminator(languages, entries):
