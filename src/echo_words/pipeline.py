@@ -207,6 +207,10 @@ class WordPipeline:
             ),
         )
         accepted = entry.public()
+        # A retry after a lost POST receipt still has to behave like a tap.
+        # Typed single words also have unit intent, but must remain typed.
+        if kind == "submit" and not typed and intent == "unit":
+            accepted["requested_shape"] = intent
         if request_id is not None:
             accepted["request_id"] = str(request_id)
         await self.events.publish("accepted", accepted)

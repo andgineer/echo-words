@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { X } from "lucide-vue-next";
 import { apiRequest } from "../api/_request.js";
-import { applyReceipt, upsertEntry } from "../composables/useEntries.js";
+import { applyReceipt, missedChoice, upsertEntry } from "../composables/useEntries.js";
 import { useEventStream } from "../composables/useEventStream.js";
 import { useLanguage } from "../composables/useLanguage.js";
 import { useI18n } from "../i18n/index.js";
@@ -29,6 +29,7 @@ const { t } = useI18n();
 const { languages, selected, loadLanguages } = useLanguage();
 const {
   entries,
+  recover,
   start: startEventStream,
   stop: stopEventStream,
 } = useEventStream({ onMoved: followMoved });
@@ -84,6 +85,7 @@ function pasteWord(event) {
 }
 
 watch([draft, selected], clearHint);
+watch(missedChoice, (entryId) => recover(entryId), { flush: "sync" });
 
 // A hint that the word is saved for later is stale once no word is left waiting.
 watch(
@@ -225,7 +227,8 @@ async function chooseWord(entry, word) {
   // A remount can still await the original send. After a reload only the ID
   // survives, so a retry before either acknowledgement must reuse it.
   const requests = entry.choiceRequests ?? {};
-  const requestId = Object.hasOwn(requests, word) ? requests[word] : createRequestId();
+  const resending = Object.hasOwn(requests, word);
+  const requestId = resending ? requests[word] : createRequestId();
   if (choicesInFlight.has(requestId)) return;
   choicesInFlight.add(requestId);
   try {
@@ -236,6 +239,7 @@ async function chooseWord(entry, word) {
       lookupOnly: !!entry.lookup_only,
       choiceFrom,
       requestId,
+      resending,
     });
   } finally {
     choicesInFlight.delete(requestId);
@@ -270,6 +274,7 @@ async function sendWord(
     typed = false,
     choiceFrom = null,
     requestId = null,
+    resending = false,
   } = {},
 ) {
   busy.value = true;
@@ -305,7 +310,7 @@ async function sendWord(
         ...(choiceFrom ? { choiceFrom, request_id: body.request_id } : {}),
         requested_shape: shape,
         requested_reverse: receipt.reverse ?? null,
-      });
+      }, { resending });
     });
     selectNewest(lang, accepted.entry_id);
     // A move read before this reply found the tab still showing the word picked before

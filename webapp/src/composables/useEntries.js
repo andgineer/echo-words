@@ -5,6 +5,7 @@ export const MAX_ENTRIES = 50;
 const HISTORY_KEY = "history";
 const cached = readCache(HISTORY_KEY)?.data;
 
+export const missedChoice = ref(null);
 export const entries = ref(Array.isArray(cached) ? cached : []);
 
 export function restoreEntries() {
@@ -45,7 +46,7 @@ export function upsertEntry({ request_id, ...entry }, { newest = false } = {}) {
 // A receipt can be read after the events it would overwrite. Once a reverse lookup has
 // renamed the entry, or its answer moved it to another tab, what was submitted is no
 // longer what the entry is.
-export function applyReceipt(receipt) {
+export function applyReceipt(receipt, { resending = false } = {}) {
   const known = entries.value.find((entry) => entry.entry_id === receipt.entry_id);
   const fields = { ...receipt };
   if (known?.typed_word) {
@@ -58,6 +59,9 @@ export function applyReceipt(receipt) {
     delete fields.language;
   }
   upsertEntry(known ? fields : { ...fields, status: "pending" }, { newest: true });
+  // A reused request ID can name an entry that finished before this stream
+  // opened. The server returns its receipt without repeating the events.
+  if (resending && receipt.choiceFrom && !known) missedChoice.value = receipt.entry_id;
 }
 
 // Each language is bounded on its own, so a busy one never empties another's rail.

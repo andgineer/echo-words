@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 import pytest
 from e2e_app import Gate, answer, live_app, wait_for_server_entry
 from fakes import FakeDirectClient, FakeHandle
+from llmbroker import LLMTimeoutError
 from playwright.sync_api import Page, expect
 
 from echo_words.anki_store import AnkiStore
@@ -498,16 +499,7 @@ def test_reopening_words_before_a_choice_receipt_keeps_one_pending_selection(
         type_word(page, "Strase")
         choice = page.get_by_role("button", name="Straße", exact=True)
         expect(choice).to_be_visible()
-        page.evaluate("""() => {
-            const send = window.fetch;
-            window.fetch = async (...args) => {
-                const response = await send(...args);
-                if (args[0] === "/api/words" && !window.releaseReceipt) {
-                    await new Promise(resolve => { window.releaseReceipt = resolve; });
-                }
-                return response;
-            };
-        }""")
+        hold_receipt(page)
         sent = []
 
         def record_submission(request):
@@ -542,3 +534,143 @@ def test_reopening_words_before_a_choice_receipt_keeps_one_pending_selection(
         expect(page.locator(RAIL)).to_have_text(["Straße", "Straße", "Strase"])
         assert len(sent) == 2
         assert sent[0]["request_id"] != sent[1]["request_id"]
+
+
+def hold_receipt(page: Page, *, before_send: bool = False) -> None:
+    page.evaluate(
+        """beforeSend => {
+        const send = window.fetch;
+        window.fetch = async (...args) => {
+            if (args[0] !== "/api/words" || window.releaseReceipt) return send(...args);
+            if (beforeSend) await new Promise(resolve => { window.releaseSend = resolve; });
+            const response = await send(...args);
+            await new Promise(resolve => { window.releaseReceipt = resolve; });
+            return response;
+        };
+    }""",
+        before_send,
+    )
+
+
+def observe_stream(page: Page) -> None:
+    page.add_init_script("""window.EventSource = class extends EventSource {
+        constructor(...args) {
+            super(...args);
+            this.addEventListener('open', () => { window.streamOpen = true; });
+        }
+    };""")
+
+
+@pytest.mark.parametrize("queued", [False, True])
+def test_resending_a_choice_after_missing_both_receipt_and_events_recovers_its_answer(
+    page, settings, monkeypatch, queued
+):
+    async def choices(word, language):
+        return ["Straße"]
+
+    with live_app(
+        settings,
+        monkeypatch,
+        choices=choices,
+        handles=[
+            FakeHandle([answer("refused", "Strase")]),
+            FakeHandle([answer("the selected word", "Straße")]),
+        ],
+        attestations=[REFUSED, VOUCHED],
+    ) as app:
+        page.goto(app.url)
+        page.get_by_test_id("lang-de").click()
+        type_word(page, "Strase")
+        choice = page.get_by_role("button", name="Straße", exact=True)
+        expect(choice).to_be_visible()
+        hold_receipt(page, before_send=True)
+        choice.click()
+        page.wait_for_function("!!window.releaseSend")
+        page.get_by_test_id("nav-status").click()
+        expect(page.locator("#word")).to_have_count(0)
+        with page.expect_request("**/api/words") as first:
+            page.evaluate("window.releaseSend()")
+        page.wait_for_function("!!window.releaseReceipt")
+        wait_for_server_entry(
+            page, app.url, lambda entry: entry["word"] == "Straße" and entry["action"] == "added"
+        )
+
+        # A receipt in flight when the stream opens is already recovered on open.
+        observe_stream(page)
+        page.reload()
+        page.get_by_test_id("lang-de").click()
+        page.wait_for_function("window.streamOpen")
+        expect(page.locator(RAIL)).to_have_text(["Strase"])
+        if queued:
+            page.evaluate("""() => {
+                const send = window.fetch;
+                window.fetch = (...args) => {
+                    if (args[0] !== "/api/words") return send(...args);
+                    window.fetch = send;
+                    return Promise.reject(new TypeError("offline"));
+                };
+            }""")
+            choice.click()
+            expect(page.get_by_test_id("waiting-words")).to_be_visible()
+        with page.expect_request("**/api/words") as retried:
+            if queued:
+                page.evaluate("window.dispatchEvent(new Event('online'))")
+            else:
+                choice.click()
+        assert retried.value.post_data_json == first.value.post_data_json
+        expect(page.locator(RAIL)).to_have_text(["Straße", "Strase"])
+        page.get_by_role("tab", name="Straße", exact=True).click()
+        expect(page.locator(".entry-text")).to_have_text("the selected word")
+        expect(page.locator(".delete-card")).to_be_visible()
+        assert len(page.request.get(f"{app.url}/api/words/recent").json()) == 2
+
+
+def test_choice_retries_remain_units_when_only_the_stream_acknowledges_them(
+    page, settings, monkeypatch
+):
+    calls = []
+
+    async def choices(word, language):
+        calls.append(word)
+        return ["Straße"]
+
+    failed = [
+        FakeHandle([answer("failed", "Straße")], error=LLMTimeoutError("timed out"))
+        for _ in range(2)
+    ]
+    with live_app(
+        settings.model_copy(update={"api_model": ""}),
+        monkeypatch,
+        choices=choices,
+        handles=[
+            FakeHandle([answer("refused", "Strase")]),
+            *failed,
+            FakeHandle([answer("selected", "Straße")]),
+        ],
+        attestations=[REFUSED, VOUCHED, VOUCHED, REFUSED],
+    ) as app:
+        page.goto(app.url)
+        page.get_by_test_id("lang-de").click()
+        type_word(page, "Strase")
+        observe_stream(page)
+        button = page.get_by_role("button", name="Straße", exact=True)
+        for count in (1, 2):
+            expect(button).to_be_enabled()
+            hold_receipt(page)
+            with page.expect_request("**/api/words") as sent:
+                button.click()
+            assert sent.value.post_data_json.get("shape") == "unit"
+            page.wait_for_function("!!window.releaseReceipt")
+            expect(page.locator(RAIL)).to_have_text(["Straße"] * count + ["Strase"])
+            page.locator(RAIL).first.click()
+            expect(page.locator(".entry-error")).to_be_visible()
+            page.reload()
+            page.get_by_test_id("lang-de").click()
+            page.wait_for_function("window.streamOpen")
+            button = page.locator(".entry-error .retry")
+        with page.expect_request("**/api/words") as sent:
+            button.click()
+        assert sent.value.post_data_json.get("shape") == "unit"
+        expect(page.locator(".notice-text")).to_contain_text("No card was made")
+        expect(page.locator(".choice")).to_have_count(0)
+        assert calls == ["Strase"]

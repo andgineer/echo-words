@@ -1854,6 +1854,7 @@ it("keeps one request before either acknowledgement, even across leaving and rel
   const receipt = { entry_id: "taken", word: "receive", lookup_only: false };
   apiRequest.mockImplementation(async (path, init) => {
     if (path === "/api/languages") return OPTIONS;
+    if (path === "/api/words/taken") return unit("taken", "receive");
     if (path !== "/api/words") throw new Error(path);
     sent.push(init.body);
     return sent.length === 1 ? first : receipt;
@@ -1880,7 +1881,7 @@ it("keeps one request before either acknowledgement, even across leaving and rel
   release(receipt);
   await flushPromises();
   expect(reloaded.get('[data-testid="chip-taken"]').classes()).toContain("active");
-  entries.value.find((item) => item.entry_id === "taken").status = "done";
+  expect(reloaded.get(".entry-text").text()).toBe("receive — meaning");
   await reloaded.get('[data-testid="chip-original"]').trigger("click");
   await reloaded.get(".choice").trigger("click");
   await flushPromises();

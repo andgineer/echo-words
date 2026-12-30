@@ -237,5 +237,5 @@ export function useEventStream({
     document.removeEventListener("visibilitychange", reopenOnReturn);
   }
 
-  return { entries, refresh, start, stop };
+  return { entries, recover, refresh, start, stop };
 }

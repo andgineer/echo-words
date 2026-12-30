@@ -170,7 +170,7 @@ async function sendHead() {
         ...(item.choiceFrom ? { choiceFrom: item.choiceFrom, request_id: item.body.request_id } : {}),
         requested_shape: item.body.shape ?? null,
         requested_reverse: accepted.reverse ?? null,
-      });
+      }, { resending: true });
     });
   } catch (error) {
     if (!isRefusal(error)) throw error;
