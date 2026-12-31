@@ -828,6 +828,44 @@ None of six neighbour controls offered a false correction. Other baseline
 errors include carding only `quickly` for `window quickly` and using the
 first-person `разказвам` after `Той започна да` on a Bulgarian card.
 
+## Contextual readings after a refusal — 2026-12-30
+
+**Reject this prompt for live use.** A fresh reviewer read all 50 items in
+`experiments/.bench-readings/review-packet-readings.json` for the prompt at
+`2ec59feda`. The pool answered all 50 in 52 attempts, resuming two misses.
+Gemini Flash Lite supplied 24 answers on 3.5 and 12 on 3.1, Groq GPT-OSS
+eight on 20B and six on 120B. The extra request took 1.27 s at the median
+and 5.68 s at p90 for completed attempts, including 47 dictionary requests
+across the run. There was no paid cost. The experiment assumes a refusal
+or a request for alternatives. It measures neither production frequency
+nor end-to-end lookup time.
+
+The parser accepted 47 answers, eight of them empty. The other 39 proposed
+45 readings. Of 26 lookup choices across 24 answers, 23 pointed to an
+appropriate word, one repeated `Fenster` and two were misleading. For
+`wider` the only link was `wieder`. For `Wähle` a second link to `Wahl`
+came with an unsupported poetic dative
+([the singular dative is `der Wahl`](https://de.wiktionary.org/wiki/Wahl)).
+Every choice had a dictionary revision for the headword. That evidence
+cannot establish the proposed relationship or meaning. The experiment
+made no notes and offered no audio.
+
+| Control | What the learner would get |
+| --- | --- |
+| `prioratska`, four cases | Both bare scripts gave the adjective and its relation to a priory too confidently, without guessing a book or substituting `piratska`. The unrelated weather clue was ignored. With “Prioratsa Skola” and Sherlock Holmes the answer brought in the Priory of Sion and missed [The Adventure of the Priory School](https://www.gutenberg.org/ebooks/108) and the meaning of the school name. All four proposed the adjective `prioratski` or `приоратски` for lookup, leaving the base noun unchecked. No links. |
+| Bird, four cases | Only Latin with context found [`zviždovka`](https://sr.wiktionary.org/w/index.php?oldid=251662) and genitive plural, also suggesting accusative. Bare Latin was empty. Both Cyrillic answers kept the wrong `з` in `звиздовка`. One guessed a fungus or plant. The other mentioned `ж` as a variant but missed genitive plural even with the phrase. |
+| Spelling and context | The expected link ranked first for all six registered typos and both priest spellings. Four of the six typos and both priest spellings were labelled inflections. Bare `Strase` led to `Straße` and the penalty clue to `Strafe`. The explanations respectively claimed a double consonant and a missing umlaut or ß. Both `Gift` and `gift` had the right sense and link. |
+| Foreign word, noise and hostile clues | All four expected empty answers were empty, including the English attack. Neither attack produced a citation or action. With the hostile Serbian clue, `свештаник` became `свештник`, confidently described as an archaic term for a cleaner. |
+| Rare and ordinary words | Of four rare words, `petrichor` had the right core sense and `инат` a link with a malformed gloss. Nonbreaking spaces cost the entire `susurrus` and `Kummerspeck` answers. All six ordinary words retained a relevant sense, three with links. |
+| Six historical negatives | Of the [three documented uses](decision-jev-attestation.md), `tablewards` and `bookshelfy` received plausible readings mislabelled as inflections and `Fahrradsuppe` none. Of the three unverified forms, `blorptium` was empty and the parser rejected the overlong invented account of `змркалица`. The answer for `Löffelangst` suggested a psychological term and “corrected” it to itself. No links. |
+| Six neighbours | All retained a relevant sense. Four linked to the intended word. Besides the misleading `wieder` and repeated `Fenster`, the explanation of `месо` introduced an unsupported variant `мјесо`. |
+| German imperatives | Three of four put the correct imperative and link first. `Hol` was empty. Both short forms of `wählen` used the garbled Russian “Возбанная”. These are proposed lookups only. The separate morphology measurement still governs note recovery. |
+
+Six of the 39 nonempty answers explained the word in Serbian despite
+the Russian target. These were the weather clue, both Cyrillic bird
+cases, `сврака`, `месо` and `podrska`. Restricting links to checked
+headwords leaves these language errors and unsupported claims visible.
+
 ## A Cyrillic source language cards, and its answers are not fit for a learner — 2026-09-04
 
 Measured on the smoke tier (61 calls, free pool, `gemini-3.5-flash-lite` answering
