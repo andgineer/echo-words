@@ -1,7 +1,7 @@
 # Help the learner find a word after a refusal
 
-**Open · contextual readings rejected for live use.** The
-[independent review](../decision-llm-backend.md#contextual-readings-after-a-refusal--2026-12-30)
+**Open · both contextual prompts rejected for live use.** The
+[independent comparison](../decision-llm-backend.md#one-reading-after-a-refusal--2026-12-31)
 found misleading links and unsupported explanations. Dictionary choices
 are available after a refusal. Automatic morphology rescue remains
 experimental after the [fresh review](../decision-llm-backend.md#dictionary-confirmation-of-refused-forms--2026-12-30).
@@ -304,10 +304,15 @@ parser and dictionary checks are unchanged. The parser still accepts up to
 three readings so the experiment can detect extra guesses. Search and paid
 calls remain off. The replay test above covers both sets of recorded answers.
 
-Compare the explanations as well as the links in a fresh review. Check
-whether fewer unsupported guesses cost useful readings, especially for
-`wider`, `свештаник`, both Serbian scripts, the title clue, the requested
-explanation language and the spelling controls.
+The [review of both packets](../decision-llm-backend.md#one-reading-after-a-refusal--2026-12-31)
+rejects this prompt too. It sent `Wähl` to `Wahl`, missed the story title
+and kept four of six spelling links. Preserve both recordings. Use the
+first-reading replay of the earlier packet as an offline baseline for
+testing whether independent evidence for the relation
+between the submitted form and the proposed word can protect the learner
+without losing valid choices. Check the explanation language and claims
+separately. First-only display still leaves bad explanations. Keep live
+dictionary choices unchanged.
 
 Live integration, the refinement interface and browser verification remain
 open until a measured candidate passes review. The intended flow follows.

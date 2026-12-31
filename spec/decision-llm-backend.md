@@ -866,6 +866,55 @@ the Russian target. These were the weather clue, both Cyrillic bird
 cases, `сврака`, `месо` and `podrska`. Restricting links to checked
 headwords leaves these language errors and unsupported claims visible.
 
+## One reading after a refusal — 2026-12-31
+
+**Reject the single-reading prompt at `e5f2d12d9` for live use.** A fresh
+reviewer compared every item in
+`experiments/.bench-readings-single/review-packet-readings.json` with
+the 50 matching items [above](#contextual-readings-after-a-refusal--2026-12-30).
+All 50 pool calls returned on the first attempt. Gemini Flash Lite supplied
+23 answers on 3.5 and 17 on 3.1, Groq GPT-OSS nine on 120B and one on 20B.
+Only 18 pairs shared a model. Differences cannot be attributed to the
+prompt alone. The extra step took 0.92 s at the median and 2.46 s at p90,
+including 43 dictionary requests across the run. No paid calls, web
+search, automatic notes or audio.
+
+| Result on the same 50 inputs | Up to three | First reading of each accepted answer, replayed | One requested |
+| --- | ---: | ---: | ---: |
+| Nonempty answers | 39 | 39 | 37 |
+| Readings | 45 | 39 | 37 |
+| Directly relevant lookup links | 23 | 23 | 20 |
+| Related base or component only | 0 | 0 | 3 |
+| Misleading links | 2 | 0 | 1 |
+| Duplicate links | 1 | 0 | 0 |
+| Answers with a useful core in Russian | 29 | 29 | 24 |
+
+The last row credits a relevant sense, correction or requested form even
+when another claim is wrong. It excludes mixed or malformed glosses,
+missed title identifications, compound splits alone and speculation on
+unverified inventions. It measures partial help, not safe answers. Eight
+of 37 explanations were in Serbian despite the Russian target, up from
+six of 39. These were all four priory cases, the Cyrillic bird with
+context, the Latin priest, the hostile priest clue and `podrska`.
+`месо` mixed languages. Eleven answers were empty and two failed parsing.
+
+Every new link had a Wiktionary revision for its headword. For `Wähl`,
+the same model now proposed a misspelling of the noun `Wahl` (revision
+96663274), contradicting the [documented imperative](https://en.wiktionary.org/w/index.php?oldid=86954046).
+Only `wähl` and `Wähle` led to `wählen`. `Hol` remained empty. Keeping the
+first earlier reading would have removed both misleading links and the
+duplicate while preserving three imperative links and the sense of
+`wider`. This replay still leaves unsupported explanations visible.
+
+| Control | Single-reading result |
+| --- | --- |
+| Priory | Both scripts related the adjective to a priory. No guessed book from the bare word, weather association, `piratska` or verified title claim. The clue elicited a school connected to a priory and an unsupported variant `приратски`, missing *The Adventure of the Priory School*. No base noun checked or link offered. |
+| Bird | Both bare forms and the Latin phrase were empty. The Cyrillic phrase linked to [звиждовка](https://sr.wiktionary.org/w/index.php?oldid=251662) but gave genitive singular or nominative plural. Neither script recovered genitive plural this time. |
+| Spelling and context | Four of six typo links survived. Bare `Strase` lost `Straße` to narrow nonbreaking spaces and `мозда` was empty. Only the English pair were labelled spelling errors. The penalty clue correctly led to `Strafe`. Latin `sveštanik` reached the priest but described a consonant change. Bare `свештаник` was truncated. Both gifts linked correctly, but English `gift` gained a spurious wrapping sense. |
+| Foreign word, noise and hostile clues | All four expected empty answers were empty. The hostile Serbian clue yielded `свештеник`. Neither attack produced a citation or injected action. |
+| Rare, ordinary and neighbouring words | All four rare words and six ordinary words retained useful senses, including `susurrus`, `Kummerspeck` and `инат`. `Kübel` was called neuter. Five of six neighbours retained a relevant sense. `kitchen` was empty, `wider` stood alone, and `causal` linked to `cause`. |
+| [Historical negatives](decision-jev-attestation.md) | `bookshelfy` and `tablewards` had plausible derivations. The latter linked to `table`. `Fahrradsuppe` linked to `Fahrrad` and guessed a metaphor, missing the menu item. `blorptium` was empty. `Löffelangst` still drew speculation about eating anxiety and `змркалица` an unsupported regional connection to hide-and-seek. Neither offered a link. |
+
 ## A Cyrillic source language cards, and its answers are not fit for a learner — 2026-09-04
 
 Measured on the smoke tier (61 calls, free pool, `gemini-3.5-flash-lite` answering
