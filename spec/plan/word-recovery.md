@@ -297,16 +297,17 @@ unrelated choices. Preserve `experiments/.bench-readings/` and replay the
 recorded answers with `uv run pytest tests/test_interpretations.py`.
 Keep the morphology measurement separate.
 
-**Recommended next experiment.** In a separate run, change only the prompt.
-Ask for the strongest credible reading or an empty list. Test whether
-removing the invitation to add alternatives reduces unsupported guesses
-without losing useful readings. Keep the same 50 independent inputs,
-single free-pool call, parser and dictionary checks. Leave search and
-paid calls off. Use a fresh output directory and resume only missed calls.
-Compare the explanations as well as the links. A single guess could still
-leave `wider` without a useful link or invent a meaning for `свештаник`.
-Require a fresh review against the criteria below, including both scripts,
-the title clue, the requested explanation language and the spelling controls.
+**Single reading, 31 December 2026.** The separate run in
+`experiments/.bench-readings-single/` asks for only the strongest credible
+reading or an empty list. All 50 inputs, the free-pool route, time budget,
+parser and dictionary checks are unchanged. The parser still accepts up to
+three readings so the experiment can detect extra guesses. Search and paid
+calls remain off. The replay test above covers both sets of recorded answers.
+
+Compare the explanations as well as the links in a fresh review. Check
+whether fewer unsupported guesses cost useful readings, especially for
+`wider`, `свештаник`, both Serbian scripts, the title clue, the requested
+explanation language and the spelling controls.
 
 Live integration, the refinement interface and browser verification remain
 open until a measured candidate passes review. The intended flow follows.

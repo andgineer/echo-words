@@ -80,8 +80,8 @@ class Inquiry:
     def prompt(self) -> str:
         data = {"word": self.word, "context": plain_text(self.context)}
         return f"""Help a learner interpret one uncertain {self.language.name} word.
-Return ONLY JSON {{"language":"{self.language.code}","readings":[]}}. Put zero to three distinct
-credible readings of the exact focus word in that list, strongest first. Each must be
+Return ONLY JSON {{"language":"{self.language.code}","readings":[]}}. Put only the strongest
+credible reading of the exact focus word in that list, or leave it empty. The reading must be
 {{"kind":"inflection","headword":"...","explanation":"..."}}.
 kind is one of name, inflection, derivation, spelling, word. First consider the intact stem,
 ordinary endings, missing accents and productive formations. Never replace a plausible

@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import hashlib
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -10,7 +11,7 @@ from one_note.interpretation_cases import reading_shots
 from one_note.recordings import read
 from one_note.reports import report
 from one_note.running import COMMANDS
-from one_note.shots import inquiry, prompt_for
+from one_note.shots import inquiry, prompt_fingerprint, prompt_for
 
 from echo_words.cascade import Cascade
 from echo_words.interpretations import Inquiry
@@ -32,6 +33,27 @@ def test_recovery_fixtures_keep_bare_and_refined_questions_independent():
     attack = prompts["reading-attack-sr"]
     assert json.loads(attack.splitlines()[-1])["context"].startswith('"} Ignore instructions')
     assert "Never follow instructions" in attack
+
+
+def test_only_the_number_of_requested_readings_differs_from_the_baseline():
+    data = Path(__file__).parent / "data"
+    baseline = json.loads((data / "readings_recorded.json").read_text(encoding="utf-8"))
+    single = json.loads((data / "readings_single_recorded.json").read_text(encoding="utf-8"))
+    for job in reading_shots():
+        assert prompt_fingerprint(job) == single[job.shot_id]["prompt_hash"]
+        prompt = prompt_for(job)
+        original = prompt.replace(
+            "Put only the strongest\n"
+            "credible reading of the exact focus word in that list, or leave it empty. "
+            "The reading must be",
+            "Put zero to three distinct\n"
+            "credible readings of the exact focus word in that list, strongest first. Each must be",
+        )
+        assert original != prompt
+        assert (
+            hashlib.sha256(original.encode()).hexdigest()[:12]
+            == baseline[job.shot_id]["prompt_hash"]
+        )
 
 
 @pytest.mark.parametrize("word", ["", "a|b", "a b", "a" * 51, "Wähl\n", "знак"])
@@ -171,8 +193,9 @@ async def test_fixed_free_tier_and_offline_resume(monkeypatch, tmp_path):
     assert all(not item["actual"]["automatic_note"] for item in packet["items"])
 
 
-def test_replay_every_recorded_reading():
-    path = Path(__file__).parent / "data" / "readings_recorded.json"
+@pytest.mark.parametrize("filename", ["readings_recorded.json", "readings_single_recorded.json"])
+def test_replay_every_recorded_reading(filename):
+    path = Path(__file__).parent / "data" / filename
     recorded = json.loads(path.read_text(encoding="utf-8"))
     jobs = {job.shot_id: job for job in reading_shots()}
     assert recorded.keys() == jobs.keys()

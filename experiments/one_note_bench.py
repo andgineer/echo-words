@@ -39,8 +39,8 @@ Refusal interpretations use 50 independent free-pool calls through the productio
 cascade with its normal time budget, plus batched headword checks. Every case assumes
 an unresolved word or an explicit request. No article or judgement is regenerated.
     uv run python experiments/one_note_bench.py run-readings --resume \
-      --out experiments/.bench-readings
-    uv run python experiments/one_note_bench.py report --out experiments/.bench-readings
+      --out experiments/.bench-readings-single
+    uv run python experiments/one_note_bench.py report --out experiments/.bench-readings-single
 
 The reverse lookup is measured on its own, in its own `--out`: 68 reverse calls, the
 Serbian article and judgement for four Russian words, and the second judgements
