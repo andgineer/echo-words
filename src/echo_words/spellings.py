@@ -32,12 +32,13 @@ def in_script(title: str, word: str, language: Language) -> str:
 def rank_titles(word: str, titles: list[str], language: Language) -> list[str]:
     # Lowercase keeps German ß distinct from ss.
     source = word.lower()
-    found: dict[str, str] = {}
+    # Case variants can have definitions in different languages.
+    found: dict[str, None] = {}
     for raw in titles:
         title = in_script(raw, word, language)
         if title and title.lower() != source:
-            found.setdefault(title.lower(), title)
-    return sorted(found.values(), key=lambda title: distance(source, title.lower()))
+            found[title] = None
+    return sorted(found, key=lambda title: distance(source, title.lower()))
 
 
 _SEARCH_MATCH = re.compile(r'(?<!\w)<span class="searchmatch">([^<>]+)</span>(?!\w)')

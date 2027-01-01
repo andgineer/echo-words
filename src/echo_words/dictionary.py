@@ -283,33 +283,37 @@ class Dictionary:
                 result = await _shared(self._searches, key, lambda: self._search(word, language))
         except (TimeoutError, *_LOOKUP_ERRORS):
             return Suggestions()
-        if result.titles:
+        # A failed correction check should get another chance before reusing fuzzy matches.
+        if result.titles and (result.direct or not self._known.get(key, UNKNOWN).target):
             _remember(self._choices, key, result)
         return result
 
     async def _search(self, word: str, language: Language) -> Suggestions:
         evidence = await self._one(word, language)
-        if evidence.target:
-            target = in_script(evidence.target, word, language)
-            ranked = [target] if target and target.lower() != word.lower() else []
-        elif len(word) >= MIN_FUZZY_LENGTH:
-            data = await self._query(
-                language.code,
-                {
-                    "list": "prefixsearch",
-                    "psprofile": "fuzzy",
-                    "pslimit": str(_TITLE_LIMIT),
-                    "pssearch": word,
-                },
-            )
-            ranked = rank_titles(word, _prefix_titles(data), language)
-        else:
+        target = in_script(evidence.target, word, language)
+        if target and target.lower() != word.lower() and await self.headwords([target], language):
+            return Suggestions((target,), direct=True)
+        if len(word) < MIN_FUZZY_LENGTH:
             return Suggestions()
+        data = await self._query(
+            language.code,
+            {
+                "list": "prefixsearch",
+                "psprofile": "fuzzy",
+                "pslimit": str(_TITLE_LIMIT),
+                "pssearch": word,
+            },
+        )
+        remaining = [title for title in _prefix_titles(data) if title != target]
+        ranked = rank_titles(word, remaining, language)
         if not ranked:
             return Suggestions()
         checked = await self._headwords(ranked, language)
-        titles = tuple(title for title in ranked if title in checked)
-        return Suggestions(titles, direct=bool(evidence.target and titles))
+        distinct: dict[str, str] = {}
+        for title in ranked:
+            if title in checked:
+                distinct.setdefault(title.lower(), title)
+        return Suggestions(tuple(distinct.values()))
 
     async def headwords(self, words: list[str], language: Language) -> dict[str, Headword]:
         if (

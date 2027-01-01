@@ -618,7 +618,7 @@ _CASES = [
     ("sr", "podrska", ["podrška"]),
     ("sr", "zvizdovki", ["zviždovka"]),
     ("sr", "звиздовки", ["звиждовка"]),
-    ("de", "Strase", ["Straße", "Strafe"]),
+    ("de", "Strase", ["Straße", "Strafe", "Strand"]),
     ("de", "vieleicht", ["vielleicht"]),
     ("en", "recieve", ["receive"]),
     ("en", "definately", ["definitely"]),
@@ -637,6 +637,8 @@ def test_rank_unfiltered_wiktionary_titles_without_model_or_definition_checks(
     ranked = rank_titles(word, titles[code][word], languages[code])
     if word == "svestanik":
         assert ranked[:2] == ["svestan", "sveštenik"]
+    elif word == "Strase":
+        assert ranked[:4] == ["Straße", "Strafe", "strand", "Strand"]
     elif word == "змркалица":
         assert ranked == ["зукалица"]
     elif expected:
@@ -652,6 +654,7 @@ def test_serbian_converts_either_script_and_preserves_ties(languages):
     assert rank_titles("мозда", ["мода", "možda", "Можда", "moзda", "мозда", "мо зда"], sr) == [
         "мода",
         "можда",
+        "Можда",
     ]
     assert rank_titles("zvizdovki", ["звиждовка"], sr) == ["zviždovka"]
     assert rank_titles("звиздовки", ["zviždovka"], sr) == ["звиждовка"]
@@ -675,7 +678,7 @@ async def test_only_defined_choices_survive_with_a_separate_check_of_linked_word
         assert wiki.requests[-1].url.params["titles"] == expected[0]
     if word == "Strase":
         assert len(wiki.requests) == 3
-        assert wiki.requests[-1].url.params["titles"].startswith("Straße|Strafe|")
+        assert wiki.requests[-1].url.params["titles"].startswith("Straße|Strafe|strand|Strand|")
     if word == "Wahl":
         assert len(wiki.requests) == 1
 
@@ -691,25 +694,51 @@ async def test_choices_exclude_unsupported_titles_and_keep_every_verified_tie(
         "Straße",
         "Strafe",
         "Straze",
+        "straze",
         "Straye",
     ]
     entries["Strasé"] = entries["Hol"]
-    entries["Straze"] = entries["Straye"] = entries["Strafe"]
+    entries["Straze"] = entries["straze"] = entries["Straye"] = entries["Strafe"]
     assert (await Dictionary().choices("Strase", languages["de"])).titles == (
         "Straße",
         "Strafe",
         "Straze",
         "Straye",
     )
-    assert wiki.requests[-1].url.params["titles"] == "Strasé|Straße|Strafe|Straze|Straye"
+    assert wiki.requests[-1].url.params["titles"] == "Strasé|Straße|Strafe|Straze|straze|Straye"
 
 
-async def test_unverified_lemma_or_spelling_gets_no_link(languages, wiki, entries):
+async def test_unverified_lemma_for_short_word_gets_no_link(languages, wiki, entries):
     del entries["wählen"]
+    assert await Dictionary().choices("Wähl", languages["de"]) == Suggestions()
+    assert len(wiki.requests) == 2
+
+
+async def test_unverified_correction_still_allows_fuzzy_dictionary_and_text_search(
+    languages, wiki, entries
+):
     entries["receive"] = entries["recieve"]
+    result = await Dictionary().recover("recieve", languages["en"])
+    assert result.choices == ["recite"]
+    assert wiki.requests[1].url.params["titles"] == "receive"
+    assert wiki.requests[2].url.params["pssearch"] == "recieve"
+    assert "receive" not in wiki.requests[3].url.params["titles"].split("|")
+    assert wiki.requests[-1].url.params["srsearch"] == "recieve~1"
+
+
+async def test_fuzzy_fallback_does_not_mask_a_recovered_direct_check(languages, wiki, entries):
+    async def fail_target(request):
+        if request.url.params["titles"] == "receive":
+            return httpx.Response(502)
+        return httpx.Response(200, json=batch(request, entries))
+
     reader = Dictionary()
-    assert await reader.choices("Wähl", languages["de"]) == Suggestions()
-    assert await reader.choices("recieve", languages["en"]) == Suggestions()
+    wiki.reply = fail_target
+    assert await reader.choices("recieve", languages["en"]) == Suggestions(("recite",))
+    wiki.reply = None
+    assert await reader.choices("recieve", languages["en"]) == Suggestions(
+        ("receive",), direct=True
+    )
 
 
 async def test_failed_candidate_check_is_retried_and_success_shared(languages, wiki, entries):
@@ -724,7 +753,7 @@ async def test_failed_candidate_check_is_retried_and_success_shared(languages, w
     assert await reader.choices("Strase", de) == Suggestions()
     wiki.reply = None
     first, second = await asyncio.gather(reader.choices("Strase", de), reader.choices("Strase", de))
-    assert first == second == Suggestions(("Straße", "Strafe"))
+    assert first == second == Suggestions(("Straße", "Strafe", "Strand"))
     assert await reader.choices("Strase", de) == first
     assert len(wiki.requests) == 6
 
