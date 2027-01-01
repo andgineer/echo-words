@@ -25,7 +25,15 @@ from echo_words.__about__ import USER_AGENT
 from echo_words.anki_store import Added
 from echo_words.answer_parser import extract_answer, parse_attestation
 from echo_words.definitions import UNKNOWN, Evidence, read_definitions
-from echo_words.dictionary import CONCURRENCY, MAX_BYTES, Dictionary, Headword, Reading, Recovery
+from echo_words.dictionary import (
+    CONCURRENCY,
+    MAX_BYTES,
+    Dictionary,
+    Headword,
+    Reading,
+    Recovery,
+    Suggestions,
+)
 from echo_words.jobs import Job
 from echo_words.morphology import check_refused_morphology
 from echo_words.pipeline import WordPipeline
@@ -97,7 +105,11 @@ def wiki(monkeypatch, entries, titles):
         return httpx.Response(200, json=batch(request, entries))
 
     handle.reply = None
-    handle.text = None
+
+    async def empty_search(request):
+        return httpx.Response(200, json={"query": {"search": []}})
+
+    handle.text = empty_search
     handle.requests = requests
     original = httpx.AsyncClient
     monkeypatch.setattr(
@@ -623,19 +635,23 @@ def test_rank_unfiltered_wiktionary_titles_without_model_or_definition_checks(
     languages, titles, code, word, expected
 ):
     ranked = rank_titles(word, titles[code][word], languages[code])
-    if expected:
-        assert ranked[:3][: len(expected)] == expected
+    if word == "svestanik":
+        assert ranked[:2] == ["svestan", "sveštenik"]
+    elif word == "змркалица":
+        assert ranked == ["зукалица"]
+    elif expected:
+        assert ranked[: len(expected)] == expected
     else:
         assert ranked == []
     if word == "definately":
-        assert ranked == ["definitely", "definatly"]
+        assert ranked[:3] == ["definitely", "definatly", "definatory"]
 
 
-def test_serbian_converts_either_script_and_ranks_accents_first(languages):
+def test_serbian_converts_either_script_and_preserves_ties(languages):
     sr = languages["sr"]
     assert rank_titles("мозда", ["мода", "možda", "Можда", "moзda", "мозда", "мо зда"], sr) == [
-        "можда",
         "мода",
+        "можда",
     ]
     assert rank_titles("zvizdovki", ["звиждовка"], sr) == ["zviždovka"]
     assert rank_titles("звиздовки", ["zviždovka"], sr) == ["звиждовка"]
@@ -653,18 +669,18 @@ def test_serbian_converts_either_script_and_ranks_accents_first(languages):
 async def test_only_defined_choices_survive_with_a_separate_check_of_linked_words(
     languages, wiki, code, word, expected
 ):
-    assert await Dictionary().choices(word, languages[code]) == expected
+    assert (await Dictionary().choices(word, languages[code])).titles == tuple(expected)
     if word in {"Wähl", "Hol", "recieve"}:
         assert len(wiki.requests) == 2
         assert wiki.requests[-1].url.params["titles"] == expected[0]
     if word == "Strase":
         assert len(wiki.requests) == 3
-        assert wiki.requests[-1].url.params["titles"] == "Straße|Strafe"
+        assert wiki.requests[-1].url.params["titles"].startswith("Straße|Strafe|")
     if word == "Wahl":
         assert len(wiki.requests) == 1
 
 
-async def test_choices_exclude_unsupported_titles_and_preserve_provider_order_up_to_three(
+async def test_choices_exclude_unsupported_titles_and_keep_every_verified_tie(
     languages, wiki, titles, entries
 ):
     titles["de"]["Strase"] = [
@@ -679,7 +695,12 @@ async def test_choices_exclude_unsupported_titles_and_preserve_provider_order_up
     ]
     entries["Strasé"] = entries["Hol"]
     entries["Straze"] = entries["Straye"] = entries["Strafe"]
-    assert await Dictionary().choices("Strase", languages["de"]) == ["Straße", "Strafe", "Straze"]
+    assert (await Dictionary().choices("Strase", languages["de"])).titles == (
+        "Straße",
+        "Strafe",
+        "Straze",
+        "Straye",
+    )
     assert wiki.requests[-1].url.params["titles"] == "Strasé|Straße|Strafe|Straze|Straye"
 
 
@@ -687,44 +708,47 @@ async def test_unverified_lemma_or_spelling_gets_no_link(languages, wiki, entrie
     del entries["wählen"]
     entries["receive"] = entries["recieve"]
     reader = Dictionary()
-    assert await reader.choices("Wähl", languages["de"]) == []
-    assert await reader.choices("recieve", languages["en"]) == []
+    assert await reader.choices("Wähl", languages["de"]) == Suggestions()
+    assert await reader.choices("recieve", languages["en"]) == Suggestions()
 
 
 async def test_failed_candidate_check_is_retried_and_success_shared(languages, wiki, entries):
     async def fail_batch(request):
-        if request.url.params["titles"] == "Straße|Strafe":
+        if request.url.params["titles"].startswith("Straße|Strafe|"):
             return httpx.Response(502)
         return httpx.Response(200, json=batch(request, entries))
 
     wiki.reply = fail_batch
     reader = Dictionary()
     de = languages["de"]
-    assert await reader.choices("Strase", de) == []
+    assert await reader.choices("Strase", de) == Suggestions()
     wiki.reply = None
     first, second = await asyncio.gather(reader.choices("Strase", de), reader.choices("Strase", de))
-    assert first == second == ["Straße", "Strafe"]
+    assert first == second == Suggestions(("Straße", "Strafe"))
     assert await reader.choices("Strase", de) == first
     assert len(wiki.requests) == 6
 
 
 async def test_one_deadline_covers_the_entire_choice_search(languages, wiki, entries):
     async def stall(request):
-        if request.url.params["titles"] == "Straße|Strafe":
+        if request.url.params["titles"].startswith("Straße|Strafe|"):
             await asyncio.Event().wait()
         return httpx.Response(200, json=batch(request, entries))
 
     wiki.reply = stall
     reader = Dictionary(budget=0.3)
-    assert await asyncio.wait_for(reader.choices("Strase", languages["de"]), timeout=1) == []
+    assert (
+        await asyncio.wait_for(reader.choices("Strase", languages["de"]), timeout=1)
+        == Suggestions()
+    )
     assert len(wiki.requests) == 3
 
 
 async def test_ineligible_input_never_goes_to_a_dictionary(languages, wiki):
     reader = Dictionary()
-    assert await reader.choices("bonjour", replace(languages["de"], code="fr")) == []
+    assert await reader.choices("bonjour", replace(languages["de"], code="fr")) == Suggestions()
     for word in ["", "z" * 51, "A B", "аb", "A+B"]:
-        assert await reader.choices(word, languages["sr"]) == []
+        assert await reader.choices(word, languages["sr"]) == Suggestions()
     assert not wiki.requests
 
 
@@ -862,7 +886,6 @@ async def test_refinement_verifies_only_the_proposed_headword_and_survives_a_dic
 @pytest.fixture
 def wikipedia(wiki, titles):
     titles["sr"].update({"priaratska": [], "приаратска": []})
-    titles["de"]["Faust"] = []
     titles["en"]["Hamlet"] = []
     recorded = {
         "hr": [(343139, "prioratska"), (564187, "prioratska"), (254926, "prigratska")],
@@ -899,15 +922,20 @@ def wikipedia(wiki, titles):
 
 
 @pytest.mark.parametrize(
-    ("word", "highlight", "page"),
-    [("Љубкана", "Љубљана", 7750), ("Бакалука", "Бањалука", 133203)],
+    ("word", "highlight", "page", "expected"),
+    [
+        ("Љубкана", "Љубљана", 7750, "Љубљана"),
+        ("Бакалука", "Бањалука", 133203, "Бањалука"),
+        ("ljubkana", "Љубљана", 7750, "Ljubljana"),
+        ("bakaluka", "Бањалука", 133203, "Banjaluka"),
+    ],
 )
-def test_article_matches_count_serbian_cyrillic_letters_as_single_edits(
-    languages, word, highlight, page
+def test_serbian_article_matches_survive_script_conversion(
+    languages, word, highlight, page, expected
 ):
     hits = {"sr": ((highlight, page),)}
     assert rank_matches(word, languages["sr"], hits) == [
-        TextMatch(highlight, "sr", f"https://sr.wikipedia.org/?curid={page}", False)
+        TextMatch(expected, "sr", f"https://sr.wikipedia.org/?curid={page}", False)
     ]
 
 
@@ -931,7 +959,7 @@ async def test_refused_spelling_with_no_headword_keeps_text_sources_in_either_sc
     assert result.matches[1].word == second
     if first == word:
         assert result.matches[1] == TextMatch(
-            second, "sr", "https://sr.wikipedia.org/?curid=2552", False
+            second, "sr", "https://sr.wikipedia.org/?curid=2552", False, 1
         )
     assert len({hit.word for hit in result.matches}) == len(result.matches)
     assert parse_qs(urlsplit(result.search_url).query) == {"q": [f'"{word}"']}
@@ -949,8 +977,8 @@ async def test_refused_spelling_with_no_headword_keeps_text_sources_in_either_sc
 @pytest.mark.parametrize(
     ("code", "word", "expected"),
     [
-        ("en", "Hamlet", ["hamlet", "hamelet", "Hamleta"]),
-        ("de", "Faust", ["Faust", "Fausts"]),
+        ("en", "Hamlet", ["hamlet", "hamelet", "Hamleta", "Hamnet"]),
+        ("de", "Faust", ["Faust", "Fausts", "Faustner"]),
         ("en", "blorptium", []),
         ("de", "Löffelangst", []),
         ("sr", "змркалица", []),
@@ -963,10 +991,23 @@ async def test_full_text_prefers_exact_then_nearby_matches_or_just_the_web_link(
     assert [match.word for match in result.matches] == expected
     assert all(match.edition == code for match in result.matches)
     assert result.search_url.startswith("https://duckduckgo.com/?q=")
-    assert not result.choices
+    if word == "Faust":
+        assert result.choices == ["Faustkampf"]
+        assert [match.position for match in result.matches] == [0, 1, 2]
+    else:
+        assert not result.choices
 
 
-async def test_no_text_search_for_verified_choices_short_or_invalid_words(languages, wiki):
+def test_combined_order_keeps_the_verified_spelling_and_first_source_for_ties(languages):
+    hits = {"sr": (("Мозча", 1153692), ("можда", 1), ("мозга", 57865)), "hr": (("Mozga", 2),)}
+    matches = rank_matches("мозда", languages["sr"], hits, ("можда", "мода", "мозак"))
+    assert matches == [
+        TextMatch("Мозча", "sr", "https://sr.wikipedia.org/?curid=1153692", False, 2),
+        TextMatch("мозга", "sr", "https://sr.wikipedia.org/?curid=57865", False, 3),
+    ]
+
+
+async def test_no_text_search_for_explicit_corrections_short_or_invalid_words(languages, wiki):
     reader = Dictionary()
     sr = languages["sr"]
     for word in ["", "z" * 51, "A B", "аb", "A+B"]:
@@ -974,7 +1015,7 @@ async def test_no_text_search_for_verified_choices_short_or_invalid_words(langua
     assert await reader.recover("bonjour", replace(sr, code="fr")) == Recovery([])
     assert not wiki.requests
     assert await reader.recover("Wähl", languages["de"]) == Recovery(["wählen"])
-    assert await reader.recover("Strase", languages["de"]) == Recovery(["Straße", "Strafe"])
+    assert await reader.recover("recieve", languages["en"]) == Recovery(["receive"])
     assert (await reader.recover("Wahl", languages["de"])).search_url.endswith("%22Wahl%22")
     assert all("srsearch" not in r.url.params for r in wiki.requests)
 

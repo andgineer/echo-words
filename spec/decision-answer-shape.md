@@ -429,13 +429,9 @@ supplies evidence where the English edition lacks it. The
 These checks establish a headword, with no reliable short explanation in the
 learner's target language. The links therefore carry only the words.
 
-Keep neighbours one edit away, including adjacent swaps. Compare both
-Serbian scripts through Latin. From six letters, two edits are allowed in
-Serbian if ignoring accents leaves at most one. Order by accent-insensitive
-distance for Serbian, then literal distance and dictionary order. Exclude the
-submission itself and merge equivalent titles. Check the remaining words in
-batches and offer the first three with evidence. The two-second budget covers
-all dictionary requests together.
+Exclude the submission itself from dictionary choices. Check the remaining
+titles in batches and keep every verified headword for the combined ranking.
+The two-second budget covers all dictionary requests together.
 
 On 30 December 2026, [unfiltered title lists](../tests/data/wiktionary_titles.json)
 ranked the intended word first on all six registered typos, four spellings of
@@ -452,11 +448,10 @@ judgement accepts `можда` and the normal note proceeds without this search.
 
 ### Matches in published text after a refusal
 
-If a typed refusal has no dictionary choices, look for the submitted
-word in running text. A dictionary can miss every relevant title even
-when the spelling appears in an article. Use
-[CirrusSearch](https://www.mediawiki.org/wiki/Help:CirrusSearch) on
-Wikipedia with its one-edit fuzzy search for the whole word. Keep the
+A dictionary may miss the intended spelling even when it supplies other
+verified words. Unless an explicit lemma or correction is confirmed, search
+running text too. Use [CirrusSearch](https://www.mediawiki.org/wiki/Help:CirrusSearch)
+on Wikipedia with its one-edit fuzzy search for the whole word. Keep the
 five-letter minimum for fuzzy search. Never generate candidate words
 from spelling rules. English and German each use their own edition.
 Serbian uses the Serbian edition and the Croatian edition in parallel,
@@ -464,32 +459,39 @@ with script conversion where possible. Allow two more seconds in total.
 A slow or unavailable edition leaves any other results usable.
 
 Read only highlighted alphabetic words from up to ten articles per edition.
-Rank by Damerau–Levenshtein distance using RapidFuzz, also used for
-dictionary titles. Compare in the learner's script, ignoring case.
-Keep exact matches ahead of one-edit matches. Merge repeats and resolve
-ties by edition, preferring Serbian, then by search order. Show at most
-three. Link to the article under the edition's name and keep the match
-and its provenance without storing snippets. A link supports checking a
-spelling in context. It establishes neither language nor meaning. Names,
-foreign quotes and errors can all match. Keep these leads separate from
-dictionary choices. A tap on a different spelling is always lookup-only.
-DuckDuckGo receives the original quoted word only if the reader follows
-the general search link.
+Combine these with the checked fuzzy dictionary titles. Compare in the
+learner's script, ignoring case. Rank by Damerau–Levenshtein distance
+using RapidFuzz. Adjacent swaps count as one edit. Use no distance cutoff.
+Script conversion can turn a single Cyrillic letter into two Latin letters,
+and search can highlight inflected forms. Merge duplicates and break ties
+by source, then search order. Verified headwords come first among ties.
+Serbian articles take precedence over Croatian ones. Show three spellings
+initially and offer the rest on demand.
 
-**Public sample, 1 January 2027.** Thirteen local checks with fresh caches
-took 879–1,853 ms each, median 1,114 ms. The 47 Wikimedia requests included
-15 full-text searches on ten inputs, adding 303–576 ms per searched input,
-median 402 ms. No provider key, payment or model calls were involved.
-These timings exclude the original answer and measure retrieval only.
+Name each source. Link to the article under the edition's name and keep
+the match and its provenance without storing snippets. A link supports
+checking a spelling in context. It establishes neither language nor
+meaning. Names, foreign quotes and errors can all match. Only dictionary
+choices can carry the original card intent. DuckDuckGo receives the
+original quoted word only if the reader follows the general search link.
+
+**Public sample, 1 January 2027.** Twenty-five local checks with fresh
+caches took 547–2,155 ms each, median 1,575 ms. The 116 Wikimedia requests
+included 38 full-text searches on 23 inputs, adding 264–563 ms per
+searched input, median 392 ms. Five searches returned busy errors.
+No provider key, payment or model calls were involved. These timings
+exclude the original answer and measure retrieval only.
 
 | Input | Result |
 | --- | --- |
-| Serbian `priaratska`, `приаратска` | In both scripts the first lead was `prioratska` in [Bartol Berislavić](https://hr.wikipedia.org/?curid=343139) and [Juraj Vitovec](https://hr.wikipedia.org/?curid=564187). The unrelated `prigratska` also appeared. |
-| Serbian `prioratska`, `приоратска` | The same Croatian occurrence came first. The Serbian edition supplied `Приоратски` in [1799](https://sr.wikipedia.org/?curid=2552) and [Гатчина](https://sr.wikipedia.org/?curid=614919). Neither establishes the original form in Serbian. The third lead was `prigratska`. |
-| German `Faust`, English `Hamlet` | [Faust](https://de.wikipedia.org/?curid=17095) and [hamlet](https://en.wikipedia.org/?curid=396395) came first. Nearby forms such as `Fausti` and `Hamleta` need not refer to the same subject. |
-| English `hamelt` | Missed `Hamlet` in the first three. `Hamel`, `hamelet` and `Hameln` tied on distance and ranked higher in search. |
-| `Löffelangst`, `blorptium`, `змркалица` | No leads. The Serbian edition returned an error on the last input, leaving only the Croatian result. |
-| `zvizdovki`, `звиздовки`, `Strase` | Dictionary choices only, with no full-text requests. |
+| Serbian `priaratska`, `приаратска` | Both scripts placed `prioratska` from [Bartol Berislavić](https://hr.wikipedia.org/?curid=343139) first, then the unrelated `prigratska`. |
+| Serbian `prioratska`, `приоратска` | The same Croatian occurrence came first. [Приоратски](https://sr.wikipedia.org/?curid=2552) ranked second for Latin input. For Cyrillic input the Serbian search was busy. The recorded responses from both editions place it second in either script. |
+| Serbian `ljubkana`, `bakaluka` | [Ljubljana](https://sr.wikipedia.org/?curid=7750) ranked third and [Banjaluka](https://sr.wikipedia.org/?curid=133203) second. Both are two edits away in Latin. |
+| German `Faust`, English `Hamlet` | [Faust](https://de.wikipedia.org/?curid=17095) and [hamlet](https://en.wikipedia.org/?curid=396395) came first. The verified [Faustkampf](https://en.wiktionary.org/w/index.php?oldid=90717874) ranked seventh. |
+| English `hamelt` | `Hamel`, `hamelet` and `Hameln` came first. [Hamlet](https://en.wikipedia.org/?curid=13554) tied on distance and was available seventh under **Show more**. |
+| `Löffelangst`, `blorptium`, `змркалица` | No leads. |
+| Six registered typos, four spellings of `sveštenik`, both scripts of `zvizdovki` | All twelve targets appeared in the first three. Eleven ranked first. `svestanik` placed `sveštenik` third after two article spellings. The German search was busy for `Strase`, Croatian for `svestenik`, and both editions for `zvizdovki`. |
+| German `Wähl` and English `recieve` | The explicit dictionary links to `wählen` and `receive` bypassed fuzzy search. The latter counts among the six registered typos above. |
 
 ### Web evidence after a refusal
 

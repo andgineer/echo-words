@@ -5,9 +5,9 @@
 found misleading links and unsupported explanations. Dictionary choices
 are available after a refusal. Automatic morphology rescue remains
 experimental after the [fresh review](../decision-llm-backend.md#dictionary-confirmation-of-refused-forms--2026-12-30).
-The live refusal rule and production prompts remain unchanged. When no
-dictionary choice is available, Wikipedia full-text matches and a manual
-web search link offer leads without requiring a formal lemma.
+The live refusal rule and production prompts remain unchanged. Fuzzy dictionary
+choices and Wikipedia full-text matches share a ranking. A manual web
+search link offers another lead without requiring a formal lemma.
 Contextual readings remain isolated from live requests.
 
 A learner may know only what a word sounded like. Give them a way to find it
@@ -258,7 +258,9 @@ Browser coverage includes both scripts, reconnect, offline retry and expiry.
 tools for words absent from dictionaries. Do not derive candidates with
 custom typo, suffix or lemma rules. The
 [public sample](../decision-answer-shape.md#matches-in-published-text-after-a-refusal)
-covers the live full-text fallback and its limitations. Both scripts of
+covers the combined search and its limitations. Show the closest three
+distinct spellings and let the learner reveal the remaining results without
+another search. Distance orders results without excluding them. Both scripts of
 `priaratska` found `prioratska` first. A lead is an opportunity to look
 up a spelling, never grounds for automatically making a card. Recheck
 these cases with `uv run pytest tests/test_dictionary.py tests/test_e2e_reverse.py`.

@@ -105,17 +105,18 @@ It keeps **no database**: your Anki collection is the only thing it stores.
 
 ## When the model cannot confirm a word
 
-For English, German and Serbian, echo-words checks Wiktionary for up to
-three words you can try. For example, `Strase` can lead to `Straße` (street)
+For English, German and Serbian, echo-words checks Wiktionary for
+words you can try. For example, `Strase` can lead to `Straße` (street)
 or `Strafe` (punishment). Select a word to open a new entry. If you started
 with `?`, the new entry stays lookup-only. You can return to the original
 word to try another choice.
 
 <img src="images/screenshots/word-choices.png" width="320" alt="The refused word Strase with choices Straße and Strafe"/>
 
-If the dictionary has no suggestions, echo-words looks for the spelling and
-nearby forms in Wikipedia articles. Only words of five letters or more get
-this search. For Serbian it also checks the Croatian edition. An example in
+For words of five letters or more without a direct dictionary correction
+or lemma, echo-words also searches Wikipedia articles. The closest three
+spellings from both sources appear first. Select **Show more** to see the
+rest. For Serbian it also checks the Croatian edition. An example in
 Croatian leaves Serbian usage open. Follow the source link to read the article
 or select another spelling for a lookup without adding a card. **Search the
 web** opens DuckDuckGo with the original word in quotes.

@@ -53,12 +53,15 @@ could overwrite something newer.
 ## A refusal can lead to a new entry
 
 Dictionary choices and tentative matches from articles travel with the
-refused answer through reconnect and local history. A dictionary choice
-keeps the original intent. A match from an article always starts a
-lookup without a card. The original spelling links only to its source.
-Neither selection triggers another search for alternatives. The selected word starts a separate submission in
-the original tab, so the links still work after a server restart. Hiding the
-refusal or deleting a note made from a choice leaves the other entry alone.
+refused answer through reconnect and local history. Expanding the initial
+three reveals the remaining spellings in order without a new request.
+A dictionary choice keeps the original intent. A match from an article
+always starts a lookup without a card. The original spelling links only
+to its source.
+Neither selection triggers another search for alternatives. The selected
+word starts a separate submission in the original tab, so the links still
+work after a server restart. Hiding the refusal or deleting a note made
+from a choice leaves the other entry alone.
 While a selection is in flight or queued offline, another tap on it does not
 send a second copy. Once it has finished, the reader may ask again as usual.
 

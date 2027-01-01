@@ -1,28 +1,16 @@
 """Rank dictionary titles and words found in running text independently of the withheld answer."""
 
 import re
-import unicodedata
 from dataclasses import dataclass
 
 from rapidfuzz.distance.DamerauLevenshtein import distance
 
 from echo_words.definitions import normalize_candidate
 from echo_words.languages import Language
-from echo_words.scripts import fold_for_match, letter_script, other_script
+from echo_words.scripts import letter_script, other_script
 from echo_words.wording import validate_word
 
 MIN_FUZZY_LENGTH = 5
-_TWO_EDITS_LENGTH = 6
-_ACCENT_EDIT_LIMIT = 2
-
-
-def _plain(text: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
-
-
-def _literal(word: str, language: Language) -> str:
-    # Lowercase keeps German ß distinct from ss.
-    return fold_for_match(word, language) if language.code == "sr" else word.lower()
 
 
 def in_script(title: str, word: str, language: Language) -> str:
@@ -42,23 +30,14 @@ def in_script(title: str, word: str, language: Language) -> str:
 
 
 def rank_titles(word: str, titles: list[str], language: Language) -> list[str]:
-    source = _literal(word, language)
-    ranked: dict[str, tuple[int, int, str]] = {}
+    # Lowercase keeps German ß distinct from ss.
+    source = word.lower()
+    found: dict[str, str] = {}
     for raw in titles:
         title = in_script(raw, word, language)
-        candidate = _literal(title, language)
-        if not title or candidate == source or candidate in ranked:
-            continue
-        literal = distance(source, candidate)
-        plain = distance(_plain(source), _plain(candidate)) if language.code == "sr" else literal
-        if literal == 1 or (
-            language.code == "sr"
-            and len(word) >= _TWO_EDITS_LENGTH
-            and literal == _ACCENT_EDIT_LIMIT
-            and plain <= 1
-        ):
-            ranked[candidate] = (plain, literal, title)
-    return [title for _, _, title in sorted(ranked.values(), key=lambda item: item[:2])]
+        if title and title.lower() != source:
+            found.setdefault(title.lower(), title)
+    return sorted(found.values(), key=lambda title: distance(source, title.lower()))
 
 
 _SEARCH_MATCH = re.compile(r'(?<!\w)<span class="searchmatch">([^<>]+)</span>(?!\w)')
@@ -70,6 +49,7 @@ class TextMatch:
     edition: str
     url: str
     exact: bool
+    position: int = 0
 
 
 def highlights(data: dict, limit: int) -> tuple[tuple[str, int], ...]:
@@ -98,18 +78,25 @@ def rank_matches(
     word: str,
     language: Language,
     results: dict[str, tuple[tuple[str, int], ...]],
+    choices: tuple[str, ...] = (),
 ) -> list[TextMatch]:
-    # CirrusSearch can highlight distant inflections even at its narrowest fuzzy setting.
     source = word.lower()
-    matches: dict[str, TextMatch] = {}
+    matches: dict[str, tuple[str, str, int]] = {}
+    verified = [title.lower() for title in choices]
     for edition, hits in results.items():
         for raw, page in hits:
             title = in_script(raw, word, language)
             if not title:
                 continue
             key = title.lower()
-            if key in matches or distance(source, key, score_cutoff=1) > 1:
-                continue
+            if key not in verified:
+                matches.setdefault(key, (title, edition, page))
+    # Positions interleave the two sources without changing which words can request cards.
+    ordered = sorted([*verified, *matches], key=lambda key: distance(source, key))
+    ranked = []
+    for position, key in enumerate(ordered):
+        if key in matches:
+            title, edition, page = matches[key]
             url = f"https://{edition}.wikipedia.org/?curid={page}"
-            matches[key] = TextMatch(title, edition, url, key == source)
-    return sorted(matches.values(), key=lambda match: not match.exact)
+            ranked.append(TextMatch(title, edition, url, key == source, position))
+    return ranked

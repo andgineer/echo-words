@@ -44,7 +44,7 @@ MAX_BYTES = 256 * 1024
 CONCURRENCY = 2
 _BACKOFF_SECONDS = 5.0
 _TITLE_LIMIT = 10
-_CHOICE_LIMIT = 3
+_READING_LIMIT = 3
 _LOOKUP_ERRORS = (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError, RecursionError)
 type _Key = tuple[str, str]
 type _Hits = tuple[tuple[str, int], ...]
@@ -55,6 +55,12 @@ class Recovery:
     choices: list[str]
     matches: tuple[TextMatch, ...] = ()
     search_url: str | None = None
+
+
+@dataclass(frozen=True)
+class Suggestions:
+    titles: tuple[str, ...] = ()
+    direct: bool = False
 
 
 @dataclass(frozen=True)
@@ -181,8 +187,8 @@ class Dictionary:
         self._resume = 0.0
         self._known: OrderedDict[_Key, Evidence] = OrderedDict()
         self._pending: dict[_Key, _Pending[Evidence]] = {}
-        self._choices: OrderedDict[_Key, tuple[str, ...]] = OrderedDict()
-        self._searches: dict[_Key, _Pending[tuple[str, ...]]] = {}
+        self._choices: OrderedDict[_Key, Suggestions] = OrderedDict()
+        self._searches: dict[_Key, _Pending[Suggestions]] = {}
         self._texts: OrderedDict[_Key, _Hits] = OrderedDict()
         self._text_searches: dict[_Key, _Pending[_Hits]] = {}
 
@@ -227,8 +233,8 @@ class Dictionary:
         if language.code not in SECTIONS or not word.isalpha() or validate_word(word, language):
             return Recovery([])
         choices = await self.choices(word, language)
-        if choices:
-            return Recovery(choices)
+        if choices.direct:
+            return Recovery(list(choices.titles))
         if len(word) < MIN_FUZZY_LENGTH:
             return Recovery([], search_url=usage_search_url(word))
         queries = {language.code: word}
@@ -239,8 +245,8 @@ class Dictionary:
                 else:
                     queries["sr"] = spelling
         hits = await asyncio.gather(*(self._text(wiki, term) for wiki, term in queries.items()))
-        ranked = rank_matches(word, language, dict(zip(queries, hits, strict=True)))
-        return Recovery([], tuple(ranked[:_CHOICE_LIMIT]), usage_search_url(word))
+        ranked = rank_matches(word, language, dict(zip(queries, hits, strict=True)), choices.titles)
+        return Recovery(list(choices.titles), tuple(ranked), usage_search_url(word))
 
     async def _text(self, wiki: str, term: str) -> _Hits:
         key = (wiki, term)
@@ -264,24 +270,24 @@ class Dictionary:
             _remember(self._texts, key, result)
         return result
 
-    async def choices(self, word: str, language: Language) -> list[str]:
+    async def choices(self, word: str, language: Language) -> Suggestions:
         word = normalize_candidate(word)
         if language.code not in SECTIONS or not word.isalpha() or validate_word(word, language):
-            return []
+            return Suggestions()
         key = (language.code, word)
         if key in self._choices:
             self._choices.move_to_end(key)
-            return list(self._choices[key])
+            return self._choices[key]
         try:
             async with asyncio.timeout(self._budget):
                 result = await _shared(self._searches, key, lambda: self._search(word, language))
         except (TimeoutError, *_LOOKUP_ERRORS):
-            return []
-        if result:
+            return Suggestions()
+        if result.titles:
             _remember(self._choices, key, result)
-        return list(result)
+        return result
 
-    async def _search(self, word: str, language: Language) -> tuple[str, ...]:
+    async def _search(self, word: str, language: Language) -> Suggestions:
         evidence = await self._one(word, language)
         if evidence.target:
             target = in_script(evidence.target, word, language)
@@ -298,17 +304,18 @@ class Dictionary:
             )
             ranked = rank_titles(word, _prefix_titles(data), language)
         else:
-            return ()
+            return Suggestions()
         if not ranked:
-            return ()
+            return Suggestions()
         checked = await self._headwords(ranked, language)
-        return tuple(title for title in ranked if title in checked)[:_CHOICE_LIMIT]
+        titles = tuple(title for title in ranked if title in checked)
+        return Suggestions(titles, direct=bool(evidence.target and titles))
 
     async def headwords(self, words: list[str], language: Language) -> dict[str, Headword]:
         if (
             language.code not in SECTIONS
             or not words
-            or len(words) > _CHOICE_LIMIT
+            or len(words) > _READING_LIMIT
             or any(not word.isalpha() or validate_word(word, language) for word in words)
         ):
             return {}

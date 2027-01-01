@@ -503,31 +503,33 @@ second invented word. The extra question is asked only on that path, and only wh
 the first judgement refused.
 
 **A refused word can still lead to a new lookup.** For a single word typed
-in German, Serbian or English, the refusal can offer up to three dictionary
-headwords in the same language and script. A documented form such as German
-`Wähl` can point to `wählen` without calling the form a mistake. A spelling
-like `Strase` may offer both `Straße` and `Strafe`. The original refusal and
-any offer to look up a target-language word stay visible. Missing dictionary
-evidence or a service failure can leave the entry without choices.
+in German, Serbian or English, the refusal can offer dictionary headwords
+in the same language and script. A verified, explicit dictionary correction
+or lemma takes priority. German `Wähl` can point directly to `wählen`
+without calling the form a mistake.
 
-Each dictionary choice opens a separate entry, like a word tapped in an analysis,
-with the original request's card or lookup-only intent. A choice still has
-to pass the normal usage check. A refusal there offers no further dictionary
-choices. The refused entry itself has no note or playable audio.
+Otherwise, for a single alphabetic word of at least five letters, combine
+Wiktionary's fuzzy title matches with Wikipedia's whole-word fuzzy search.
+Order the spellings by the number of edits from the submitted word in the
+learner's script. Distance determines order only. Show the closest three
+distinct results. When there are more, **Show more** reveals the rest of
+the results already found. Keep the original refusal and any offer to look
+up a target-language word visible.
 
-Without dictionary choices, a refused single alphabetic word of at least
-five letters can show up to three unverified spellings from Wikipedia
-articles. Search the whole word using the encyclopedia's fuzzy search.
-Never invent variants or require a dictionary headword for these leads.
-Show the original script, the edition and a link to the article. An exact
-match can sit alongside other spellings. For Serbian, include Croatian
-articles with a warning that these do not establish Serbian usage.
+Label dictionary words and unverified article matches separately. A
+verified headword takes precedence when both sources offer a spelling.
+A dictionary choice like `Straße` or `Strafe` for `Strase` opens a separate
+entry with the original card or lookup-only intent. The usual usage check
+still applies. An article match needs no dictionary entry. Show the edition
+and a link to the source. An exact match links only to the article. A
+different spelling opens a separate lookup without a card. For Serbian,
+include Croatian articles with a warning that these do not establish
+Serbian usage.
 
-Selecting a different spelling opens a separate lookup without a card,
-even for a card request. No selection starts another search for alternatives.
-A web search link lets the reader search the original word even on a service
-failure or for shorter words. Only the word goes to search, never the
-learner's context, history or notes.
+No selection starts another search for alternatives. The refused entry
+has no note or playable audio. A web search link lets the reader search
+the original word even on a service failure or for shorter words. Only the
+word goes to search, never the learner's context, history or notes.
 
 **A note is stored only for the wording its answer analysed.** Where the answer
 analysed another spelling, the card is for that word — applied, not offered, because

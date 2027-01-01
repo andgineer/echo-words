@@ -687,6 +687,7 @@ def test_choice_retries_remain_units_when_only_the_stream_acknowledges_them(
 def test_refusal_keeps_text_sources_and_only_allows_lookups(
     page, settings, monkeypatch, word, choice, source, accepted
 ):
+    choices = [choice, "Prioratski"] if accepted else [choice]
     gate = Gate()
     writes = []
     searches = []
@@ -731,7 +732,7 @@ def test_refusal_keeps_text_sources_and_only_allows_lookups(
         expect(page.locator(".working.pending")).to_be_visible()
         expect(page.locator(".entry-text, .text-match")).to_have_count(0)
         gate.open()
-        expect(page.locator(".text-matches .choice")).to_have_text(choice)
+        expect(page.locator(".text-matches .choice")).to_have_text(choices)
         expect(page.locator(".entry-text, .correction, audio, .delete-card")).to_have_count(0)
         page.reload()
         page.get_by_test_id("lang-sr").click()
@@ -764,4 +765,99 @@ def test_refusal_keeps_text_sources_and_only_allows_lookups(
         assert len(searches) == 2
         assert not writes
         page.get_by_role("tab", name=word, exact=True).click()
-        expect(page.locator(".text-matches .choice")).to_have_text(choice)
+        expect(page.locator(".text-matches .choice")).to_have_text(choices)
+
+
+@pytest.mark.parametrize(
+    ("selected", "more", "lookup"),
+    [("Fausto", "Show more", True), ("Faustkampf", "Показать ещё", False)],
+)
+def test_show_more_keeps_mixed_sources_and_selection_intent_after_reload(
+    page, settings, monkeypatch, selected, more, lookup
+):
+    requests = []
+    writes = []
+    add = AnkiStore.add_note
+    reader = Dictionary(budget=10)
+    data = Path(__file__).parent / "data"
+    titles = json.loads((data / "wiktionary_titles.json").read_text())["de"]["Faust"]
+    entry = json.loads((data / "wiktionary.json").read_text())["articles"]["Faustkampf"]
+    if not lookup:
+        in_russian(page)
+
+    async def track_add(self, note, deck, audio_path):
+        writes.append(note.word)
+        return await add(self, note, deck, audio_path)
+
+    async def get(wiki, params):
+        requests.append((wiki, params))
+        if "titles" in params:
+            pages = []
+            for title in params["titles"].split("|"):
+                record = {"ns": 0, "title": title}
+                if title == "Faustkampf":
+                    main = {"contentmodel": "wikitext", "content": entry["content"]}
+                    record["revisions"] = [{"revid": entry["revision"], "slots": {"main": main}}]
+                else:
+                    record["missing"] = True
+                pages.append(record)
+            return {"batchcomplete": True, "query": {"pages": pages}}
+        if params["list"] == "prefixsearch":
+            return {"query": {"prefixsearch": [{"ns": 0, "title": t} for t in titles]}}
+        matches = [
+            (5238007, "Faustner"),
+            (664646, "Fausts"),
+            (17095, "Faust"),
+            (25439, "Fausts"),
+            (177540, "Fausti"),
+            (446105, "Fausto"),
+        ]
+        hits = [
+            {"ns": 0, "pageid": number, "snippet": f'<span class="searchmatch">{word}</span>'}
+            for number, word in matches
+        ]
+        return {"query": {"search": hits}}
+
+    monkeypatch.setattr(reader, "_get", get)
+    monkeypatch.setattr(AnkiStore, "add_note", track_add)
+    with live_app(
+        settings,
+        monkeypatch,
+        choices=reader.recover,
+        handles=[
+            FakeHandle([answer("withheld", "Faust")]),
+            FakeHandle([answer("selected", selected)]),
+        ],
+        attestations=[REFUSED, VOUCHED],
+    ) as app:
+        page.goto(app.url)
+        page.get_by_test_id("lang-de").click()
+        page.locator("#word").fill("Faust")
+        page.locator(".submit").click()
+        toggle = page.get_by_role("button", name=more, exact=True)
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+        expect(page.locator(".text-match strong")).to_have_text("Faust")
+        expect(page.locator(".choice")).to_have_text(["Fausts", "Fausti"])
+        page.reload()
+        page.get_by_test_id("lang-de").click()
+        toggle.press("Enter")
+        expect(page.locator(".more-choices")).to_have_attribute("aria-expanded", "true")
+        expect(page.locator(".choice")).to_have_text(
+            ["Fausts", "Fausti", "Fausto", "Faustner", "Faustkampf"]
+        )
+        expect(page.locator(".text-match a")).to_have_count(5)
+        expect(page.locator(".choices:not(.text-matches) legend")).to_have_text(
+            "Wiktionary headwords" if lookup else "Слова из Викисловаря"
+        )
+        page.locator(".more-choices").click()
+        expect(page.locator(".choice")).to_have_count(2)
+        toggle.click()
+        assert not writes
+        with page.expect_request("**/api/words") as sent:
+            page.get_by_role("button", name=selected, exact=True).click()
+        body = sent.value.post_data_json
+        assert (body["word"], body["lookup_only"], body["shape"]) == (selected, lookup, "unit")
+        expect(page.locator(".entry-text")).to_have_text("selected")
+        expect(page.locator(".delete-card")).to_have_count(0 if lookup else 1)
+        assert writes == ([] if lookup else [selected])
+        assert len(requests) == 4

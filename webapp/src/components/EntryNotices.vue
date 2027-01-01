@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "../i18n/index.js";
 import { reverseOffer, translatedFrom } from "../i18n/languageWording.js";
 
@@ -11,6 +11,30 @@ const props = defineProps({
   expired: { type: Boolean, default: false },
 });
 const emit = defineEmits(["switch", "reverse", "choose"]);
+
+const initialChoices = 3;
+const expanded = ref(false);
+watch(() => props.entry.entry_id, () => { expanded.value = false; });
+
+const spellings = computed(() => {
+  const results = (props.entry.word_choices ?? []).map((word) => ({ word }));
+  for (const hit of props.entry.text_matches ?? []) {
+    // Older history has article matches alone and no combined positions.
+    results.splice(hit.position ?? results.length, 0, hit);
+  }
+  return results;
+});
+
+const groups = computed(() => {
+  const result = [];
+  const visible = expanded.value ? spellings.value : spellings.value.slice(0, initialChoices);
+  for (const hit of visible) {
+    const article = !!hit.edition;
+    if (article !== result.at(-1)?.article) result.push({ article, hits: [] });
+    result.at(-1).hits.push(hit);
+  }
+  return result;
+});
 
 const spellingNotice = computed(() => {
   // Whatever the answer did with the spelling is said above the analysis, because
@@ -81,28 +105,29 @@ const correctionLabel = computed(() => {
     >
       {{ correctionLabel }}
     </button>
-    <fieldset v-if="entry.card_status === 'unattested' && entry.word_choices?.length" class="choices">
-      <legend>{{ t(entry.lookup_only ? "add.choiceLookup" : "add.choiceCard") }}</legend>
-      <button
-        v-for="word in entry.word_choices"
-        :key="word"
-        type="button"
-        class="btn-inline choice"
-        :lang="entry.lang"
-        :disabled="busy"
-        @click="emit('choose', word)"
+    <template v-if="entry.card_status === 'unattested'">
+      <fieldset
+        v-for="group in groups"
+        :key="group.hits[0].word"
+        class="choices"
+        :class="{ 'text-matches': group.article }"
       >
-        {{ word }}
-      </button>
-    </fieldset>
-    <template v-else-if="entry.card_status === 'unattested'">
-      <fieldset v-if="entry.text_matches?.length" class="choices text-matches">
-        <legend>{{ t("add.textMatches") }}</legend>
-        <p v-if="entry.text_matches.some((hit) => hit.edition === 'hr')">
-          {{ t("add.croatianUsage") }}
-        </p>
-        <p v-if="entry.text_matches.some((hit) => !hit.exact)">{{ t("add.choiceLookup") }}</p>
-        <div v-for="hit in entry.text_matches" :key="hit.word" class="text-match">
+        <template v-if="group.article">
+          <legend>{{ t("add.textMatches") }}</legend>
+          <p v-if="group.hits.some((hit) => hit.edition === 'hr')">
+            {{ t("add.croatianUsage") }}
+          </p>
+          <p v-if="group.hits.some((hit) => !hit.exact)">{{ t("add.choiceLookup") }}</p>
+        </template>
+        <template v-else>
+          <legend>{{ t("add.dictionaryMatches") }}</legend>
+          <p>{{ t(entry.lookup_only ? "add.choiceLookup" : "add.choiceCard") }}</p>
+        </template>
+        <span
+          v-for="hit in group.hits"
+          :key="hit.word"
+          :class="{ 'text-match': group.article }"
+        >
           <strong v-if="hit.exact" :lang="entry.lang">{{ hit.word }}</strong>
           <button
             v-else
@@ -114,11 +139,20 @@ const correctionLabel = computed(() => {
           >
             {{ hit.word }}
           </button>
-          <a :href="hit.url" target="_blank" rel="noopener noreferrer">
-            {{ t('add.wiki.' + hit.edition) }}
+          <a v-if="group.article" :href="hit.url" target="_blank" rel="noopener noreferrer">
+            {{ t("add.wiki." + hit.edition) }}
           </a>
-        </div>
+        </span>
       </fieldset>
+      <button
+        v-if="spellings.length > initialChoices"
+        type="button"
+        class="btn-inline more-choices"
+        :aria-expanded="expanded"
+        @click="expanded = !expanded"
+      >
+        {{ t(expanded ? "add.fewerChoices" : "add.moreChoices") }}
+      </button>
       <a
         v-if="entry.usage_search_url"
         class="btn-inline usage-search"
@@ -167,6 +201,13 @@ const correctionLabel = computed(() => {
   margin-top: 0.4rem;
 }
 
+.more-choices {
+  min-height: 2.5rem;
+  margin-right: 0.5rem;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
 .choices {
   margin-top: 0.7rem;
   min-width: 0;
@@ -175,11 +216,11 @@ const correctionLabel = computed(() => {
   font-size: 0.85rem;
 }
 
-.text-matches legend {
+.choices legend {
   font-weight: 600;
 }
 
-.text-matches p {
+.choices p {
   margin-top: 0.3rem;
 }
 

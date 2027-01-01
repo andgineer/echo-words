@@ -401,15 +401,16 @@ it("keeps dictionary choices separate from replacement and available after expir
     controls_expired: true,
   };
   const wrapper = card(entry);
-  expect(wrapper.get(".choices legend").text()).toBe("Analyse and add a card if confirmed");
+  expect(wrapper.get(".choices legend").text()).toBe("Wiktionary headwords");
+  expect(wrapper.get(".choices p").text()).toBe("Analyse and add a card if confirmed");
   expect(wrapper.find(".correction").exists()).toBe(false);
   expect(wrapper.get(".choice").attributes("lang")).toBe("de");
   await wrapper.get(".choice").trigger("click");
   expect(wrapper.emitted("choose")).toEqual([["wählen"]]);
   locale.value = "ru";
   await nextTick();
-  expect(wrapper.get(".choices legend").text()).toContain("добавить карточку");
-  expect(card({ ...entry, lookup_only: true }).get(".choices legend").text()).toBe(
+  expect(wrapper.get(".choices p").text()).toContain("добавить карточку");
+  expect(card({ ...entry, lookup_only: true }).get(".choices p").text()).toBe(
     "Разобрать без карточки",
   );
   expect(card({ ...entry, word_choices: [] }).find(".choices").exists()).toBe(false);

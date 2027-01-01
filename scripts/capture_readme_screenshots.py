@@ -33,7 +33,8 @@ REFUSED_ENTRY = {
     "lookup_only": False,
     "status": "done",
     "card_status": "unattested",
-    "word_choices": ["Straße", "Strafe"],
+    "word_choices": ["Straße", "Strafe", "Strauß", "Strahl", "strahlend", "Straßenbahn"],
+    "usage_search_url": "https://duckduckgo.com/?q=%22Strase%22",
     "reverse_offered": True,
 }
 
@@ -57,6 +58,7 @@ TEXT_MATCH_ENTRY = {
             ("prioratska", "hr", 343139),
             ("Prioratski", "sr", 2552),
             ("prigratska", "hr", 254926),
+            ("Privratski", "sr", 4043539),
         ]
     ],
 }
