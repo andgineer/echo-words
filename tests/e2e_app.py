@@ -23,6 +23,7 @@ from playwright.sync_api import Page
 
 from echo_words.api import create_app
 from echo_words.config import Settings
+from echo_words.dictionary import Recovery
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BUILT_PWA = REPO_ROOT / "_static"
@@ -69,12 +70,11 @@ def _no_lookups(
     async def nothing(*_args: object, **_kwargs: object) -> None:
         return None
 
-    async def no_choices(*_args: object) -> list[str]:
-        return []
+    async def recover(word, language):
+        result = await choices(word, language) if choices else []
+        return result if isinstance(result, Recovery) else Recovery(result)
 
-    monkeypatch.setattr(
-        "echo_words.api.Dictionary", lambda: SimpleNamespace(choices=choices or no_choices)
-    )
+    monkeypatch.setattr("echo_words.api.Dictionary", lambda: SimpleNamespace(recover=recover))
     monkeypatch.setattr("echo_words.api.fetch_pronunciation", audio or nothing)
     monkeypatch.setattr(
         "echo_words.api.Wiktionary",

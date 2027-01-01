@@ -113,6 +113,15 @@ word to try another choice.
 
 <img src="images/screenshots/word-choices.png" width="320" alt="The refused word Strase with choices Straße and Strafe"/>
 
+If the dictionary has no suggestions, echo-words looks for the spelling and
+nearby forms in Wikipedia articles. Only words of five letters or more get
+this search. For Serbian it also checks the Croatian edition. An example in
+Croatian leaves Serbian usage open. Follow the source link to read the article
+or select another spelling for a lookup without adding a card. **Search the
+web** opens DuckDuckGo with the original word in quotes.
+
+<img src="images/screenshots/text-matches.png" width="320" alt="Unverified spellings with links to Serbian and Croatian Wikipedia articles"/>
+
 ## Under the hood
 
 **Getting a complete answer from a changing model pool.** Free LLM providers vary

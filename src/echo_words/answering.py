@@ -24,6 +24,7 @@ from echo_words.broker import BackendError
 from echo_words.card import ParsedAnswer, ParsedText, ParsedUnit
 from echo_words.cascade import Cascade, PaidRefusal, told_to_the_page
 from echo_words.completion import Completion
+from echo_words.dictionary import Recovery
 from echo_words.events import EventHub
 from echo_words.history import Entry, History
 from echo_words.jobs import (
@@ -51,7 +52,7 @@ UPDATE_INTERVAL_SECONDS = 0.5
 logger = logging.getLogger(__name__)
 
 
-type ChoiceLookup = Callable[[str, Language], Awaitable[list[str]]]
+type ChoiceLookup = Callable[[str, Language], Awaitable[Recovery]]
 
 
 class Clock(Protocol):
@@ -162,10 +163,12 @@ class Answering:
             if stored.status == UNATTESTED_STATUS:
                 run.withhold()
                 if job.typed and job.kind == "submit" and self._choices is not None:
-                    choices = await self._choices(job.word, job.language)
+                    recovery = await self._choices(job.word, job.language)
                     if not self._is_current(job):
                         return None
-                    entry.answer.word_choices = choices
+                    entry.answer.word_choices = recovery.choices
+                    entry.answer.text_matches = list(recovery.matches)
+                    entry.answer.usage_search_url = recovery.search_url
             await self._describe(job, entry, run, route, stored, audio)
             await self._finish(entry, run, stored)
         finally:

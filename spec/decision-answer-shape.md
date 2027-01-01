@@ -450,12 +450,53 @@ model calls. This sample measures the dictionary alone. In the
 [recorded correction](../tests/data/mozda_recorded.json), the second
 judgement accepts `можда` and the normal note proceeds without this search.
 
+### Matches in published text after a refusal
+
+If a typed refusal has no dictionary choices, look for the submitted
+word in running text. A dictionary can miss every relevant title even
+when the spelling appears in an article. Use
+[CirrusSearch](https://www.mediawiki.org/wiki/Help:CirrusSearch) on
+Wikipedia with its one-edit fuzzy search for the whole word. Keep the
+five-letter minimum for fuzzy search. Never generate candidate words
+from spelling rules. English and German each use their own edition.
+Serbian uses the Serbian edition and the Croatian edition in parallel,
+with script conversion where possible. Allow two more seconds in total.
+A slow or unavailable edition leaves any other results usable.
+
+Read only highlighted alphabetic words from up to ten articles per edition.
+Rank by Damerau–Levenshtein distance using RapidFuzz, also used for
+dictionary titles. Compare in the learner's script, ignoring case.
+Keep exact matches ahead of one-edit matches. Merge repeats and resolve
+ties by edition, preferring Serbian, then by search order. Show at most
+three. Link to the article under the edition's name and keep the match
+and its provenance without storing snippets. A link supports checking a
+spelling in context. It establishes neither language nor meaning. Names,
+foreign quotes and errors can all match. Keep these leads separate from
+dictionary choices. A tap on a different spelling is always lookup-only.
+DuckDuckGo receives the original quoted word only if the reader follows
+the general search link.
+
+**Public sample, 1 January 2027.** Thirteen local checks with fresh caches
+took 879–1,853 ms each, median 1,114 ms. The 47 Wikimedia requests included
+15 full-text searches on ten inputs, adding 303–576 ms per searched input,
+median 402 ms. No provider key, payment or model calls were involved.
+These timings exclude the original answer and measure retrieval only.
+
+| Input | Result |
+| --- | --- |
+| Serbian `priaratska`, `приаратска` | In both scripts the first lead was `prioratska` in [Bartol Berislavić](https://hr.wikipedia.org/?curid=343139) and [Juraj Vitovec](https://hr.wikipedia.org/?curid=564187). The unrelated `prigratska` also appeared. |
+| Serbian `prioratska`, `приоратска` | The same Croatian occurrence came first. The Serbian edition supplied `Приоратски` in [1799](https://sr.wikipedia.org/?curid=2552) and [Гатчина](https://sr.wikipedia.org/?curid=614919). Neither establishes the original form in Serbian. The third lead was `prigratska`. |
+| German `Faust`, English `Hamlet` | [Faust](https://de.wikipedia.org/?curid=17095) and [hamlet](https://en.wikipedia.org/?curid=396395) came first. Nearby forms such as `Fausti` and `Hamleta` need not refer to the same subject. |
+| English `hamelt` | Missed `Hamlet` in the first three. `Hamel`, `hamelet` and `Hameln` tied on distance and ranked higher in search. |
+| `Löffelangst`, `blorptium`, `змркалица` | No leads. The Serbian edition returned an error on the last input, leaving only the Croatian result. |
+| `zvizdovki`, `звиздовки`, `Strase` | Dictionary choices only, with no full-text requests. |
+
 ### Web evidence after a refusal
 
 On 30 December 2026 two independent web indexes each added a plausible
 reading for **one of twelve** public inputs beyond the app's dictionary
 choices. Both found the same English title. Neither added a German or
-Serbian reading. Search remains off.
+Serbian reading. Neither index is used automatically.
 
 The comparison ran the dictionary on each word with a fresh cache. It
 offered the bird lemma on four inputs and no choices on the other eight.

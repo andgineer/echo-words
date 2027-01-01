@@ -58,6 +58,10 @@ DictionaryLookup = Callable[[str, Language], Coroutine[Any, Any, bool | None]]
 UsageLookup = Callable[[str, Language], Coroutine[Any, Any, Usage | None]]
 
 
+def usage_search_url(wording: str) -> str:
+    return USAGE_SEARCH_URL.format(query=quote_plus(f'"{wording}"'))
+
+
 class Wikipedia:
     """Occurrences of a wording in running text, which no dictionary can bound.
 
@@ -88,7 +92,7 @@ class Wikipedia:
         return Usage(
             hits=hits,
             examples=[text for _count, texts in answered for text in texts][:USAGE_EXAMPLES],
-            search_url=USAGE_SEARCH_URL.format(query=quote_plus(f'"{wording}"')),
+            search_url=usage_search_url(wording),
         )
 
     async def _search(self, wording: str, language: Language) -> tuple[int, list[str]] | None:

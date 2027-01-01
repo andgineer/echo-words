@@ -9,7 +9,7 @@ raced.
 import json
 import re
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from e2e_app import Gate, answer, live_app, wait_for_server_entry
@@ -19,6 +19,7 @@ from playwright.sync_api import Page, expect
 
 from echo_words.anki_store import AnkiStore
 from echo_words.config import Settings
+from echo_words.dictionary import Dictionary
 from echo_words.language_catalog import BY_CODE
 
 pytestmark = pytest.mark.e2e
@@ -674,3 +675,93 @@ def test_choice_retries_remain_units_when_only_the_stream_acknowledges_them(
         expect(page.locator(".notice-text")).to_contain_text("No card was made")
         expect(page.locator(".choice")).to_have_count(0)
         assert calls == ["Strase"]
+
+
+@pytest.mark.parametrize(
+    ("word", "choice", "source", "accepted"),
+    [
+        ("priaratska", "prioratska", "Croatian Wikipedia", True),
+        ("приоратска", "Приоратски", "Хорватская Википедия", False),
+    ],
+)
+def test_refusal_keeps_text_sources_and_only_allows_lookups(
+    page, settings, monkeypatch, word, choice, source, accepted
+):
+    gate = Gate()
+    writes = []
+    searches = []
+    reader = Dictionary(budget=10)
+    if not accepted:
+        in_russian(page)
+
+    async def track_add(self, note, deck, audio_path):
+        writes.append(note.word)
+
+    async def get(wiki, params):
+        if "titles" in params:
+            pages = [
+                {"ns": 0, "title": title, "missing": True} for title in params["titles"].split("|")
+            ]
+            return {"batchcomplete": True, "query": {"pages": pages}}
+        if params["list"] == "prefixsearch":
+            return {"query": {"prefixsearch": []}}
+        searches.append(params["srsearch"])
+        await gate.wait()
+        match, page_id = ("prioratska", 343139) if wiki == "hr" else ("Приоратски", 2552)
+        hit = {"ns": 0, "pageid": page_id, "snippet": f'<span class="searchmatch">{match}</span>'}
+        return {"query": {"search": [hit]}}
+
+    monkeypatch.setattr(reader, "_get", get)
+    monkeypatch.setattr(AnkiStore, "add_note", track_add)
+    handles = [
+        FakeHandle([article("withheld", word, submission=word, submission_language="sr")]),
+        FakeHandle([answer("selected spelling", choice)]),
+    ]
+    with live_app(
+        settings,
+        monkeypatch,
+        choices=reader.recover,
+        handles=handles,
+        attestations=[REFUSED, VOUCHED if accepted else REFUSED],
+    ) as app:
+        page.goto(app.url)
+        page.get_by_test_id("lang-sr").click()
+        page.locator("#word").fill(word)
+        page.locator(".submit").click()
+        expect(page.locator(".working.pending")).to_be_visible()
+        expect(page.locator(".entry-text, .text-match")).to_have_count(0)
+        gate.open()
+        expect(page.locator(".text-matches .choice")).to_have_text(choice)
+        expect(page.locator(".entry-text, .correction, audio, .delete-card")).to_have_count(0)
+        page.reload()
+        page.get_by_test_id("lang-sr").click()
+        label = "without adding a card" if accepted else "без карточки"
+        expect(page.locator(".text-matches")).to_contain_text(label)
+        link = page.get_by_role("link", name=source)
+        expect(link).to_have_attribute("href", "https://hr.wikipedia.org/?curid=343139")
+        expect(link).to_have_attribute("rel", "noopener noreferrer")
+        web = urlsplit(page.locator(".usage-search").get_attribute("href"))
+        assert web.hostname == "duckduckgo.com" and parse_qs(web.query) == {"q": [f'"{word}"']}
+        if not accepted:
+            expect(page.locator(".text-match strong")).to_have_text(word)
+            expect(page.locator(".text-matches")).to_contain_text("не подтверждают")
+        assert not writes
+        with page.expect_request("**/api/words") as sent:
+            page.get_by_role("button", name=choice, exact=True).click()
+        body = sent.value.post_data_json
+        assert (body["word"], body["lang"], body["lookup_only"], body["shape"]) == (
+            choice,
+            "sr",
+            True,
+            "unit",
+        )
+        if accepted:
+            expect(page.locator(".entry-text")).to_have_text("selected spelling")
+        else:
+            expect(page.locator(".notice-text")).to_contain_text(choice)
+            expect(page.locator(".text-match, .usage-search")).to_have_count(0)
+        expect(page.locator(".delete-card")).to_have_count(0)
+        assert len(searches) == 2
+        assert not writes
+        page.get_by_role("tab", name=word, exact=True).click()
+        expect(page.locator(".text-matches .choice")).to_have_text(choice)

@@ -236,7 +236,7 @@ async function chooseWord(entry, word) {
     await sendWord(word, {
       shape: "unit",
       lang: entry.lang,
-      lookupOnly: !!entry.lookup_only,
+      lookupOnly: !!entry.lookup_only || !entry.word_choices?.includes(word),
       choiceFrom,
       requestId,
       resending,

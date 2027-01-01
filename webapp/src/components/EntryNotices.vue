@@ -95,6 +95,39 @@ const correctionLabel = computed(() => {
         {{ word }}
       </button>
     </fieldset>
+    <template v-else-if="entry.card_status === 'unattested'">
+      <fieldset v-if="entry.text_matches?.length" class="choices text-matches">
+        <legend>{{ t("add.textMatches") }}</legend>
+        <p v-if="entry.text_matches.some((hit) => hit.edition === 'hr')">
+          {{ t("add.croatianUsage") }}
+        </p>
+        <p v-if="entry.text_matches.some((hit) => !hit.exact)">{{ t("add.choiceLookup") }}</p>
+        <div v-for="hit in entry.text_matches" :key="hit.word" class="text-match">
+          <strong v-if="hit.exact" :lang="entry.lang">{{ hit.word }}</strong>
+          <button
+            v-else
+            type="button"
+            class="btn-inline choice"
+            :lang="entry.lang"
+            :disabled="busy"
+            @click="emit('choose', hit.word)"
+          >
+            {{ hit.word }}
+          </button>
+          <a :href="hit.url" target="_blank" rel="noopener noreferrer">
+            {{ t('add.wiki.' + hit.edition) }}
+          </a>
+        </div>
+      </fieldset>
+      <a
+        v-if="entry.usage_search_url"
+        class="btn-inline usage-search"
+        :href="entry.usage_search_url"
+        target="_blank"
+        rel="noopener noreferrer"
+        >{{ t("add.seeUsageSearch") }}</a
+      >
+    </template>
     <button
       v-if="entry.reverse_offered"
       class="btn-inline reverse-offer"
@@ -140,6 +173,28 @@ const correctionLabel = computed(() => {
   padding: 0;
   border: 0;
   font-size: 0.85rem;
+}
+
+.text-matches legend {
+  font-weight: 600;
+}
+
+.text-matches p {
+  margin-top: 0.3rem;
+}
+
+.text-match {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 0.4rem;
+  overflow-wrap: anywhere;
+}
+
+.text-match a {
+  color: var(--accent);
+  padding-block: 0.5rem;
+  text-decoration: underline;
 }
 
 .choices .choice {

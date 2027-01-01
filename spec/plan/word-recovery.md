@@ -5,7 +5,9 @@
 found misleading links and unsupported explanations. Dictionary choices
 are available after a refusal. Automatic morphology rescue remains
 experimental after the [fresh review](../decision-llm-backend.md#dictionary-confirmation-of-refused-forms--2026-12-30).
-The live refusal rule and production prompts remain unchanged. Search is off.
+The live refusal rule and production prompts remain unchanged. When no
+dictionary choice is available, Wikipedia full-text matches and a manual
+web search link offer leads without requiring a formal lemma.
 Contextual readings remain isolated from live requests.
 
 A learner may know only what a word sounded like. Give them a way to find it
@@ -25,8 +27,8 @@ experience and proposed implementation. It grants no release approval.
 Prefer the free pool for speed. Use a configured paid model whenever
 recovery needs it, including for a better answer on a hard case. No
 per-lookup approval is needed. Keep the existing service limits and
-measure latency and quality by answering tier. Provider selection for
-web search and the repository's benchmark rules are separate decisions.
+measure latency and quality by answering tier. Automatic general web search and the repository's benchmark rules are
+separate decisions.
 
 For a typed single word, the article and the independent usage judgement
 run together. A negative judgement can suppress a valid morphology article.
@@ -43,7 +45,8 @@ The following decisions remain with the operator.
 - Choose a search provider, how search is enabled, request limits and cost.
   A refinement can yield new headwords to verify and search for. Never
   forward entire context submissions, history or Anki data to search.
-  Keep search off until configured. Recovery must work without a search key.
+  Keep automatic general web search off until configured. The Wikipedia
+  search and the manual web link work without a search key.
 
 Record approved behaviour in the functional description and relevant decisions
 with the corresponding implementation. Keep speculative behaviour here.
@@ -249,13 +252,21 @@ keeps the selected word separate. Replay the ranking, verified words and
 recorded corrections with `uv run pytest tests/test_dictionary.py`.
 Browser coverage includes both scripts, reconnect, offline retry and expiry.
 
-### 4. Evaluate independent web search before choosing a service
+### 4. Find candidates in published text
 
-**Recommendation, 30 December 2026.** Keep web search off for step 5.
+**Operator direction, 1 January 2027.** Use existing web and fuzzy search
+tools for words absent from dictionaries. Do not derive candidates with
+custom typo, suffix or lemma rules. The
+[public sample](../decision-answer-shape.md#matches-in-published-text-after-a-refusal)
+covers the live full-text fallback and its limitations. Both scripts of
+`priaratska` found `prioratska` first. A lead is an opportunity to look
+up a spelling, never grounds for automatically making a card. Recheck
+these cases with `uv run pytest tests/test_dictionary.py tests/test_e2e_reverse.py`.
+
+**General web indexes, 30 December 2026.** Keep these services off for step 5.
 The [twelve public cases and deployment timings](../decision-answer-shape.md#web-evidence-after-a-refusal)
 show a gain only for `Hamlet`. Neither index found even the documented
-Serbian bird inflection. The operator has yet to decide whether to proceed
-without search or authorize further evaluation. The comparison needed
+Serbian bird inflection. The comparison needed
 no signup, personal API key, spending or integration.
 
 - [Mwmbl](https://developer.mwmbl.org/) advertises anonymous trials at
@@ -311,8 +322,7 @@ first-reading replay of the earlier packet as an offline baseline for
 testing whether independent evidence for the relation
 between the submitted form and the proposed word can protect the learner
 without losing valid choices. Check the explanation language and claims
-separately. First-only display still leaves bad explanations. Keep live
-dictionary choices unchanged.
+separately. First-only display still leaves bad explanations. Keep dictionary choices and article matches independent of this experiment.
 
 Live integration, the refinement interface and browser verification remain
 open until a measured candidate passes review. The intended flow follows.
@@ -334,7 +344,8 @@ open until a measured candidate passes review. The intended flow follows.
   output and reject unsafe URLs. Avoid arbitrary server-side URL fetches.
 - Keep possibilities outside the normal article and Anki path. An
   interpretation can be useful without a verified headword. Offer a
-  normal lookup link only for a checked word. No automatic notes, audio
+  normal lookup link only for a checked model proposal. The independent
+  text matches above remain lookup-only. No automatic notes, audio
   or speculative changes to the saved word. Label
   uncertainty even when the base noun is known.
 - “Add a phrase or title” refines this entry with one explicit request.

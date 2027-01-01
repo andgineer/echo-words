@@ -56,6 +56,7 @@ BLANK = {
     "paid_answer_available": False,
     "reverse_offered": False,
     "word_choices": [],
+    "text_matches": [],
     "foreign_language": None,
 }
 
@@ -91,6 +92,7 @@ ANSWERED = {
     "paid_answer_available": False,
     "reverse_offered": False,
     "word_choices": [],
+    "text_matches": [],
     "foreign_language": None,
 }
 

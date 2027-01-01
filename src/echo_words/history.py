@@ -7,6 +7,7 @@ from itertools import islice
 from typing import Literal
 
 from echo_words.card import AnswerKind
+from echo_words.spellings import TextMatch
 
 type SegmentKind = Literal["text", "expression", "senses", "equivalents"]
 
@@ -65,6 +66,7 @@ class Answer:
     # The tab's language refused the typed word, so it may be a target word instead.
     reverse_offered: bool = False
     word_choices: list[str] = field(default_factory=list)
+    text_matches: list[TextMatch] = field(default_factory=list)
     # The code of the language the answer says the input is in, when no tab teaches it.
     foreign_language: str | None = None
 

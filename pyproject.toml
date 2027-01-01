@@ -25,6 +25,7 @@ dependencies = [
     "invoke>=2.2.0",
     "python-dotenv>=1.2.3",
     "tomli-w>=1.2.0",
+    "rapidfuzz>=4.0.1",
 ]
 [[project.authors]]
 name = "Andrey Sorokin"

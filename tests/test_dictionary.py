@@ -6,6 +6,7 @@ from dataclasses import replace
 from email.utils import formatdate
 from pathlib import Path
 from unittest.mock import Mock
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
@@ -24,11 +25,11 @@ from echo_words.__about__ import USER_AGENT
 from echo_words.anki_store import Added
 from echo_words.answer_parser import extract_answer, parse_attestation
 from echo_words.definitions import UNKNOWN, Evidence, read_definitions
-from echo_words.dictionary import CONCURRENCY, MAX_BYTES, Dictionary, Headword, Reading
+from echo_words.dictionary import CONCURRENCY, MAX_BYTES, Dictionary, Headword, Reading, Recovery
 from echo_words.jobs import Job
 from echo_words.morphology import check_refused_morphology
 from echo_words.pipeline import WordPipeline
-from echo_words.spellings import rank_titles
+from echo_words.spellings import TextMatch, rank_titles
 from echo_words.wording import MAX_WORD_LENGTH
 
 pytestmark = pytest.mark.anyio
@@ -69,6 +70,11 @@ def wiki(monkeypatch, entries, titles):
     async def handle(request):
         requests.append(request)
         assert request.headers["User-Agent"] == USER_AGENT
+        if "srsearch" in request.url.params:
+            assert request.url.params["list"] == "search"
+            assert request.url.params["srlimit"] == "10"
+            assert request.url.params["formatversion"] == "2"
+            return await handle.text(request)
         if "pssearch" in request.url.params:
             wiki = request.url.host.split(".")[0]
             assert request.url.params["list"] == "prefixsearch"
@@ -91,6 +97,7 @@ def wiki(monkeypatch, entries, titles):
         return httpx.Response(200, json=batch(request, entries))
 
     handle.reply = None
+    handle.text = None
     handle.requests = requests
     original = httpx.AsyncClient
     monkeypatch.setattr(
@@ -734,7 +741,7 @@ async def test_approved_mozda_correction_and_forced_refusal_are_separate_paths(
         [Completion([answers["typo"]])], attestations=[answers["attestation"], second]
     )
     anki = RecordingAnki(Added(1, None, ("Recognition",)))
-    pipeline = WordPipeline(cascade, target_lang="Russian", anki=anki, choices=Dictionary().choices)
+    pipeline = WordPipeline(cascade, target_lang="Russian", anki=anki, choices=Dictionary().recover)
     pipeline.start()
     try:
         async with pipeline.events.subscribe() as events:
@@ -783,7 +790,7 @@ async def test_refused_imperative_offers_the_lemma_only_for_the_original_typed_w
         attestations=[recorded_imperatives[f"attestation-{key}"]["answer"]],
     )
     anki = RecordingAnki(Added(1, None, ("Recognition",)))
-    pipeline = WordPipeline(cascade, target_lang="Russian", anki=anki, choices=Dictionary().choices)
+    pipeline = WordPipeline(cascade, target_lang="Russian", anki=anki, choices=Dictionary().recover)
     pipeline.start()
     try:
         entry = await pipeline.enqueue(languages["de"], "Wähl", False, intent="unit", typed=typed)
@@ -850,3 +857,193 @@ async def test_refinement_verifies_only_the_proposed_headword_and_survives_a_dic
 
     wiki.reply = unavailable
     assert await question.verify(readings, Dictionary()) == readings
+
+
+@pytest.fixture
+def wikipedia(wiki, titles):
+    titles["sr"].update({"priaratska": [], "приаратска": []})
+    titles["de"]["Faust"] = []
+    titles["en"]["Hamlet"] = []
+    recorded = {
+        "hr": [(343139, "prioratska"), (564187, "prioratska"), (254926, "prigratska")],
+        "sr": [(1345077, "пригратских"), (2552, "Приоратски"), (614919, "Приоратски")],
+        "de": [(5238007, "Faustner"), (664646, "Fausts"), (17095, "Faust")],
+        "en": [
+            (396395, "hamlet"),
+            (13554, "Hamlet"),
+            (396466, "hamelet"),
+            (27937164, "Hamleta"),
+            (7796320, "Hamnet"),
+        ],
+    }
+
+    async def text(request):
+        edition, domain = request.url.host.split(".", 1)
+        assert domain == "wikipedia.org"
+        hits = recorded[edition]
+        if request.url.params["srsearch"] in {
+            "blorptium~1",
+            "Löffelangst~1",
+            "змркалица~1",
+            "zmrkalica~1",
+        }:
+            hits = []
+        pages = [
+            {"ns": 0, "pageid": page, "snippet": f'<span class="searchmatch">{word}</span>'}
+            for page, word in hits
+        ]
+        return httpx.Response(200, json={"query": {"search": pages}})
+
+    wiki.text = text
+    return wiki
+
+
+@pytest.mark.parametrize(
+    ("word", "first", "second"),
+    [
+        ("priaratska", "prioratska", "prigratska"),
+        ("приаратска", "приоратска", "пригратска"),
+        ("prioratska", "prioratska", "Prioratski"),
+        ("приоратска", "приоратска", "Приоратски"),
+    ],
+)
+async def test_refused_spelling_with_no_headword_keeps_text_sources_in_either_script(
+    languages, wikipedia, word, first, second
+):
+    result = await Dictionary().recover(word, languages["sr"])
+    assert not result.choices
+    assert result.matches[0] == TextMatch(
+        first, "hr", "https://hr.wikipedia.org/?curid=343139", first == word
+    )
+    assert result.matches[1].word == second
+    if first == word:
+        assert result.matches[1] == TextMatch(
+            second, "sr", "https://sr.wikipedia.org/?curid=2552", False
+        )
+    assert len({hit.word for hit in result.matches}) == len(result.matches)
+    assert parse_qs(urlsplit(result.search_url).query) == {"q": [f'"{word}"']}
+    searches = {
+        r.url.host: r.url.params["srsearch"]
+        for r in wikipedia.requests
+        if "srsearch" in r.url.params
+    }
+    assert searches == {
+        "sr.wikipedia.org": "приоратска~1" if first == word else "приаратска~1",
+        "hr.wikipedia.org": "prioratska~1" if first == word else "priaratska~1",
+    }
+
+
+@pytest.mark.parametrize(
+    ("code", "word", "expected"),
+    [
+        ("en", "Hamlet", ["hamlet", "hamelet", "Hamleta"]),
+        ("de", "Faust", ["Faust", "Fausts"]),
+        ("en", "blorptium", []),
+        ("de", "Löffelangst", []),
+        ("sr", "змркалица", []),
+    ],
+)
+async def test_full_text_prefers_exact_then_nearby_matches_or_just_the_web_link(
+    languages, wikipedia, code, word, expected
+):
+    result = await Dictionary().recover(word, languages[code])
+    assert [match.word for match in result.matches] == expected
+    assert all(match.edition == code for match in result.matches)
+    assert result.search_url.startswith("https://duckduckgo.com/?q=")
+    assert not result.choices
+
+
+async def test_no_text_search_for_verified_choices_short_or_invalid_words(languages, wiki):
+    reader = Dictionary()
+    sr = languages["sr"]
+    for word in ["", "z" * 51, "A B", "аb", "A+B"]:
+        assert await reader.recover(word, sr) == Recovery([])
+    assert await reader.recover("bonjour", replace(sr, code="fr")) == Recovery([])
+    assert not wiki.requests
+    assert await reader.recover("Wähl", languages["de"]) == Recovery(["wählen"])
+    assert await reader.recover("Strase", languages["de"]) == Recovery(["Straße", "Strafe"])
+    assert (await reader.recover("Wahl", languages["de"])).search_url.endswith("%22Wahl%22")
+    assert all("srsearch" not in r.url.params for r in wiki.requests)
+
+
+async def test_malformed_pages_and_snippet_markup_are_never_links_or_suggestions(
+    languages, wikipedia
+):
+    span = '<span class="searchmatch">Faust</span>'
+    page = {"ns": 0, "pageid": 1, "snippet": span, "title": "Faust", "url": "javascript:bad"}
+    pages = [
+        {**page, "pageid": True},
+        {**page, "pageid": -1},
+        {**page, "pageid": "javascript:bad"},
+        {**page, "ns": 1},
+        {**page, "snippet": "Faust"},
+        {**page, "snippet": span.replace("Faust", "Fau<b>st</b>")},
+        {**page, "snippet": span.replace("Faust", "Fau st")},
+        {**page, "snippet": span.replace("Faust", "Fаust")},
+        {**page, "snippet": span + "ner"},
+        {**page, "snippet": span.replace("Faust", "Faust!")},
+    ]
+
+    async def hostile(request):
+        return httpx.Response(200, json={"query": {"search": pages}})
+
+    wikipedia.text = hostile
+    result = await Dictionary().recover("Faust", languages["de"])
+    assert result.matches == ()
+    assert result.search_url.endswith("%22Faust%22")
+
+
+async def test_full_text_shares_work_keeps_success_on_timeout_and_retries_only_failed_edition(
+    languages, wikipedia
+):
+    respond = wikipedia.text
+    cancelled = asyncio.Event()
+
+    async def stall(request):
+        if request.url.host == "sr.wikipedia.org":
+            try:
+                await asyncio.Event().wait()
+            finally:
+                cancelled.set()
+        return await respond(request)
+
+    wikipedia.text = stall
+    reader = Dictionary(budget=0.25)
+    sr = languages["sr"]
+    first, second = await asyncio.wait_for(
+        asyncio.gather(reader.recover("prioratska", sr), reader.recover("prioratska", sr)),
+        timeout=1,
+    )
+    assert first == second and {hit.edition for hit in first.matches} == {"hr"}
+    await asyncio.wait_for(cancelled.wait(), timeout=1)
+    wikipedia.text = respond
+    assert (await reader.recover("приоратска", sr)).matches[1].word == "Приоратски"
+    assert (await reader.recover("prioratska", sr)).matches[1].word == "Prioratski"
+    assert [r.url.host for r in wikipedia.requests if "srsearch" in r.url.params].count(
+        "hr.wikipedia.org"
+    ) == 1
+    assert len([r for r in wikipedia.requests if r.url.host == "sr.wikipedia.org"]) == 2
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        httpx.Response(429, headers={"Retry-After": "30"}),
+        httpx.Response(200, json={"error": {"code": "maxlag"}}),
+        httpx.Response(200, content=b"x" * (MAX_BYTES + 1)),
+        httpx.Response(200, json={"query": {"search": [{}] * 11}}),
+    ],
+)
+async def test_text_search_limits_fail_open_to_the_web_link(languages, wikipedia, failure):
+    async def unavailable(request):
+        return failure
+
+    wikipedia.text = unavailable
+    reader = Dictionary()
+    assert not (await reader.recover("Faust", languages["de"])).matches
+    requests = len(wikipedia.requests)
+    again = await reader.recover("Faust", languages["de"])
+    assert again.search_url.endswith("%22Faust%22")
+    assert (len(wikipedia.requests) == requests) == (
+        failure.status_code == 429 or b"maxlag" in failure.content
+    )

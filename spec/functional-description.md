@@ -510,10 +510,24 @@ like `Strase` may offer both `Straße` and `Strafe`. The original refusal and
 any offer to look up a target-language word stay visible. Missing dictionary
 evidence or a service failure can leave the entry without choices.
 
-Each choice opens a separate entry, just like a word tapped in an analysis,
+Each dictionary choice opens a separate entry, like a word tapped in an analysis,
 with the original request's card or lookup-only intent. A choice still has
 to pass the normal usage check. A refusal there offers no further dictionary
 choices. The refused entry itself has no note or playable audio.
+
+Without dictionary choices, a refused single alphabetic word of at least
+five letters can show up to three unverified spellings from Wikipedia
+articles. Search the whole word using the encyclopedia's fuzzy search.
+Never invent variants or require a dictionary headword for these leads.
+Show the original script, the edition and a link to the article. An exact
+match can sit alongside other spellings. For Serbian, include Croatian
+articles with a warning that these do not establish Serbian usage.
+
+Selecting a different spelling opens a separate lookup without a card,
+even for a card request. No selection starts another search for alternatives.
+A web search link lets the reader search the original word even on a service
+failure or for shorter words. Only the word goes to search, never the
+learner's context, history or notes.
 
 **A note is stored only for the wording its answer analysed.** Where the answer
 analysed another spelling, the card is for that word — applied, not offered, because

@@ -37,6 +37,30 @@ REFUSED_ENTRY = {
     "reverse_offered": True,
 }
 
+TEXT_MATCH_ENTRY = {
+    "entry_id": "text-match-demo",
+    "word": "prioratska",
+    "lang": "sr",
+    "language": "Српски",
+    "lookup_only": False,
+    "status": "done",
+    "card_status": "unattested",
+    "usage_search_url": "https://duckduckgo.com/?q=%22prioratska%22",
+    "text_matches": [
+        {
+            "word": word,
+            "edition": edition,
+            "url": f"https://{edition}.wikipedia.org/?curid={page}",
+            "exact": word == "prioratska",
+        }
+        for word, edition, page in [
+            ("prioratska", "hr", 343139),
+            ("Prioratski", "sr", 2552),
+            ("prigratska", "hr", 254926),
+        ]
+    ],
+}
+
 WORD_ENTRY = {
     "entry_id": "word-demo",
     "word": "Sehnsucht",
@@ -373,6 +397,11 @@ def capture(browser: Browser, url: str, out: Path) -> None:
 
         page.get_by_role("tab", name="Српски", exact=True).click()
         settled_card(page).screenshot(path=out / "cyrillic-card.png", animations="disabled")
+
+        page.evaluate(SEED_HISTORY, [TEXT_MATCH_ENTRY])
+        page.reload(wait_until="networkidle")
+        page.get_by_role("tab", name="Српски", exact=True).click()
+        settled_card(page).screenshot(path=out / "text-matches.png", animations="disabled")
 
         page.evaluate(SEED_HISTORY, [REFUSED_ENTRY])
         page.reload(wait_until="networkidle")

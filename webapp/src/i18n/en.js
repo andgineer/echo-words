@@ -29,6 +29,12 @@ export default {
   "add.unattestedLookup": "“{word}” — the model does not vouch for this word.",
   "add.choiceCard": "Analyse and add a card if confirmed",
   "add.choiceLookup": "Look up without adding a card",
+  "add.textMatches": "Unverified spellings in articles",
+  "add.croatianUsage": "Croatian examples do not confirm Serbian usage.",
+  "add.wiki.en": "English Wikipedia",
+  "add.wiki.de": "German Wikipedia",
+  "add.wiki.sr": "Serbian Wikipedia",
+  "add.wiki.hr": "Croatian Wikipedia",
   "add.cardedInstead":
     "“{word}” looks like a typo, so the card is for “{carded}” instead.",
   "add.analysedInstead": "This is “{shown}”, not the “{word}” you typed.",

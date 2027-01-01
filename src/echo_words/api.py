@@ -55,7 +55,7 @@ def _lifespan(settings: Settings):
             anki=app.state.anki,
             audio=partial(fetch_pronunciation, settings=settings),
             dictionary=Wiktionary().documents,
-            choices=Dictionary().choices,
+            choices=Dictionary().recover,
             usage=Wikipedia().usage,
             audio_timeout=settings.audio_timeout,
             reverse_pool_models=settings.reverse_pool_models,

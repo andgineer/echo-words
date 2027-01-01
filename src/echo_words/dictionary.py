@@ -20,10 +20,23 @@ from echo_words.definitions import (
     read_definitions,
     read_serbian_noun,
 )
-from echo_words.languages import CYRILLIC, Language
-from echo_words.lexicon import CACHE_LIMIT, UNIVERSAL_WIKI, WIKTIONARY_URL
+from echo_words.languages import CYRILLIC, LATIN, Language
+from echo_words.lexicon import (
+    CACHE_LIMIT,
+    UNIVERSAL_WIKI,
+    WIKIPEDIA_URL,
+    WIKTIONARY_URL,
+    usage_search_url,
+)
 from echo_words.scripts import letter_script, other_script
-from echo_words.spellings import MIN_FUZZY_LENGTH, in_script, rank_titles
+from echo_words.spellings import (
+    MIN_FUZZY_LENGTH,
+    TextMatch,
+    highlights,
+    in_script,
+    rank_matches,
+    rank_titles,
+)
 from echo_words.wording import validate_word
 
 BUDGET_SECONDS = 2.0
@@ -34,6 +47,14 @@ _TITLE_LIMIT = 10
 _CHOICE_LIMIT = 3
 _LOOKUP_ERRORS = (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError, RecursionError)
 type _Key = tuple[str, str]
+type _Hits = tuple[tuple[str, int], ...]
+
+
+@dataclass(frozen=True)
+class Recovery:
+    choices: list[str]
+    matches: tuple[TextMatch, ...] = ()
+    search_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -162,6 +183,8 @@ class Dictionary:
         self._pending: dict[_Key, _Pending[Evidence]] = {}
         self._choices: OrderedDict[_Key, tuple[str, ...]] = OrderedDict()
         self._searches: dict[_Key, _Pending[tuple[str, ...]]] = {}
+        self._texts: OrderedDict[_Key, _Hits] = OrderedDict()
+        self._text_searches: dict[_Key, _Pending[_Hits]] = {}
 
     async def lookup(self, word: str, language: Language, *, correction: str = "") -> Reading:
         submitted = UNKNOWN
@@ -198,6 +221,48 @@ class Dictionary:
         except _LOOKUP_ERRORS:
             pass
         return UNKNOWN
+
+    async def recover(self, word: str, language: Language) -> Recovery:
+        word = normalize_candidate(word)
+        if language.code not in SECTIONS or not word.isalpha() or validate_word(word, language):
+            return Recovery([])
+        choices = await self.choices(word, language)
+        if choices:
+            return Recovery(choices)
+        if len(word) < MIN_FUZZY_LENGTH:
+            return Recovery([], search_url=usage_search_url(word))
+        queries = {language.code: word}
+        if language.code == "sr":
+            for spelling in _scripts(word, language):
+                if letter_script(spelling[0]) == LATIN:
+                    queries["hr"] = spelling
+                else:
+                    queries["sr"] = spelling
+        hits = await asyncio.gather(*(self._text(wiki, term) for wiki, term in queries.items()))
+        ranked = rank_matches(word, language, dict(zip(queries, hits, strict=True)))
+        return Recovery([], tuple(ranked[:_CHOICE_LIMIT]), usage_search_url(word))
+
+    async def _text(self, wiki: str, term: str) -> _Hits:
+        key = (wiki, term)
+        if key in self._texts:
+            self._texts.move_to_end(key)
+            return self._texts[key]
+
+        async def search() -> _Hits:
+            data = await self._query(
+                wiki,
+                {"list": "search", "srsearch": f"{term}~1", "srlimit": str(_TITLE_LIMIT)},
+            )
+            return highlights(data, _TITLE_LIMIT)
+
+        try:
+            async with asyncio.timeout(self._budget):
+                result = await _shared(self._text_searches, key, search)
+        except (TimeoutError, *_LOOKUP_ERRORS):
+            return ()
+        if result:
+            _remember(self._texts, key, result)
+        return result
 
     async def choices(self, word: str, language: Language) -> list[str]:
         word = normalize_candidate(word)
@@ -294,11 +359,16 @@ class Dictionary:
             return data
 
     async def _get(self, wiki: str, params: dict[str, str]) -> dict:
+        url = (
+            WIKIPEDIA_URL.format(lang=wiki)
+            if params.get("list") == "search"
+            else WIKTIONARY_URL.format(wiki=wiki)
+        )
         params.update(action="query", format="json", formatversion="2", maxlag="5")
         headers = {"User-Agent": USER_AGENT, "Accept-Encoding": "identity"}
         async with (
             httpx.AsyncClient(timeout=self._budget, headers=headers) as client,
-            client.stream("GET", WIKTIONARY_URL.format(wiki=wiki), params=params) as r,
+            client.stream("GET", url, params=params) as r,
         ):
             if "Retry-After" in r.headers or r.status_code in {429, 503}:
                 self._backoff(r.headers.get("Retry-After", ""))
@@ -308,6 +378,6 @@ class Dictionary:
             body = bytearray()
             async for chunk in r.aiter_bytes():
                 if len(body) + len(chunk) > MAX_BYTES:
-                    raise ValueError("oversized revision query")
+                    raise ValueError("oversized Wikimedia query")
                 body.extend(chunk)
             return json.loads(body)
