@@ -29,7 +29,7 @@ from echo_words.dictionary import CONCURRENCY, MAX_BYTES, Dictionary, Headword, 
 from echo_words.jobs import Job
 from echo_words.morphology import check_refused_morphology
 from echo_words.pipeline import WordPipeline
-from echo_words.spellings import TextMatch, rank_titles
+from echo_words.spellings import TextMatch, rank_matches, rank_titles
 from echo_words.wording import MAX_WORD_LENGTH
 
 pytestmark = pytest.mark.anyio
@@ -896,6 +896,19 @@ def wikipedia(wiki, titles):
 
     wiki.text = text
     return wiki
+
+
+@pytest.mark.parametrize(
+    ("word", "highlight", "page"),
+    [("Љубкана", "Љубљана", 7750), ("Бакалука", "Бањалука", 133203)],
+)
+def test_article_matches_count_serbian_cyrillic_letters_as_single_edits(
+    languages, word, highlight, page
+):
+    hits = {"sr": ((highlight, page),)}
+    assert rank_matches(word, languages["sr"], hits) == [
+        TextMatch(highlight, "sr", f"https://sr.wikipedia.org/?curid={page}", False)
+    ]
 
 
 @pytest.mark.parametrize(

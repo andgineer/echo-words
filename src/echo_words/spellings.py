@@ -100,14 +100,14 @@ def rank_matches(
     results: dict[str, tuple[tuple[str, int], ...]],
 ) -> list[TextMatch]:
     # CirrusSearch can highlight distant inflections even at its narrowest fuzzy setting.
-    source = _literal(word, language)
+    source = word.lower()
     matches: dict[str, TextMatch] = {}
     for edition, hits in results.items():
         for raw, page in hits:
             title = in_script(raw, word, language)
             if not title:
                 continue
-            key = _literal(title, language)
+            key = title.lower()
             if key in matches or distance(source, key, score_cutoff=1) > 1:
                 continue
             url = f"https://{edition}.wikipedia.org/?curid={page}"
