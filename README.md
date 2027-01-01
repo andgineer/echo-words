@@ -12,9 +12,9 @@ echo-words explains; Anki makes you remember.
 
 <table>
 <tr>
-<td align="center" valign="top"><sub><b>A word, a phrase, a sentence</b></sub><br/><img src="docs/common/images/screenshots/add-word.png" width="280"/></td>
-<td align="center" valign="top"><sub><b>Analysis, audio, card in Anki</b></sub><br/><img src="docs/common/images/screenshots/card-added.png" width="280"/></td>
-<td align="center" valign="top"><sub><b>A sentence, translated and explained</b></sub><br/><img src="docs/common/images/screenshots/sentence.png" width="280"/></td>
+<td align="center" valign="top"><sub><b>A word, a phrase, a sentence</b></sub><br/><img src="https://raw.githubusercontent.com/andgineer/echo-words/main/docs/common/images/screenshots/add-word.png" width="280"/></td>
+<td align="center" valign="top"><sub><b>Analysis, audio, card in Anki</b></sub><br/><img src="https://raw.githubusercontent.com/andgineer/echo-words/main/docs/common/images/screenshots/card-added.png" width="280"/></td>
+<td align="center" valign="top"><sub><b>A sentence, translated and explained</b></sub><br/><img src="https://raw.githubusercontent.com/andgineer/echo-words/main/docs/common/images/screenshots/sentence.png" width="280"/></td>
 </tr>
 </table>
 
