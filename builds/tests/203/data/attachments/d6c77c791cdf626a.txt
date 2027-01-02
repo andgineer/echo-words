@@ -1,0 +1,4 @@
+INFO echo_words.downloads: downloading nb.aff
+INFO echo_words.downloads: downloading nb.dic
+INFO echo_words.downloads: downloading nn.aff
+INFO echo_words.downloads: downloading nn.dic

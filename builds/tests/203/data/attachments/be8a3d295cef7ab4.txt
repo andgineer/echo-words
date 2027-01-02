@@ -1,0 +1,1 @@
+WARNING  echo_words.completion:completion.py:82 no answer for en after 0.0 s from the pool model pool-model (trace 5fed4934e8fa4edd9c4a4bdfdd4b0ffb): the pool missed the answer budget (LLMTimeoutError: the pool missed it); paid step unavailable: no paid model is configured

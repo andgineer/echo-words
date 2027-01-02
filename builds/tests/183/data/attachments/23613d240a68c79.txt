@@ -1,2 +1,0 @@
-WARNING echo_words.prompt: no answer block for de/'Katze': the answer never wrote the delimiter
-WARNING echo_words.prompt: no answer block for de/'Katze': the answer never wrote the delimiter
