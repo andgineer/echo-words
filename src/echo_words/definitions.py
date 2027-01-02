@@ -5,11 +5,17 @@ import unicodedata
 from dataclasses import dataclass, replace
 from typing import Literal
 
+from echo_words.language_catalog import catalog_language
 from echo_words.languages import Language
+from echo_words.lexicon import SERBO_CROATIAN, SERBO_CROATIAN_WIKI
 from echo_words.scripts import other_script
 from echo_words.wording import MAX_WORD_LENGTH, validate_word
 
-SECTIONS = {"de": "German", "en": "English", "sr": "Serbo-Croatian"}
+# Where Wiktionary's section names and template codes differ from the language directory.
+_OTHER_SECTIONS = {
+    **dict.fromkeys(SERBO_CROATIAN, {"Serbo-Croatian": SERBO_CROATIAN_WIKI}),
+    "no": {"Norwegian": "no", "Norwegian Bokmål": "nb", "Norwegian Nynorsk": "nn"},
+}
 _PART = re.compile(
     r"adjective|adverb|article|circumposition|conjunction|determiner|interjection|noun|numeral"
     r"|particle|postposition|preposition|pronoun|proper noun|verb",
@@ -27,11 +33,13 @@ _TAG = r"(?:1//3|1|2|3|s|p|pres|past|ind|sub|II|I|imp)"
 _FORM = re.compile(
     r"\{\{verb form of\|de\|([^|{}]+)\|\|" + _TAG + r"(?:(?:\|;)?\|" + _TAG + r")*}}\.?"
 )
-_ERROR = re.compile(r"\{\{misspelling of\|(de|sh|en)\|([^|{}]+)}}\.?")
+_ERROR = re.compile(r"\{\{misspelling of\|([^|{}]+)\|([^|{}]+)}}\.?")
 _BRACES = re.compile(r"\{\{|}}")
 _LABELS = {"lb", "lbl", "label", "tlb"}
 # These templates print the definition they are given.
 _DEFINITIONS = {"n-g", "ng", "non-gloss", "non-gloss definition", "tcl"}
+# Entries often gloss a word with a link to the English one.
+_LINKS = {"l", "link", "ll"}
 # Names of people and places are not vocabulary.
 _NAMES = {"place", "surname", "given name"}
 # Words in their own right, defined through another word. Every other definition of this
@@ -43,10 +51,12 @@ _RELATED = {
     "alt form of",
     "altform",
     "alt sp",
+    "augmentative of",
     "clip of",
     "clipping of",
     "diminutive of",
     "ellipsis of",
+    "endearing diminutive of",
     "female equivalent of",
     "femeq",
     "standard spelling of",
@@ -58,11 +68,26 @@ _RELATED = {
 _NOT_CURRENT = re.compile(r"from\d*=(?:SLDE|.*\b(?:obsolete|archaic|rare)\b)")
 _NOT_WORDING = re.compile(r"\[\[[^\[\]|:]*:[^\[\]]*]]|\([^()]*\)")
 _LETTER = re.compile(r"[^\W\d_]")
-_SERBIA = re.compile(r"\b(?:Serbian?|sr|Ekavian|Vojvodina)\b")
-_ELSEWHERE = re.compile(
-    r"(?<![\w-])(?:Bosnian?|bs|Herzegovina|Croatian?|hr|Dalmatian?|Istria|Slavonia|Montenegro"
-    r"|Montenegrin|cnr|I?[Jj]ekavian|Ikavian|Kajkavian|Chakavian|Čakavian)(?![\w-])"
-)
+_SERBIA = r"Serbian?|sr|Ekavian|Vojvodina"
+_CROATIA = r"Croatian?|hr|Dalmatian?|Istria|Slavonia|Ikavian|Kajkavian|Chakavian|Čakavian"
+_BOSNIA = r"Bosnian?|bs|Herzegovina"
+_MONTENEGRO = r"Montenegro|Montenegrin|cnr"
+_IJEKAVIAN = r"I?[Jj]ekavian"
+
+
+def _varieties(*names: str) -> re.Pattern[str]:
+    return re.compile(rf"(?<![\w-])(?:{'|'.join(names)})(?![\w-])")
+
+
+# The varieties that keep a definition for each learner, then those that exclude it otherwise.
+# Ijekavian is standard in Croatia and Bosnia, so alone it excludes only Serbian.
+_REGIONS = {
+    "sr": (_varieties(_SERBIA), _varieties(_CROATIA, _BOSNIA, _MONTENEGRO, _IJEKAVIAN)),
+    "hr": (_varieties(_CROATIA), _varieties(_SERBIA, _BOSNIA, _MONTENEGRO)),
+    "bs": (_varieties(_BOSNIA), _varieties(_SERBIA, _CROATIA, _MONTENEGRO)),
+}
+# English Wiktionary titles use the plain one.
+_APOSTROPHES = str.maketrans("’ʼ", "''")
 _TAGS = re.compile(
     r"<(/?)(nowiki|pre|syntaxhighlight|source|code|gallery|math|includeonly|ref)(?=[\s/>])"
     r"[^<>]*(>?)",
@@ -75,7 +100,14 @@ _LITERAL = "\x02"
 
 def normalize_candidate(word: str) -> str:
     # Allow decomposed letters, but bound the quadratic cost of reordering long runs of marks.
-    return unicodedata.normalize("NFC", word) if len(word) <= 4 * MAX_WORD_LENGTH else ""
+    if len(word) > 4 * MAX_WORD_LENGTH:
+        return ""
+    return unicodedata.normalize("NFC", word).translate(_APOSTROPHES)
+
+
+def is_word(text: str) -> bool:
+    """Letters alone, or with an apostrophe between them as in Ukrainian `здоров'я`."""
+    return all(part.isalpha() for part in text.split("'"))
 
 
 @dataclass(frozen=True)
@@ -113,12 +145,22 @@ def _templates(line: str) -> tuple[str, list[list[str]]]:
     return " ".join([*wording, line[start:]]), templates
 
 
-def _excludes_serbia(templates: list[list[str]]) -> bool:
+def sections(language: Language) -> dict[str, str]:
+    """The Wiktionary sections about a language, each with the code its templates carry."""
+    entry = catalog_language(language.code)
+    return _OTHER_SECTIONS.get(language.code) or ({entry.english: entry.code} if entry else {})
+
+
+def _elsewhere(templates: list[list[str]], language: Language) -> bool:
+    """Whether regional labels restrict a word to varieties other than the learner's."""
+    if language.code not in _REGIONS:
+        return False
+    included, excluded = _REGIONS[language.code]
     labels = " ".join(part for name, *parts in templates if name in _LABELS for part in parts)
-    return bool(_ELSEWHERE.search(labels)) and not _SERBIA.search(labels)
+    return bool(excluded.search(labels)) and not included.search(labels)
 
 
-def _defines_word(line: str, code: str) -> bool:
+def _defines_word(line: str, code: str, language: Language) -> bool:
     wording, templates = _templates(line.lstrip("# \t"))
     names = {name for name, *_ in templates}
     related = {
@@ -130,10 +172,12 @@ def _defines_word(line: str, code: str) -> bool:
         return False
     if any(parts[:1] != [code] for name, *parts in templates if name in _LABELS):
         return False
-    # A regional restriction may exclude Serbian.
-    if code == "sh" and _excludes_serbia(templates):
+    if _elsewhere(templates, language):
         return False
-    return bool(related or names & _DEFINITIONS or _LETTER.search(_NOT_WORDING.sub("", wording)))
+    glossed = any(name in _LINKS and parts[:1] == ["en"] for name, *parts in templates)
+    return bool(
+        related or glossed or names & _DEFINITIONS or _LETTER.search(_NOT_WORDING.sub("", wording))
+    )
 
 
 def _head_kind(line: str, pos: str, code: str) -> str | None:
@@ -145,10 +189,14 @@ def _head_kind(line: str, pos: str, code: str) -> str | None:
     name, first, second = header.groups()
     if name == "head":
         part = second if first == code else None
-    elif name == f"{code}-head":
-        part = first
+    elif name in {f"{code}-head", f"{code}-pos"}:
+        # Without a part of speech the template takes the one in the heading above it.
+        part = first if first and first[0].isalpha() and "=" not in first else pos
     elif name.startswith(f"{code}-"):
         part = name.removeprefix(f"{code}-")
+        # Only the part of speech matters in `sv-verb-reg`. `sv-verb-form` is an inflected form.
+        if "form" not in part:
+            part = part.split("-", 1)[0]
     else:
         return None
     if name == "head" and part == "misspelling":
@@ -156,7 +204,7 @@ def _head_kind(line: str, pos: str, code: str) -> str | None:
     return "headword" if part and _PART_NAME.fullmatch(part) else ""
 
 
-def _sense(line: str, head: str | None, code: str) -> Evidence:
+def _sense(line: str, head: str | None, code: str, language: Language) -> Evidence:
     line = line.rstrip(f"{_REFERENCE} \t")
     if head == "form" and (match := _FORM.fullmatch(line)):
         return Evidence("form", target=match[1])
@@ -165,7 +213,7 @@ def _sense(line: str, head: str | None, code: str) -> Evidence:
     # The headword line may sit under a heading that is not read, such as Contraction (`gimmie`).
     if head == "misspelling" or "{{misspelling of|" in line:
         return Evidence("misspelling")
-    if head == "headword" and _defines_word(line, code):
+    if head == "headword" and _defines_word(line, code, language):
         return Evidence("headword")
     return UNKNOWN
 
@@ -174,7 +222,7 @@ def _checked(sense: Evidence, language: Language) -> Evidence:
     if not sense.target:
         return sense
     target = normalize_candidate(sense.target)
-    valid = target.isalpha() and not validate_word(target, language)
+    valid = is_word(target) and not validate_word(target, language)
     return replace(sense, target=target if valid else "")
 
 
@@ -247,8 +295,8 @@ def _visible_lines(text: str) -> list[str]:
 
 
 def _senses(text: str, language: Language) -> list[Evidence]:
-    code = "sh" if language.code == "sr" else language.code
-    selected = False
+    codes = sections(language)
+    code = ""
     pos = ""
     head = None
     found = []
@@ -258,19 +306,19 @@ def _senses(text: str, language: Language) -> list[Evidence]:
             head = None
             heading = _HEADING.fullmatch(line)
             if not heading:
-                selected = False
+                code = ""
             elif heading[1] == "==":
-                selected = heading[2].strip() == SECTIONS[language.code]
-            elif selected and _PART.fullmatch(heading[2].strip()):
+                code = codes.get(heading[2].strip(), "")
+            elif code and _PART.fullmatch(heading[2].strip()):
                 pos = heading[2].strip().lower()
         elif pos and line.startswith("{{"):
             # Other templates may sit between the headword line and its definitions.
             if head is None:
                 head = _head_kind(line, pos, code)
-            if code == "sh" and _excludes_serbia(_templates(line)[1]):
+            if _elsewhere(_templates(line)[1], language):
                 head = ""
-        elif selected and _DEFINITION.match(line):
-            found.append(_checked(_sense(line[1:].lstrip(" \t"), head, code), language))
+        elif code and _DEFINITION.match(line):
+            found.append(_checked(_sense(line[1:].lstrip(" \t"), head, code, language), language))
     return found
 
 

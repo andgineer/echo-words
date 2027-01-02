@@ -64,7 +64,7 @@ def test_invalid_focus_never_reaches_the_model(languages, word):
 
 def test_unknown_language_and_excess_context(languages):
     with pytest.raises(ValueError):
-        Inquiry(replace(languages["en"], code="fi"), "word", "Russian")
+        Inquiry(replace(languages["en"], code="xx"), "word", "Russian")
     with pytest.raises(ValueError):
         Inquiry(languages["en"], "word", "Russian", "x" * (MAX_CONTEXT_LENGTH + 1))
 

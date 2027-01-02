@@ -13,11 +13,16 @@ const FORMS = {
     word: (name) =>
       ADJECTIVE.test(name) ? `${name.replace(ADJECTIVE, "ое")} слово` : `слово на ${name}`,
     from: (name) => (ADJECTIVE.test(name) ? name.replace(ADJECTIVE, "ого") : `языка ${name}`),
+    wikipedia: (name) =>
+      ADJECTIVE.test(name)
+        ? `${capitalized(name.replace(ADJECTIVE, "ая"))} Википедия`
+        : `Википедия на ${name}`,
   },
   en: {
     text: (name) => `${name} text`,
     word: (name) => `a word in ${name}`,
     from: (name) => name,
+    wikipedia: (name) => `${name} Wikipedia`,
   },
 };
 
@@ -85,6 +90,10 @@ export function reversing(entry) {
 export function translatedFrom(code) {
   const name = nameOf(code);
   return name ? t("add.foreign", { language: forms().from(name) }) : t("add.foreignUnknown");
+}
+
+export function wikipediaEdition(code) {
+  return forms().wikipedia(nameOf(code) || code);
 }
 
 export function reverseOffer() {

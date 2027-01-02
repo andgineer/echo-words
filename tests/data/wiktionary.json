@@ -72,6 +72,11 @@
       "url": "https://en.wiktionary.org/w/index.php?oldid=95585665",
       "content": "==English==\n===Conjunction===\n{{en-head|conj}}\n# [[though|Though]], [[even though]], [[in spite of]] or [[despite]] the fact that: {{non-gloss|introducing a clause that expresses a concession.}}"
     },
+    "altyd": {
+      "revision": 95718601,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=95718601",
+      "content": "==Afrikaans==\n===Adverb===\n{{head|af|adverb}}\n# {{l|en|always}}"
+    },
     "are": {
       "revision": 96743326,
       "url": "https://en.wiktionary.org/w/index.php?oldid=96743326",
@@ -86,6 +91,11 @@
       "revision": 96658320,
       "url": "https://en.wiktionary.org/w/index.php?oldid=96658320",
       "content": "==German==\n===Adverb===\n{{de-adv}}\n# [[please]], if you please {{gloss|''used to make a polite request or affirm an offer''}}\n===Interjection===\n{{head|de|interjection}}\n# [[you're welcome]] {{gloss|''acknowledgement of thanks''}}\n===Verb===\n{{head|de|verb form}}\n# {{verb form of|de|bitten||1|s|pres|;|1//3|s|sub|I|;|s|imp}}"
+    },
+    "bob": {
+      "revision": 96782283,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96782283",
+      "content": "==Welsh==\n===Adjective===\n{{head|cy|mutated adjective}}\n# {{soft mutation of|cy|pob}}"
     },
     "choose": {
       "revision": 96784972,
@@ -122,6 +132,16 @@
       "url": "https://en.wiktionary.org/w/index.php?oldid=96791495",
       "content": "==German==\n===Article===\n{{head|de|article}}\n# {{ng|{{lg|nominative}} {{lg|masculine}} {{lg|singular}} {{lg|definite article}}}}, [[the]]"
     },
+    "domo": {
+      "revision": 95921819,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=95921819",
+      "content": "==Esperanto==\n===Noun===\n{{eo-head}}\n# [[house]]"
+    },
+    "domoj": {
+      "revision": 88921228,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=88921228",
+      "content": "==Esperanto==\n===Noun===\n{{eo-head}}\n# {{eo-form of|dom|oj}}"
+    },
     "dreißig": {
       "revision": 90051145,
       "url": "https://en.wiktionary.org/w/index.php?oldid=90051145",
@@ -136,6 +156,11 @@
       "revision": 96660914,
       "url": "https://en.wiktionary.org/w/index.php?oldid=96660914",
       "content": "==German==\n===Preposition===\n{{head|de|preposition}} {{+obj|de|acc|catpos=prep}}\n# {{n-g|describes an abstract directionality towards a person or matter}}"
+    },
+    "gelukkig": {
+      "revision": 96662659,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96662659",
+      "content": "==Dutch==\n===Adjective===\n{{nl-adj}}\n# [[happy]]; {{ng|generally in life. For momentarily, see [[blij]].}}\n===Adverb===\n{{nl-adv}}\n# [[luckily]]"
     },
     "gimmie": {
       "revision": 95374030,
@@ -162,6 +187,11 @@
       "url": "https://en.wiktionary.org/w/index.php?oldid=95450910",
       "content": "==English==\n===Pronoun===\n{{en-pron|desc=the third person singular, feminine, personal pronoun|the reflexive form of|she|masculine|himself|neuter|itself|gender-neutral singular|themself|or|themselves|plural|themselves}}\n# {{lb|en|reflexive pronoun}} {{U|her}}; {{non-gloss|the feminine object of a verb or preposition that also appears as the subject.}}"
     },
+    "hljeb": {
+      "revision": 85845002,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=85845002",
+      "content": "==Serbo-Croatian==\n===Noun===\n{{sh-noun|hljȅb|m-in|dim=hljèpčić}} {{tlb|sh|Ijekavian}}\n# {{lb|sh|Bosnia|Serbia|regional|_|Croatia}} [[bread]]"
+    },
     "hol": {
       "revision": 96656798,
       "url": "https://en.wiktionary.org/w/index.php?oldid=96656798",
@@ -172,10 +202,20 @@
       "url": "https://en.wiktionary.org/w/index.php?oldid=96313538",
       "content": "==German==\n===Verb===\n{{de-verb}}\n# {{lb|de|transitive}} to ([[go]]) [[get]], to [[fetch]] {{gloss|to go somewhere and take something to bring back}}"
     },
+    "hus": {
+      "revision": 96617968,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96617968",
+      "content": "==Norwegian Bokmål==\n====Noun====\n{{nb-noun-n1}}\n# a [[house]]\n====Verb====\n{{head|nb|verbf}}\n# {{infl of|nb|huse||imp}}"
+    },
     "iako": {
       "revision": 85594226,
       "url": "https://en.wiktionary.org/w/index.php?oldid=85594226",
       "content": "==Serbo-Croatian==\n===Conjunction===\n{{sh-con|ȉako}}\n# [[albeit]], [[although]], [[even though]] (usually sentence-initially)\n{{attention|sh|tone: possibly one more \"tonalization\"}}"
+    },
+    "ikkje": {
+      "revision": 93420161,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=93420161",
+      "content": "==Norwegian Nynorsk==\n====Adverb====\n{{nn-adv}}\n# [[not]]\n====Determiner====\n{{head|nn|determiner form}}\n# {{lb|nn|rare|colloquial|in some context}} {{infl of|nn|ingen||n|s}}"
     },
     "između": {
       "revision": 96671111,
@@ -186,6 +226,16 @@
       "revision": 92173873,
       "url": "https://en.wiktionary.org/w/index.php?oldid=92173873",
       "content": "==German==\n===Pronoun===\n{{head|de|pronoun|g=m}}\n# {{lb|de|indefinite}} [[someone]], [[somebody]]"
+    },
+    "kabal": {
+      "revision": 82348231,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=82348231",
+      "content": "==Norwegian==\n===Noun===\n{{head|no|noun}}\n# [[patience]] {{qualifier|UK}}, [[solitaire]] {{qualifier|US}}"
+    },
+    "kahva": {
+      "revision": 96623324,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96623324",
+      "content": "==Serbo-Croatian==\n===Noun===\n{{sh-noun||f}}\n# {{lb|sh|regional|Bosnia}} [[coffee]]"
     },
     "koji": {
       "revision": 96658946,
@@ -206,6 +256,11 @@
       "revision": 95888219,
       "url": "https://en.wiktionary.org/w/index.php?oldid=95888219",
       "content": "==Serbo-Croatian==\n===Adjective===\n{{sh-adj form}}\n# {{inflection of|sh|mal||m|nom//voc|p|;|def|m|nom//voc|s|;|def|in|m|acc|s}}"
+    },
+    "melupakan": {
+      "revision": 81836987,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=81836987",
+      "content": "==Indonesian==\n===Verb===\n{{head|id|verb form|head=mêlupakan}}\n# {{infl of|id|lupakan||act}}"
     },
     "mit": {
       "revision": 96655991,
@@ -256,6 +311,16 @@
       "revision": 96740933,
       "url": "https://en.wiktionary.org/w/index.php?oldid=96740933",
       "content": "==German==\n====Pronoun====\n{{head|de|pronoun|cat2=personal pronouns|g=f}}\n# [[she]]; [[her]]\n====Pronoun====\n{{head|de|pronoun|cat2=personal pronouns|g=p}}\n# [[they]]; [[them]]\n====Pronoun====\n{{head|de|misspelling}}\n# {{misspelling of|de|Sie}}"
+    },
+    "skriva": {
+      "revision": 96657305,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96657305",
+      "content": "==Swedish==\n===Verb===\n{{sv-verb-irr|skriver|skrev|skrivit|skriv}}\n# to [[write]], to [[type]], to [[copy]]; to put letters and digits on a surface, using a pen or typewriter"
+    },
+    "sretan": {
+      "revision": 85612367,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=85612367",
+      "content": "==Serbo-Croatian==\n===Adjective===\n{{sh-adj|srȅtan|def=srȅtnī|comp=sretniji}}\n# {{lb|sh|Bosnia|Croatia}} [[happy]], [[merry]] (enjoying peace, comfort, etc; contented, joyous)"
     },
     "srećan": {
       "revision": 85612330,
@@ -337,15 +402,35 @@
       "url": "https://en.wiktionary.org/w/index.php?oldid=87467775",
       "content": "==German==\n===Noun===\n{{de-noun|f|m=Arzt}}\n# (medical) [[doctor]], [[physician]] (female)"
     },
+    "écrire": {
+      "revision": 96658948,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96658948",
+      "content": "==French==\n===Verb===\n{{fr-verb}}\n# to [[write]]"
+    },
     "заборавити": {
       "revision": 86792931,
       "url": "https://en.wiktionary.org/w/index.php?oldid=86792931",
       "content": "==Serbo-Croatian==\n===Verb===\n{{sh-verb|забо̀равити|pf|impf=забо̀рављати}}\n# {{lb|sh|ambitransitive}} to [[forget]]"
     },
+    "здоров'я": {
+      "revision": 83897308,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=83897308",
+      "content": "==Ukrainian==\n===Noun===\n{{uk-noun|здоро́в'я<sg.locji:ju>|dim=здоро́в'ячко}}\n# {{lb|uk|uncountable}} [[health]]"
+    },
     "иако": {
       "revision": 96198810,
       "url": "https://en.wiktionary.org/w/index.php?oldid=96198810",
       "content": "==Serbo-Croatian==\n===Conjunction===\n{{sh-con|и̏ако}}\n# [[albeit]], [[even though]] (usually sentence-initially)"
+    },
+    "кавунець": {
+      "revision": 92001281,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=92001281",
+      "content": "==Ukrainian==\n===Noun===\n{{uk-noun|кавуне́ць<*>}}\n# {{endearing diminutive of|uk|каву́н}}"
+    },
+    "керка": {
+      "revision": 82548313,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=82548313",
+      "content": "==Macedonian==\n===Noun===\n{{head|mk|misspelling}}\n# {{misspelling of|mk|ќерка}}"
     },
     "леп": {
       "revision": 91349822,
@@ -376,6 +461,26 @@
       "revision": 85644177,
       "url": "https://en.wiktionary.org/w/index.php?oldid=85644177",
       "content": "==Serbo-Croatian==\n===Adjective===\n{{sh-adj|сре̏ћан|def=сре̏ћнӣ|comp=срећнији}}\n# {{lb|sh|Bosnia|Serbia}} [[happy]] (enjoying peace, comfort, etc; contented, joyous)"
+    },
+    "щастие": {
+      "revision": 93032177,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=93032177",
+      "content": "==Bulgarian==\n===Noun===\n{{bg-noun|ща́стие|n}} {{tlb|bg|singular only}}\n# {{tcl|bg|happiness|id=Q8|nolb=1}}"
+    },
+    "щастлив": {
+      "revision": 92031537,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=92031537",
+      "content": "==Bulgarian==\n===Adjective===\n{{bg-adj|щастли́в|adv=щастли́во}}\n# [[happy]]"
+    },
+    "язу": {
+      "revision": 84667284,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=84667284",
+      "content": "==Tatar==\n===Verb===\n{{tt-pos|verb|c|r|yazu}}\n# to [[write]]"
+    },
+    "ќерка": {
+      "revision": 96207084,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96207084",
+      "content": "==Macedonian==\n===Noun===\n{{mk-noun|f|m=син|adj=ќеркин|dim=ќеркичка|dim2=ќеркиче}}\n# [[daughter]]"
     }
   },
   "serbian": {

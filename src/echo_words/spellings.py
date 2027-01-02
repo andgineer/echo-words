@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from rapidfuzz.distance.DamerauLevenshtein import distance
 
-from echo_words.definitions import normalize_candidate
+from echo_words.definitions import is_word, normalize_candidate
 from echo_words.languages import Language
 from echo_words.scripts import letter_script, other_script
 from echo_words.wording import validate_word
@@ -15,7 +15,7 @@ MIN_FUZZY_LENGTH = 5
 
 def in_script(title: str, word: str, language: Language) -> str:
     title = normalize_candidate(title)
-    if not title.isalpha() or validate_word(title, language):
+    if not is_word(title) or validate_word(title, language):
         return ""
     if letter_script(title[0]) == letter_script(word[0]):
         return title

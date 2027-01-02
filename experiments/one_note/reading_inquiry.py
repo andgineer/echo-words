@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 
 from echo_words.broker import ANSWER_BUDGET_SECONDS, BackendError
 from echo_words.cascade import Cascade
-from echo_words.definitions import SECTIONS
+from echo_words.definitions import sections
 from echo_words.dictionary import Dictionary, Headword
 from echo_words.languages import Language
 from echo_words.spellings import in_script
@@ -70,7 +70,7 @@ class Inquiry:
 
     def __post_init__(self) -> None:
         if (
-            self.language.code not in SECTIONS
+            not sections(self.language)
             or not self.word.isalpha()
             or validate_word(self.word, self.language)
             or len(self.context) > MAX_CONTEXT_LENGTH

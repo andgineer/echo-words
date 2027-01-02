@@ -415,3 +415,39 @@ it("keeps dictionary choices separate from replacement and available after expir
   );
   expect(card({ ...entry, word_choices: [] }).find(".choices").exists()).toBe(false);
 });
+
+describe("article matches after a refusal", () => {
+  const refused = (lang, edition) => ({
+    entry_id: "entry-1",
+    word: "maizon",
+    lang,
+    status: "done",
+    card_status: "unattested",
+    text_matches: [
+      { word: "maison", edition, url: `https://${edition}.wikipedia.org/?curid=1`, exact: false },
+    ],
+  });
+
+  beforeEach(() => {
+    catalog.value = [
+      { code: "fr", english: "French", russian: "французский", script: "latin" },
+      { code: "hr", english: "Croatian", russian: "хорватский", script: "latin" },
+    ];
+  });
+
+  it("names the edition of any language", async () => {
+    const link = card(refused("fr", "fr")).get(".text-match a");
+    expect(link.text()).toBe("French Wikipedia");
+    locale.value = "ru";
+    await nextTick();
+    expect(link.text()).toBe("Французская Википедия");
+  });
+
+  it("warns about Croatian examples only a reader learning Serbian", () => {
+    const warning = "do not confirm Serbian usage";
+    expect(card(refused("sr", "hr")).get(".text-matches").text()).toContain(warning);
+    const croatian = card(refused("hr", "hr")).get(".text-matches").text();
+    expect(croatian).toContain("Croatian Wikipedia");
+    expect(croatian).not.toContain(warning);
+  });
+});

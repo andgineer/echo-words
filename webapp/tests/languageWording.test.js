@@ -7,6 +7,7 @@ import {
   reverseOffer,
   reversing,
   translatedFrom,
+  wikipediaEdition,
 } from "../src/i18n/languageWording.js";
 import { EPIC, FEATURE, labelBehavior } from "./allure-taxonomy.js";
 
@@ -111,6 +112,20 @@ describe("the reverse lookup's wording", () => {
     locale.value = "ru";
     expect(translatedFrom("ja")).toBe("Перевод с японского");
     expect(translatedFrom("hi")).toBe("Перевод с языка хинди");
+  });
+
+  it.each([
+    ["sr", "Serbian Wikipedia", "Сербская Википедия"],
+    ["fr", "French Wikipedia", "Французская Википедия"],
+    // A name that does not decline gets a wording built around it.
+    ["sw", "Swahili Wikipedia", "Википедия на суахили"],
+    // Outside the directory the browser names the language, or its code stands for it.
+    ["ja", "Japanese Wikipedia", "Японская Википедия"],
+    ["xx", "xx Wikipedia", "Википедия на xx"],
+  ])("names the %s edition of Wikipedia", (code, english, russian) => {
+    expect(wikipediaEdition(code)).toBe(english);
+    locale.value = "ru";
+    expect(wikipediaEdition(code)).toBe(russian);
   });
 
   it("says so when nobody knows the language named", () => {

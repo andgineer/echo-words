@@ -417,10 +417,23 @@ A word defined through another counts where it is a word in its own right: an
 alternative form (`stići`), a feminine (`Ärztin`), a British spelling (`colour`).
 
 The submitted spelling takes priority, with alternatives for initial case and
-the other Serbian script. Accents and ß remain distinct. Shared Serbo-Croatian
-definitions count where they apply to Serbian. A definition labelled only for
-Croatia, Bosnia or Montenegro does not, nor one labelled only Ijekavian. The
-Macedonian definition of the same Cyrillic title provides no such evidence.
+the other Serbian script. Accents and ß remain distinct. An apostrophe between
+letters belongs to the word, as in Ukrainian `здоров'я`. The Macedonian
+definition of a shared Cyrillic title is no evidence for Serbian.
+
+Serbian, Croatian and Bosnian share one Serbo-Croatian section, so regional
+labels decide which definitions count for the language being learned. One
+labelled only for other countries does not: `srećan` counts for Serbian alone,
+`tisuća` for Croatian alone and `kahva` for Bosnian alone. A definition
+labelled only Ijekavian counts for Croatian and Bosnian, one labelled only
+Ekavian for Serbian. Where Wiktionary gives no label, all three accept the
+word, so Croatian also accepts `uvek`.
+
+Every language in the directory is read by the same rules, under the section
+English Wiktionary gives it. Norwegian covers Bokmål and Nynorsk. A
+language configured by hand outside the directory has no dictionary evidence.
+Explicit links from a form to its lemma are read for German only, where
+their format was checked.
 
 On 2 January 2027 the check recognised all 72 everyday words of a registered
 list, 24 for each language across nouns, verbs, adjectives and function words.
@@ -438,6 +451,28 @@ language, though sometimes an obscure one: `went` counts for an obsolete noun
 meaning a path. An offer can therefore include an everyday inflected form. Where
 the two Serbian script pages disagree about a regional label, the page without
 the label decides, so `tisuća` counts.
+
+**Every directory language, 2 January 2027.** Nine everyday nouns, verbs,
+adjectives and function words were checked for each of the 50 languages. 431 of
+450 were recognised, with all nine in 39 languages. Most misses are gaps in
+English Wiktionary itself:
+
+| Language | Recognised | Missed |
+| --- | --- | --- |
+| Kyrgyz | 6 of 9 | `бактылуу` and `дайыма` have no page, `бирок` no Kyrgyz section |
+| Tatar | 6 of 9 | `бәхетле`, `ләкин` and `һәрвакыт` have no page |
+| Uzbek | 6 of 9 | `unutmoq`, `chiroyli` and `baxtli` have no page |
+| Malay | 7 of 9 | `menulis` and `melupakan` have only Indonesian sections |
+| Tajik | 7 of 9 | `фаромӯш` and `аммо` have no page |
+| Kazakh, Lithuanian, Mongolian | 8 of 9 each | `бақытты`, `pamiršti` and `гэхдээ` have no page |
+| Slovak | 8 of 9 | `vždy` has only a Czech section |
+| Indonesian, Welsh | 8 of 9 each | `melupakan` and `bob` are entered only as forms |
+
+Precision was checked on 2,464 pages that Wiktionary files as inflected forms or
+misspellings in 45 of the added languages. 196 counted, and each has a definition of
+its own in that language beside the form or error. These samples show that the
+pages are read correctly. They say nothing about how well models judge or
+explain words in these languages.
 
 In the [German replay](decision-llm-backend.md#german-short-imperatives),
 the dictionary corroborates all four article lemmas. `Wähl`, `wähl` and
@@ -471,7 +506,8 @@ The search starts from the original typed word in its selected language.
 No withheld analysis, conversation or context is shared. A single explicit
 correction or lemma takes priority and its definition is checked independently.
 Otherwise a word of at least five letters can use the first ten fuzzy title
-matches on the source language's Wiktionary. Shorter fuzzy searches have
+matches on the source language's Wiktionary. Bosnian uses the Serbo-Croatian
+edition, because its own has no articles. Shorter fuzzy searches have
 no supporting measurement. Choices require a headword definition in the right
 language on English Wiktionary. For Serbian nouns, the Serbian edition also
 supplies evidence where the English edition lacks it. The
@@ -511,6 +547,15 @@ not return `grammar`. This sample measures the dictionary alone. In the
 [recorded correction](../tests/data/mozda_recorded.json), the second
 judgement accepts `можда` and the normal note proceeds without this search.
 
+On 2 January 2027 one to four invented typos of everyday words were tried
+in each of 47 other languages, 107 in all. The intended word was among the
+first three spellings for 93, and a verified headword for 82. Checks took 1.13
+seconds at the median and 1.71 at most. Ten intended words never appeared.
+Among them are French `demian` for `demain`, Spanish `ospital` for
+`hospital`, Italian `aqua`, which is too short for a fuzzy search, Bulgarian `къшта` for `къща`, Turkish
+`yarin` for `yarın` and Vietnamese `nguoi` for `người`. Most of these typos
+were one edit away, so this is no estimate for real learner errors.
+
 ### Matches in published text after a refusal
 
 A dictionary may miss the intended spelling even when it supplies other
@@ -518,7 +563,7 @@ verified words. Unless an explicit lemma or correction is confirmed, search
 running text too. Use [CirrusSearch](https://www.mediawiki.org/wiki/Help:CirrusSearch)
 on Wikipedia with its one-edit fuzzy search for the whole word. Keep the
 five-letter minimum for fuzzy search. Never generate candidate words
-from spelling rules. English and German each use their own edition.
+from spelling rules. Each language uses its own edition.
 Serbian uses the Serbian edition and the Croatian edition in parallel,
 with script conversion where possible. Allow two more seconds in total.
 A slow or unavailable edition leaves any other results usable. When a

@@ -13,16 +13,18 @@ import httpx
 
 from echo_words.__about__ import USER_AGENT
 from echo_words.definitions import (
-    SECTIONS,
     UNKNOWN,
     Evidence,
+    is_word,
     normalize_candidate,
     read_definitions,
     read_serbian_noun,
+    sections,
 )
 from echo_words.languages import CYRILLIC, LATIN, Language
 from echo_words.lexicon import (
     CACHE_LIMIT,
+    SERBO_CROATIAN_WIKI,
     UNIVERSAL_WIKI,
     WIKIPEDIA_URL,
     WIKTIONARY_URL,
@@ -45,6 +47,8 @@ CONCURRENCY = 2
 _BACKOFF_SECONDS = 5.0
 _TITLE_LIMIT = 10
 _READING_LIMIT = 3
+# The Bosnian Wiktionary has no articles.
+_TITLE_WIKIS = {"bs": SERBO_CROATIAN_WIKI}
 _LOOKUP_ERRORS = (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError, RecursionError)
 type _Key = tuple[str, str]
 type _Hits = tuple[tuple[str, int], ...]
@@ -223,7 +227,7 @@ class Dictionary:
 
     async def _one(self, word: str, language: Language) -> Evidence | None:
         word = normalize_candidate(word.strip())
-        if language.code not in SECTIONS or not word.isalpha() or validate_word(word, language):
+        if not sections(language) or not is_word(word) or validate_word(word, language):
             return UNKNOWN
         key = (language.code, word)
         if key in self._known:
@@ -246,7 +250,7 @@ class Dictionary:
 
     async def recover(self, word: str, language: Language) -> Recovery:
         word = normalize_candidate(word)
-        if language.code not in SECTIONS or not word.isalpha() or validate_word(word, language):
+        if not is_word(word) or validate_word(word, language):
             return Recovery([])
         choices = await self.choices(word, language)
         if choices.direct:
@@ -288,7 +292,7 @@ class Dictionary:
 
     async def choices(self, word: str, language: Language) -> Suggestions:
         word = normalize_candidate(word)
-        if language.code not in SECTIONS or not word.isalpha() or validate_word(word, language):
+        if not sections(language) or not is_word(word) or validate_word(word, language):
             return Suggestions()
         key = (language.code, word)
         if key in self._choices:
@@ -341,7 +345,7 @@ class Dictionary:
         if len(word) < MIN_FUZZY_LENGTH:
             return []
         data = await self._query(
-            language.code,
+            _TITLE_WIKIS.get(language.code, language.code),
             {
                 "list": "prefixsearch",
                 "psprofile": "fuzzy",
@@ -354,10 +358,10 @@ class Dictionary:
 
     async def headwords(self, words: list[str], language: Language) -> dict[str, Headword]:
         if (
-            language.code not in SECTIONS
+            not sections(language)
             or not words
             or len(words) > _READING_LIMIT
-            or any(not word.isalpha() or validate_word(word, language) for word in words)
+            or any(not is_word(word) or validate_word(word, language) for word in words)
         ):
             return {}
         try:

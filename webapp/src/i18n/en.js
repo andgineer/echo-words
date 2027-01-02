@@ -34,10 +34,6 @@ export default {
   "add.fewerChoices": "Show less",
   "add.textMatches": "Unverified spellings in articles",
   "add.croatianUsage": "Croatian examples do not confirm Serbian usage.",
-  "add.wiki.en": "English Wikipedia",
-  "add.wiki.de": "German Wikipedia",
-  "add.wiki.sr": "Serbian Wikipedia",
-  "add.wiki.hr": "Croatian Wikipedia",
   "add.cardedInstead":
     "“{word}” looks like a typo, so the card is for “{carded}” instead.",
   "add.analysedInstead": "This is “{shown}”, not the “{word}” you typed.",

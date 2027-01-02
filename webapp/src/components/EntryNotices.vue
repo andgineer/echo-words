@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { useI18n } from "../i18n/index.js";
-import { reverseOffer, translatedFrom } from "../i18n/languageWording.js";
+import { reverseOffer, translatedFrom, wikipediaEdition } from "../i18n/languageWording.js";
 
 const { t } = useI18n();
 
@@ -114,7 +114,7 @@ const correctionLabel = computed(() => {
       >
         <template v-if="group.article">
           <legend>{{ t("add.textMatches") }}</legend>
-          <p v-if="group.hits.some((hit) => hit.edition === 'hr')">
+          <p v-if="entry.lang === 'sr' && group.hits.some((hit) => hit.edition === 'hr')">
             {{ t("add.croatianUsage") }}
           </p>
           <p v-if="group.hits.some((hit) => !hit.exact)">{{ t("add.choiceLookup") }}</p>
@@ -140,7 +140,7 @@ const correctionLabel = computed(() => {
             {{ hit.word }}
           </button>
           <a v-if="group.article" :href="hit.url" target="_blank" rel="noopener noreferrer">
-            {{ t("add.wiki." + hit.edition) }}
+            {{ wikipediaEdition(hit.edition) }}
           </a>
         </span>
       </fieldset>

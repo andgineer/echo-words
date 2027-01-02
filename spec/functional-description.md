@@ -503,12 +503,13 @@ second invented word. The extra question is asked only on that path, and only wh
 the first judgement refused.
 
 **A refused word can still lead to a new lookup.** For a single word typed
-in German, Serbian or English, the refusal can offer dictionary headwords
-in the same language and script. A verified, explicit dictionary correction
+in any language, the refusal can offer dictionary headwords in the same
+language and script. Where English Wiktionary has no section for the
+language, article matches and the web search remain. A verified, explicit dictionary correction
 or lemma takes priority. German `Wähl` can point directly to `wählen`
 without calling the form a mistake.
 
-Otherwise, for a single alphabetic word of at least five letters, combine
+Otherwise, for a single word of at least five letters, combine
 Wiktionary's fuzzy title matches with Wikipedia's whole-word fuzzy search.
 Order the spellings by the number of edits from the submitted word in the
 learner's script. Distance determines order only. Show the closest three

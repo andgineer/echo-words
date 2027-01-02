@@ -37,6 +37,8 @@ from echo_words.dictionary import (
     Suggestions,
 )
 from echo_words.jobs import Job
+from echo_words.language_catalog import CATALOG, catalog_language
+from echo_words.languages import Language
 from echo_words.pipeline import WordPipeline
 from echo_words.spellings import TextMatch, rank_matches, rank_titles
 from echo_words.wording import MAX_WORD_LENGTH
@@ -329,6 +331,137 @@ def test_every_part_of_speech_can_be_a_headword(languages, entries, code, titles
         entry = entries[title]
         evidence = read_definitions(title, entry["revision"], entry["content"], languages[code])
         assert evidence == Evidence("headword", title, entry["revision"]), title
+
+
+def learned(code):
+    entry = catalog_language(code)
+    return Language(code, entry.name, entry.deck, entry.script)
+
+
+@pytest.mark.parametrize(
+    ("code", "title"),
+    [
+        ("af", "altyd"),
+        ("bg", "щастлив"),
+        ("bg", "щастие"),
+        ("eo", "domo"),
+        ("fr", "écrire"),
+        ("mk", "ќерка"),
+        ("nl", "gelukkig"),
+        ("no", "hus"),
+        ("no", "ikkje"),
+        ("no", "kabal"),
+        ("sv", "skriva"),
+        ("tt", "язу"),
+        ("uk", "здоров'я"),
+        ("uk", "кавунець"),
+    ],
+)
+def test_headwords_are_read_in_every_directory_language(entries, code, title):
+    entry = entries[title]
+    for other in ("de", code):
+        evidence = read_definitions(title, entry["revision"], entry["content"], learned(other))
+        expected = Evidence("headword", title, entry["revision"]) if other == code else UNKNOWN
+        assert evidence == expected
+
+
+@pytest.mark.parametrize("language", CATALOG, ids=lambda entry: entry.code)
+def test_every_directory_language_has_a_wiktionary_section(language):
+    found = definitions.sections(learned(language.code))
+    if language.code in {"sr", "hr", "bs"}:
+        assert found == {"Serbo-Croatian": "sh"}
+    elif language.code == "no":
+        assert found == {"Norwegian": "no", "Norwegian Bokmål": "nb", "Norwegian Nynorsk": "nn"}
+    else:
+        assert found == {language.english: language.code}
+
+
+@pytest.mark.parametrize(
+    ("code", "title"),
+    [("cy", "bob"), ("eo", "domoj"), ("id", "melupakan"), ("sv", "domo"), ("bg", "ќерка")],
+)
+def test_forms_and_foreign_words_are_not_headwords_in_added_languages(entries, code, title):
+    entry = entries[title]
+    assert read_definitions(title, entry["revision"], entry["content"], learned(code)) == UNKNOWN
+
+
+@pytest.mark.parametrize("name", ["sv-verb-form", "sv-verb-form-past", "sv-verb form", "sv-decl"])
+def test_an_inflected_headword_line_is_not_a_headword(entries, name):
+    text = entries["skriva"]["content"].replace("sv-verb-irr", name)
+    assert read_definitions("skriva", 1, text, learned("sv")) == UNKNOWN
+
+
+@pytest.mark.parametrize(
+    ("title", "varieties"),
+    [
+        ("sretan", "hr bs"),
+        ("srećan", "sr"),
+        ("vlak", "hr"),
+        ("mlijeko", "hr bs"),
+        ("lep", "sr"),
+        ("kahva", "bs"),
+        ("hljeb", "hr bs"),
+        ("iako", "sr hr bs"),
+    ],
+)
+def test_regional_labels_depend_on_the_variety_being_learned(entries, title, varieties):
+    text = entries[title]["content"]
+    counted = {
+        code
+        for code in ("sr", "hr", "bs")
+        if read_definitions(title, 1, text, learned(code)).kind == "headword"
+    }
+    assert counted == set(varieties.split())
+
+
+async def test_a_misspelling_leads_to_its_correction_in_an_added_language(wiki):
+    assert await Dictionary().recover("керка", learned("mk")) == Recovery(["ќерка"])
+
+
+@pytest.mark.parametrize(
+    ("code", "word", "choices", "edition"),
+    [
+        ("bg", "щаслив", ["щастлив", "щастие"], "bg"),
+        ("uk", "здоровя", ["здоров'я"], "uk"),
+        ("bs", "hljebb", ["hljeb"], "sh"),
+    ],
+)
+async def test_typos_recover_headwords_in_added_languages(wiki, code, word, choices, edition):
+    result = await Dictionary().recover(word, learned(code))
+    assert result.choices == choices
+    assert result.search_url.startswith("https://duckduckgo.com/")
+    (titles,) = [r for r in wiki.requests if "pssearch" in r.url.params]
+    assert titles.url.host == f"{edition}.wiktionary.org"
+    assert [r.url.host for r in wiki.requests if "srsearch" in r.url.params] == [
+        f"{code}.wikipedia.org"
+    ]
+
+
+@pytest.mark.parametrize("apostrophe", "'’ʼ")
+async def test_an_apostrophe_belongs_to_the_word_it_divides(wiki, apostrophe):
+    reader = Dictionary()
+    uk = learned("uk")
+    word = f"здоров{apostrophe}я"
+    assert await reader.headwords(["здоров'я"], uk)
+    assert (await reader.lookup(word, uk)).submitted.title == "здоров'я"
+    for broken in (f"{apostrophe}здоровя", f"здоровя{apostrophe}", f"здоров{apostrophe * 2}я"):
+        assert await reader.recover(broken, uk) == Recovery([])
+
+
+async def test_a_language_without_a_section_keeps_article_matches_and_the_web_link(wiki):
+    async def text(request):
+        snippet = '<span class="searchmatch">Zagreb</span>'
+        page = {"ns": 0, "pageid": 7, "snippet": snippet}
+        return httpx.Response(200, json={"query": {"search": [page]}})
+
+    wiki.text = text
+    kajkavian = Language("kaj", "Kajkavski", "Kajkavski", "latin")
+    result = await Dictionary().recover("Zagrebb", kajkavian)
+    assert not result.choices
+    (match,) = result.matches
+    assert (match.word, match.edition) == ("Zagreb", "kaj")
+    assert result.search_url.endswith("%22Zagrebb%22")
+    assert [r.url.host for r in wiki.requests] == ["kaj.wikipedia.org"]
 
 
 @pytest.mark.parametrize(
@@ -735,7 +868,7 @@ async def test_invalid_words_and_unsupported_languages_make_no_requests(language
     reader = Dictionary()
     for word in ["", "wähl|holen", "Wähl aus", "w" * 51, "хоl"]:
         assert await reader.lookup(word, languages["de"]) == Reading()
-    assert await reader.lookup("wähl", replace(languages["de"], code="nl")) == Reading()
+    assert await reader.lookup("wähl", replace(languages["de"], code="xx")) == Reading()
     assert not wiki.requests
 
 
@@ -1092,7 +1225,7 @@ async def test_one_deadline_covers_the_entire_choice_search(languages, wiki, ent
 
 async def test_ineligible_input_never_goes_to_a_dictionary(languages, wiki):
     reader = Dictionary()
-    assert await reader.choices("bonjour", replace(languages["de"], code="fr")) == Suggestions()
+    assert await reader.choices("bonjour", replace(languages["de"], code="xx")) == Suggestions()
     for word in ["", "z" * 51, "A B", "аb", "A+B"]:
         assert await reader.choices(word, languages["sr"]) == Suggestions()
     assert not wiki.requests
@@ -1358,7 +1491,6 @@ async def test_no_text_search_for_explicit_corrections_short_or_invalid_words(la
     sr = languages["sr"]
     for word in ["", "z" * 51, "A B", "аb", "A+B"]:
         assert await reader.recover(word, sr) == Recovery([])
-    assert await reader.recover("bonjour", replace(sr, code="fr")) == Recovery([])
     assert not wiki.requests
     assert await reader.recover("Wähl", languages["de"]) == Recovery(["wählen"])
     assert await reader.recover("recieve", languages["en"]) == Recovery(["receive"])
