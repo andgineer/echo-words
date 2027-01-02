@@ -416,6 +416,12 @@ The check retains the result and its source without storing the page text.
 
 ### Dictionary choices after a refusal
 
+Recovery offers another lookup. A dictionary link does not override a
+negative judgement or create a note automatically. The
+[morphology experiment](decision-llm-backend.md#dictionary-confirmation-of-refused-forms--2026-12-30)
+and [contextual readings](decision-llm-backend.md#one-reading-after-a-refusal--2026-12-31)
+remain outside the live flow.
+
 The search starts from the original typed word in its selected language.
 No withheld analysis, conversation or context is shared. A single explicit
 correction or lemma takes priority and its definition is checked independently.
@@ -434,6 +440,11 @@ titles in batches and keep every verified headword for the combined ranking.
 The two-second budget covers all dictionary requests together. A slow or
 unavailable Serbian edition leaves English Wiktionary's verified headwords
 usable. Repeat incomplete checks on the next lookup.
+
+The [server memory budget](decision-deployment.md) favours Wikimedia
+lookups. A local Spylls trial with dictionary-sr-latn 4.0.0 peaked at
+about 231 MiB and missed both `prioratska` and `zvizdovki`. With
+dictionary-de 3.0.0 it accepted both `Wähl` and `Löffelangst`.
 
 On 30 December 2026, [unfiltered title lists](../tests/data/wiktionary_titles.json)
 ranked the intended word first on all six registered typos, four spellings of
