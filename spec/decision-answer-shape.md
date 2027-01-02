@@ -431,7 +431,9 @@ learner's target language. The links therefore carry only the words.
 
 Exclude the submission itself from dictionary choices. Check the remaining
 titles in batches and keep every verified headword for the combined ranking.
-The two-second budget covers all dictionary requests together.
+The two-second budget covers all dictionary requests together. A slow or
+unavailable Serbian edition leaves English Wiktionary's verified headwords
+usable. Repeat incomplete checks on the next lookup.
 
 On 30 December 2026, [unfiltered title lists](../tests/data/wiktionary_titles.json)
 ranked the intended word first on all six registered typos, four spellings of

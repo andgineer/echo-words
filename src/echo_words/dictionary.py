@@ -278,27 +278,47 @@ class Dictionary:
         if key in self._choices:
             self._choices.move_to_end(key)
             return self._choices[key]
-        try:
-            async with asyncio.timeout(self._budget):
-                return await _shared(self._searches, key, lambda: self._search(word, language))
-        except (TimeoutError, *_LOOKUP_ERRORS):
-            return Suggestions()
+        return await _shared(self._searches, key, lambda: self._search(word, language))
 
     async def _search(self, word: str, language: Language) -> Suggestions:
-        evidence = await self._one(word, language)
-        target = in_script(evidence.target, word, language) if evidence else ""
-        if target and target.lower() != word.lower() and await self.headwords([target], language):
-            result = Suggestions((target,), direct=True)
+        checked: dict[str, Headword] = {}
+        ranked = []
+        try:
+            async with asyncio.timeout(self._budget):
+                evidence = await self._one(word, language)
+                target = in_script(evidence.target, word, language) if evidence else ""
+                if (
+                    target
+                    and target.lower() != word.lower()
+                    and await self.headwords([target], language)
+                ):
+                    result = Suggestions((target,), direct=True)
+                    _remember(self._choices, (language.code, word), result)
+                    return result
+                ranked = await self._fuzzy_titles(word, language, target)
+                if not ranked:
+                    return Suggestions()
+                checked, missing = await self._english_headwords(ranked, language)
+                if missing:
+                    checked.update(await self._serbian_headwords(missing, language))
+        except (TimeoutError, *_LOOKUP_ERRORS):
+            # Keep completed checks even when the other edition exhausts the shared budget.
+            cacheable = False
         else:
-            result = await self._fuzzy(word, language, target)
-        # Retry the original lookup or an unconfirmed correction before reusing fuzzy matches.
-        if result.titles and evidence is not None and (result.direct or not evidence.target):
+            # Retry the original lookup or an unconfirmed correction before reusing fuzzy matches.
+            cacheable = evidence is not None and not evidence.target
+        distinct: dict[str, str] = {}
+        for title in ranked:
+            if title in checked:
+                distinct.setdefault(title.lower(), title)
+        result = Suggestions(tuple(distinct.values()))
+        if result.titles and cacheable:
             _remember(self._choices, (language.code, word), result)
         return result
 
-    async def _fuzzy(self, word: str, language: Language, target: str) -> Suggestions:
+    async def _fuzzy_titles(self, word: str, language: Language, target: str) -> list[str]:
         if len(word) < MIN_FUZZY_LENGTH:
-            return Suggestions()
+            return []
         data = await self._query(
             language.code,
             {
@@ -309,15 +329,7 @@ class Dictionary:
             },
         )
         remaining = [title for title in _prefix_titles(data) if title != target]
-        ranked = rank_titles(word, remaining, language)
-        if not ranked:
-            return Suggestions()
-        checked = await self._headwords(ranked, language)
-        distinct: dict[str, str] = {}
-        for title in ranked:
-            if title in checked:
-                distinct.setdefault(title.lower(), title)
-        return Suggestions(tuple(distinct.values()))
+        return rank_titles(word, remaining, language)
 
     async def headwords(self, words: list[str], language: Language) -> dict[str, Headword]:
         if (
@@ -329,11 +341,16 @@ class Dictionary:
             return {}
         try:
             async with asyncio.timeout(self._budget):
-                return await self._headwords(words, language)
+                checked, missing = await self._english_headwords(words, language)
+                if missing:
+                    checked.update(await self._serbian_headwords(missing, language))
+                return checked
         except (TimeoutError, *_LOOKUP_ERRORS):
             return {}
 
-    async def _headwords(self, ranked: list[str], language: Language) -> dict[str, Headword]:
+    async def _english_headwords(
+        self, ranked: list[str], language: Language
+    ) -> tuple[dict[str, Headword], dict[str, str]]:
         variants = {title: _scripts(title, language) for title in ranked}
         titles = list(dict.fromkeys(t for group in variants.values() for t in group))
         pages = _pages(await self._request(titles), titles)
@@ -348,13 +365,18 @@ class Dictionary:
                 checked[title] = Headword(UNIVERSAL_WIKI, evidence.title, evidence.revision)
             elif evidence == UNKNOWN and language.code == "sr":
                 missing.update({s: title for s in group if letter_script(s[0]) == CYRILLIC})
-        if missing:
-            titles = list(missing)
-            data = await self._query("sr", _revisions(titles))
-            for spelling, page in _pages(data, titles).items():
-                evidence = _read_page(page, language, "sr")
-                if evidence.kind == "headword" and evidence.revision:
-                    checked[missing[spelling]] = Headword("sr", evidence.title, evidence.revision)
+        return checked, missing
+
+    async def _serbian_headwords(
+        self, missing: dict[str, str], language: Language
+    ) -> dict[str, Headword]:
+        titles = list(missing)
+        data = await self._query("sr", _revisions(titles))
+        checked = {}
+        for spelling, page in _pages(data, titles).items():
+            evidence = _read_page(page, language, "sr")
+            if evidence.kind == "headword" and evidence.revision:
+                checked[missing[spelling]] = Headword("sr", evidence.title, evidence.revision)
         return checked
 
     def _backoff(self, header: str) -> None:

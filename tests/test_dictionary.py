@@ -94,6 +94,8 @@ def wiki(monkeypatch, entries, titles):
                 200, json={"batchcomplete": True, "query": {"prefixsearch": results}}
             )
         if request.url.host == "sr.wiktionary.org":
+            if handle.serbian_reply:
+                return await handle.serbian_reply(request)
             return httpx.Response(200, json=batch(request, serbian))
         assert request.url.host == "en.wiktionary.org"
         assert request.url.params["prop"] == "revisions"
@@ -105,6 +107,7 @@ def wiki(monkeypatch, entries, titles):
         return httpx.Response(200, json=batch(request, entries))
 
     handle.reply = None
+    handle.serbian_reply = None
 
     async def empty_search(request):
         return httpx.Response(200, json={"query": {"search": []}})
@@ -770,6 +773,39 @@ async def test_failed_candidate_check_is_retried_and_success_shared(languages, w
     assert first == second == Suggestions(("Straße", "Strafe", "Strand"))
     assert await reader.choices("Strase", de) == first
     assert len(wiki.requests) == 6
+
+
+@pytest.mark.parametrize("failure", ["error", "deadline"])
+async def test_partial_dictionary_choices_survive_and_retry_the_missing_edition(
+    languages, wiki, titles, failure
+):
+    attempts = []
+
+    async def unavailable(request):
+        attempts.append(request)
+        if failure == "deadline":
+            await asyncio.Event().wait()
+        return httpx.Response(502)
+
+    # Only the Serbian edition defines the bird, so recovery adds a visible choice.
+    titles["sr"]["podrska"][-1] = "звиждовка"
+    wiki.serbian_reply = unavailable
+    reader = Dictionary(budget=0.25)
+    sr = languages["sr"]
+    first, second = await asyncio.wait_for(
+        asyncio.gather(reader.recover("podrska", sr), reader.recover("podrska", sr)),
+        timeout=1,
+    )
+    assert first == second and first.choices == ["podrška"]
+    assert len(attempts) == 1
+    assert "звиждовка" in attempts[0].url.params["titles"].split("|")
+
+    wiki.serbian_reply = None
+    recovered = await reader.choices("podrska", sr)
+    assert recovered == Suggestions(("podrška", "zviždovka"))
+    count = len(wiki.requests)
+    assert await reader.choices("podrska", sr) == recovered
+    assert len(wiki.requests) == count
 
 
 async def test_one_deadline_covers_the_entire_choice_search(languages, wiki, entries):

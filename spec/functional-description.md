@@ -513,8 +513,10 @@ Wiktionary's fuzzy title matches with Wikipedia's whole-word fuzzy search.
 Order the spellings by the number of edits from the submitted word in the
 learner's script. Distance determines order only. Show the closest three
 distinct results. When there are more, **Show more** reveals the rest of
-the results already found. Keep the original refusal and any offer to look
-up a target-language word visible.
+the results already found. If a source fails or times out, keep suggestions
+from the others and retry the unavailable source on the next lookup.
+Keep the original refusal and any offer to look up a target-language word
+visible.
 
 Label dictionary words and unverified article matches separately. A
 verified headword takes precedence when both sources offer a spelling.
