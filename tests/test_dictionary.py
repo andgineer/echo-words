@@ -80,11 +80,11 @@ async def timers(monkeypatch):
             now.seconds += timeout
         return events
 
-    monkeypatch.setattr(loop, "time", lambda: now.seconds)
-    monkeypatch.setattr(loop._selector, "select", select)
-    yield now
     # The loop's own timers must not outlive the clock they were set by.
-    monkeypatch.undo()
+    with monkeypatch.context() as clock:
+        clock.setattr(loop, "time", lambda: now.seconds)
+        clock.setattr(loop._selector, "select", select)
+        yield now
 
 
 @pytest.fixture
@@ -1325,6 +1325,20 @@ async def test_a_slow_hunspell_is_awaited_within_its_limit_and_the_rest_still_ch
     result = await Dictionary(guess=speller.suggest).choices("Strase", languages["de"])
     assert result.titles == found
     assert timers.seconds == pytest.approx(total)
+
+
+async def test_a_check_that_never_answers_ends_with_the_whole_budget(
+    languages, wiki, titles, timers
+):
+    async def stall(request):
+        if "Strafe" in request.url.params.get("titles", ""):
+            await asyncio.Event().wait()
+        return await original(request)
+
+    titles["de"]["Strase"] = ["Strafe"]
+    original, wiki.every = wiki.every, stall
+    assert await Dictionary().choices("Strase", languages["de"]) == Suggestions()
+    assert timers.seconds == pytest.approx(3.5)
 
 
 async def test_a_short_word_gets_only_checked_guesses(wiki):

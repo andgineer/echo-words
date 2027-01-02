@@ -644,9 +644,17 @@ the whole separate process:
 
 Serbian Cyrillic spends 0.46–0.77 of that on loading and 0.66–1.00 on
 suggestions. Without its answer `сутрда` offers `стран`, `страх` and `страшан`
-in place of `сутра`. Whole lookups took 0.75 seconds for `teh`, 1.26 for
-`wierd`, 1.39 for `Gescheft` and 1.84 for `zelezo`. The other languages have not
-been timed there.
+in place of `сутра`. The other languages have not been timed there.
+
+Whole lookups were timed there under two pairs of limits. With 1.2 seconds for
+Hunspell and 2.0 in all, they took 0.75 seconds for `teh`, 1.26 for `wierd`, 1.39
+for `Gescheft` and 1.84 for `zelezo`.
+
+With 2.5 seconds for Hunspell and 3.5 in all, ten Serbian typos were tried: `сутрда`,
+`железоо`, `хваал`, `пријатл` and `кнјига` in Cyrillic, and `prijatl`, `sutrda`,
+`hvaal`, `devojak` and `skola` in Latin. The intended word was among the first three
+for all ten and first for eight. `пријатељ` and `prijatelj` came third. Whole lookups
+took 1.66–2.74 seconds and Hunspell 0.59–1.73 of that, and none was stopped.
 
 ### Matches in published text after a refusal
 

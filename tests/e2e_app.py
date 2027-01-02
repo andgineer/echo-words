@@ -81,8 +81,11 @@ def _no_lookups(
         async def _get(self, wiki, params):
             return await wikimedia(wiki, params)
 
+    # Every limit on a lookup is one a loaded machine cannot miss, also in a test's own reader.
+    monkeypatch.setattr("echo_words.dictionary.TITLES_SECONDS", 10)
+    monkeypatch.setattr("echo_words.dictionary.ARTICLES_SECONDS", 10)
     if wikimedia:
-        # The app's own lookup and speller, with limits a loaded machine cannot miss.
+        # The app's own lookup and speller, not a fake of them.
         monkeypatch.setattr("echo_words.api.Dictionary", partial(WikimediaFake, budget=10))
         monkeypatch.setattr("echo_words.api.Speller", partial(Speller, limit=10))
     else:
