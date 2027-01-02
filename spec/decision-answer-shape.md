@@ -161,8 +161,7 @@ registered trap form, and added no table to an invariable control. That result
 motivated the phrase-table design, but the merged production prompt supersedes
 its prompt-bound percentages.
 
-The append-only production-flow run in
-`experiments/.bench-one-note-post/` measures nine bare unit flows alongside the
+The append-only production-flow run measures nine bare unit flows alongside the
 unit/text verdict matrix and derives six contextual chip flows only after the
 text branch is confirmed. The v6 prompt returned a usable result for all 157
 initial fixtures. Its 122 usable verdicts comprised 113 correct, two

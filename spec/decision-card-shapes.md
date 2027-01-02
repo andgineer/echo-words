@@ -208,7 +208,7 @@ adjective, a pronoun or article looked up in its own right, and a set expression
 no noun phrase, even one that opens with an article-like word (`das heißt`), are cited,
 and carded, as headed.
 
-Measured on the free pool in `experiments/.bench-citation-form-v2`: the smoke tier in
+Measured on the free pool: the smoke tier in
 every language it holds (English, German, Serbian, Bulgarian, Ukrainian), its clicks, and
 twenty-three citation fixtures read through the live parser and the Anki renderer, one
 answer each, so a hint rather than a rate. The run was valid: all 77 calls were
@@ -294,8 +294,7 @@ retained cardable meaning is unusable and takes the ordinary fallback.
 
 ## Why the note is not split by sense
 
-Replaying the recorded answers in
-`experiments/.bench-senses/extract.jsonl` through the split-sense parser left
+Replaying the recorded answers through the split-sense parser left
 **6 of 24 polysemous submissions with no card at all**. Under the preceding
 contract, only **1 of 72 answers** was a genuine payload violation. Raising a
 three-sense cap merely moves that rejection wall; one note about the selected

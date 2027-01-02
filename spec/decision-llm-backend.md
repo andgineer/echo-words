@@ -787,7 +787,7 @@ Three of six typo cases passed.
 ### Dictionary confirmation of refused forms — 2026-12-30
 
 **Keep the exception experimental.** With unchanged production prompts the
-full free tier in `experiments/.bench-morphology` met every automated gate.
+full free tier met every automated gate.
 All 237 answers completed in 250 attempts. Gemini Flash Lite supplied 99
 selected answers on 3.5 and 111 on 3.1, Groq 26 and Nemotron one. An
 independent reviewer read all 107 packet items, including 26 usage
@@ -833,8 +833,8 @@ first-person `разказвам` after `Той започна да` on a Bulgar
 
 ## Contextual readings after a refusal — 2026-12-30
 
-**Reject this prompt for live use.** A fresh reviewer read all 50 items in
-`experiments/.bench-readings/review-packet-readings.json` for the prompt at
+**Reject this prompt for live use.** A fresh reviewer read all 50 items
+of the review packet for the prompt at
 `2ec59feda`. The pool answered all 50 in 52 attempts, resuming two misses.
 Gemini Flash Lite supplied 24 answers on 3.5 and 12 on 3.1, Groq GPT-OSS
 eight on 20B and six on 120B. The extra request took 1.27 s at the median
@@ -872,8 +872,7 @@ headwords leaves these language errors and unsupported claims visible.
 ## One reading after a refusal — 2026-12-31
 
 **Reject the single-reading prompt at `e5f2d12d9` for live use.** A fresh
-reviewer compared every item in
-`experiments/.bench-readings-single/review-packet-readings.json` with
+reviewer compared every item of its review packet with
 the 50 matching items [above](#contextual-readings-after-a-refusal--2026-12-30).
 All 50 pool calls returned on the first attempt. Gemini Flash Lite supplied
 23 answers on 3.5 and 17 on 3.1, Groq GPT-OSS nine on 120B and one on 20B.
@@ -1143,8 +1142,6 @@ haben`.
 **Cost.** At the 17 articles a month the production host served in the 30 days to
 2026-09-21, $0.015 an article is about $0.25 a month. The run cost about $0.59.
 
-The results are in the git-ignored `experiments/.bench-tier-2026-12-08-prompt/`.
-
 ### Measured 2026-12-08: the GPT-6 generation
 
 **What was measured.** The production deeper-article prompt over the same 24 words as
@@ -1215,8 +1212,6 @@ dictionaries dispute.
 
 **Cost.** At the 17 articles a month the production host served in the 30 days to
 2026-09-21, $0.013 an article is about $0.22 a month.
-
-The results are in the git-ignored `experiments/.bench-tier-2026-12-08/`.
 
 ### Measured 2026-09-21: the GPT-5.6 generation
 
@@ -1480,9 +1475,9 @@ translations translate the citation. The app keeps a citation only where it is a
 headword, and cards the plain headword otherwise, never refusing the answer over it. The
 rule is in the unit prompt of every language, so every language was bought again.
 
-Measured on the free pool in `experiments/.bench-citation-form-v2`: the smoke tier in all
+Measured on the free pool: the smoke tier in all
 five languages it holds (48 calls, the judgements and corrections whose prompt is
-unchanged carried over from `experiments/.bench-citation-form`), its six clicks, and
+unchanged carried over from the run before it), its six clicks, and
 twenty-three citation fixtures, French and Spanish among them (77 calls). Every call was
 answered, one after resuming a provider error: 66 by `google-gemini-3.5-flash-lite`, 7 by
 `groq-gpt-oss-120b` and 4 by `openrouter-nemotron-3-ultra`, the workhorse answering
@@ -1512,11 +1507,11 @@ The answer stays one request: the visible article first, the card last. Splittin
 two short requests sent at the same time — one asking only for the card, the other only
 for the explanation — was measured and made the cards worse.
 
-Measured on the free pool in `experiments/.bench-two-requests` with the standalone script
+Measured on the free pool with the standalone script
 `experiments/two_requests_poc.py`: the twenty-three citation fixtures and the smoke
 tier's forty-three unit and text fixtures, 66 in all, each asked both ways at once. The
-baseline is the single-request answers already recorded in
-`experiments/.bench-citation-form-v2`; the shipped prompt still hashed to them for all 66.
+baseline is the single-request answers already recorded
+for the citation-form measurement; the shipped prompt still hashed to them for all 66.
 Every split call was answered: the cards 53 by `google-gemini-3.5-flash-lite`, 13 by
 `groq-gpt-oss-120b`, 2 by `openrouter-nemotron-3-ultra`; the explanations 49, 14 and 3.
 The workhorse answered throughout, so the run counts. The card prompt was about a third of
@@ -1558,13 +1553,13 @@ fixtures flipping.
 
 The citation paragraph stays the tail of the meaning rules, and the rule that
 translations translate the citation stays its last sentence. Two other placements were
-measured on the free pool against `experiments/.bench-citation-form-v2`: the smoke tier
+measured on the free pool against the citation-form measurement: the smoke tier
 and the twenty-three citation fixtures, each with a fresh semantic review of every item.
 Neither met the bar set before its run.
 
 **The paragraph moved to sit directly under the card JSON, the translations rule placed
-in the translations field** (`experiments/.bench-card-rules-placement`, with a re-ask of
-three fixtures in `experiments/.bench-card-rules-reask`). The workhorse answered 85 of
+in the translations field** (with a re-ask of
+three fixtures). The workhorse answered 85 of
 101 calls. Its gains were `Kindern` and `Männer` translated in the singular, and
 `Kalter Krieg` cited `der Kalte Krieg`. Nouns were 17 of 18 and controls 5 of 5. Serious
 card faults fell from 12 to 10, and the reviewer traced every serious fault the run
@@ -1575,9 +1570,7 @@ asks. That never happened in 56 answers under earlier prompts. The visible artic
 that examples give a noun phrase the ending its sentence needs. It had no effect: the
 `Kalter Krieg` example still read "Der Kalter Krieg".
 
-**Only the translations rule moved, into the translations field**
-(`experiments/.bench-card-rules-placeholder`, with re-asks in
-`experiments/.bench-card-rules-placeholder-reask`). The workhorse answered 74 of 99
+**Only the translations rule moved, into the translations field** (with re-asks). The workhorse answered 74 of 99
 calls, the fallback more than twice as often as in the baseline. The workhorse still
 translated `Männer` in the plural, twice in two asks. `Gelbe Seiten` was cited correctly
 as `die Gelben Seiten` for the first time, and `Kalter Krieg` again had its article.
@@ -1586,9 +1579,7 @@ stream, was cited "a house". Serious faults were 11 against the baseline's 11. C
 were 4 of 5.
 
 A repeat measurement then asked the deciding fixtures three more times under the moved
-paragraph, and `Kindern` and `Männer` twice more under the shipped prompt
-(`experiments/.bench-step1-repeat-1` to `-3`, `experiments/.bench-baseline-repeat-1`
-and `-2`). A fresh agent read every answer. Counting the workhorse's answers from every
+paragraph, and `Kindern` and `Männer` twice more under the shipped prompt. A fresh agent read every answer. Counting the workhorse's answers from every
 run:
 
 | | Shipped prompt | Paragraph under the card |
