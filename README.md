@@ -56,9 +56,10 @@
 | src/echo\_words/segments.py          |      119 |        6 |     95% |70, 102, 135, 139, 162, 234 |
 | src/echo\_words/spellings.py         |       65 |        1 |     98% |        28 |
 | src/echo\_words/submissions.py       |       89 |        1 |     99% |       139 |
+| src/echo\_words/version.py           |       37 |        0 |    100% |           |
 | src/echo\_words/voices.py            |        9 |        0 |    100% |           |
 | src/echo\_words/wording.py           |       80 |        0 |    100% |           |
-| **TOTAL**                            | **5090** |  **138** | **97%** |           |
+| **TOTAL**                            | **5127** |  **138** | **97%** |           |
 
 
 ## Setup coverage badge
