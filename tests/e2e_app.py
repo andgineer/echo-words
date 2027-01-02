@@ -74,7 +74,7 @@ def _no_lookups(
         result = await choices(word, language) if choices else []
         return result if isinstance(result, Recovery) else Recovery(result)
 
-    monkeypatch.setattr("echo_words.api.Dictionary", lambda: SimpleNamespace(recover=recover))
+    monkeypatch.setattr("echo_words.api.Dictionary", lambda **_: SimpleNamespace(recover=recover))
     monkeypatch.setattr("echo_words.api.fetch_pronunciation", audio or nothing)
     monkeypatch.setattr(
         "echo_words.api.Wiktionary",

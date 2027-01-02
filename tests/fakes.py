@@ -1,6 +1,7 @@
 """Fakes for the LLM boundary, for Anki, and the answers they are scripted with."""
 
 import asyncio
+import hashlib
 import json
 from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
@@ -8,15 +9,18 @@ from contextlib import aclosing
 from pathlib import Path
 from types import SimpleNamespace
 
+import httpx
 from anki.sync import SyncAuth
 from anki.sync_pb2 import SyncCollectionResponse
 from llmbroker import InvalidProviderResponseError, NoLLMAvailableError, StreamReplacementError
 
+from echo_words import speller
 from echo_words.card import Example, Meaning, Note
 from echo_words.cascade import Cascade
 from echo_words.config import Settings
 from echo_words.events import Event
 from echo_words.pipeline import WordPipeline
+from echo_words.spelling_dictionaries import SpellingDictionary
 
 
 class FakeHandle:
@@ -866,3 +870,43 @@ def synced_settings(tmp_path: Path, **values: object) -> Settings:
         _env_file=None,
         **defaults,
     )
+
+
+class DictionarySource:
+    """A download server of tiny Hunspell dictionaries, and the pins that match them."""
+
+    def __init__(self, monkeypatch):
+        self.files = {}
+        self.pins = {}
+        self.requests = []
+        monkeypatch.setattr(speller, "SPELLING_DICTIONARIES", self.pins)
+        original = httpx.AsyncClient
+        monkeypatch.setattr(
+            httpx,
+            "AsyncClient",
+            lambda **kwargs: original(transport=httpx.MockTransport(self.handle), **kwargs),
+        )
+
+    async def handle(self, request):
+        self.requests.append(str(request.url))
+        await asyncio.sleep(0)
+        return httpx.Response(200, content=self.files[str(request.url)])
+
+    def add(
+        self,
+        code,
+        name,
+        words,
+        aff="SET UTF-8\nTRY esianrtolcdugmphbyfvkwz\n",
+        encoding="UTF-8",
+        script=None,
+    ):
+        url = f"https://dictionaries.test/{name}"
+        contents = [
+            aff.encode(encoding),
+            "\n".join([str(len(words)), *words, ""]).encode(encoding),
+        ]
+        self.files.update(zip((f"{url}.aff", f"{url}.dic"), contents, strict=True))
+        sums = [hashlib.sha256(content).hexdigest() for content in contents]
+        pinned = SpellingDictionary(name, url, *sums, script)
+        self.pins[code] = (*self.pins.get(code, ()), pinned)

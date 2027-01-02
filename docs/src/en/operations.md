@@ -2,7 +2,7 @@
 
 echo-words has **no database and needs no database backup**. Only
 `ECHOWORDS_DATA_DIR` matters: it holds the Anki collection, the voice models, the
-broker state, and the cached audio.
+spelling dictionaries, the broker state, and the cached audio.
 
 The collection itself is replicated through AnkiWeb, so even that directory is
 not the only copy of your cards.

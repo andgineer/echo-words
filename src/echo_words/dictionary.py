@@ -4,7 +4,8 @@ import asyncio
 import json
 import time
 from collections import OrderedDict
-from collections.abc import Callable, Coroutine
+from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 from typing import Any
@@ -31,8 +32,10 @@ from echo_words.lexicon import (
     usage_search_url,
 )
 from echo_words.scripts import letter_script, other_script
+from echo_words.speller import Guesses
 from echo_words.spellings import (
     MIN_FUZZY_LENGTH,
+    MIN_GUESS_LENGTH,
     TextMatch,
     highlights,
     in_script,
@@ -42,9 +45,12 @@ from echo_words.spellings import (
 from echo_words.wording import validate_word
 
 BUDGET_SECONDS = 2.0
-MAX_BYTES = 256 * 1024
+MAX_BYTES = 1024 * 1024
 CONCURRENCY = 2
 _BACKOFF_SECONDS = 5.0
+# A title search slower than this share of the budget is given up, so that Hunspell's
+# guesses can still be checked.
+_TITLES_SHARE = 0.6
 _TITLE_LIMIT = 10
 _READING_LIMIT = 3
 # The Bosnian Wiktionary has no articles.
@@ -52,6 +58,7 @@ _TITLE_WIKIS = {"bs": SERBO_CROATIAN_WIKI}
 _LOOKUP_ERRORS = (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError, RecursionError)
 type _Key = tuple[str, str]
 type _Hits = tuple[tuple[str, int], ...]
+type Guess = Callable[[str, Language], Awaitable[Guesses]]
 
 
 @dataclass(frozen=True)
@@ -103,6 +110,17 @@ async def _shared[T](
         if not work.readers:
             del pending[key]
             work.task.cancel()
+
+
+@asynccontextmanager
+async def _alongside[T](work: Coroutine[Any, Any, T]) -> AsyncIterator[asyncio.Task[T]]:
+    """Run work that stops when the block does, and is over before the block is left."""
+    task = asyncio.create_task(work)
+    try:
+        yield task
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
 
 
 def _remember[T](cache: OrderedDict[_Key, T], key: _Key, value: T) -> None:
@@ -201,9 +219,14 @@ def _retry_delay(header: str) -> float:
         return _BACKOFF_SECONDS
 
 
+async def _no_guesses(_word: str, _language: Language) -> Guesses:
+    return Guesses()
+
+
 class Dictionary:
-    def __init__(self, budget: float = BUDGET_SECONDS) -> None:
+    def __init__(self, budget: float = BUDGET_SECONDS, guess: Guess = _no_guesses) -> None:
         self._budget = budget
+        self._guess = guess
         self._slots = asyncio.Semaphore(CONCURRENCY)
         self._resume: dict[str, float] = {}
         self._known: OrderedDict[_Key, Evidence] = OrderedDict()
@@ -256,7 +279,7 @@ class Dictionary:
         if choices.direct:
             return Recovery(list(choices.titles))
         if len(word) < MIN_FUZZY_LENGTH:
-            return Recovery([], search_url=usage_search_url(word))
+            return Recovery(list(choices.titles), search_url=usage_search_url(word))
         queries = {language.code: word}
         if language.code == "sr":
             for spelling in _scripts(word, language):
@@ -304,8 +327,12 @@ class Dictionary:
         checked: dict[str, Headword] = {}
         ranked = []
         english_answered = True
+        titles_deadline = asyncio.get_running_loop().time() + self._budget * _TITLES_SHARE
         try:
-            async with asyncio.timeout(self._budget):
+            async with (
+                asyncio.timeout(self._budget),
+                _alongside(self._guesses(word, language)) as guessing,
+            ):
                 evidence = await self._one(word, language)
                 target = in_script(evidence.target, word, language) if evidence else ""
                 if (
@@ -316,7 +343,11 @@ class Dictionary:
                     result = Suggestions((target,), direct=True)
                     _remember(self._choices, (language.code, word), result)
                     return result
-                ranked = await self._fuzzy_titles(word, language, target)
+                titles = await self._fuzzy_titles(word, language, titles_deadline)
+                guesses = await guessing
+                # Ties keep this order: the title search ranks the word meant first more often.
+                candidates = [t for t in (*titles.words, *guesses.words) if t != target]
+                ranked = rank_titles(word, candidates, language)
                 if not ranked:
                     return Suggestions()
                 try:
@@ -331,7 +362,13 @@ class Dictionary:
             cacheable = False
         else:
             # Retry the original lookup or an unconfirmed correction before reusing fuzzy matches.
-            cacheable = english_answered and evidence is not None and not evidence.target
+            cacheable = (
+                titles.complete
+                and guesses.complete
+                and english_answered
+                and evidence is not None
+                and not evidence.target
+            )
         distinct: dict[str, str] = {}
         for title in ranked:
             if title in checked:
@@ -341,20 +378,24 @@ class Dictionary:
             _remember(self._choices, (language.code, word), result)
         return result
 
-    async def _fuzzy_titles(self, word: str, language: Language, target: str) -> list[str]:
+    async def _guesses(self, word: str, language: Language) -> Guesses:
+        return await self._guess(word, language) if len(word) >= MIN_GUESS_LENGTH else Guesses()
+
+    async def _fuzzy_titles(self, word: str, language: Language, deadline: float) -> Guesses:
         if len(word) < MIN_FUZZY_LENGTH:
-            return []
-        data = await self._query(
-            _TITLE_WIKIS.get(language.code, language.code),
-            {
-                "list": "prefixsearch",
-                "psprofile": "fuzzy",
-                "pslimit": str(_TITLE_LIMIT),
-                "pssearch": word,
-            },
-        )
-        remaining = [title for title in _prefix_titles(data) if title != target]
-        return rank_titles(word, remaining, language)
+            return Guesses()
+        params = {
+            "list": "prefixsearch",
+            "psprofile": "fuzzy",
+            "pslimit": str(_TITLE_LIMIT),
+            "pssearch": word,
+        }
+        try:
+            async with asyncio.timeout_at(deadline):
+                data = await self._query(_TITLE_WIKIS.get(language.code, language.code), params)
+                return Guesses(tuple(_prefix_titles(data)))
+        except (TimeoutError, *_LOOKUP_ERRORS):
+            return Guesses(complete=False)
 
     async def headwords(self, words: list[str], language: Language) -> dict[str, Headword]:
         if (

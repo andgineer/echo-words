@@ -371,6 +371,56 @@ wheels = [
 ]
 
 [[package]]
+name = "chunspell"
+version = "2.0.5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/9f/6c/f124c811af597a28310a6650bd4a44f937a8629e7f246120fe20914b8fb9/chunspell-2.0.5.tar.gz", hash = "sha256:95bda51c9bfcb8d81e0ef980bf9ff0f5218e3411db5cd62db7ff8bd2d872b6f3", size = 851221, upload-time = "2026-09-02T23:16:48.073Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/07/7a/a284acea5f807c1898e7dca56e592858ae94bb11bbb535140edd7bdbfe67/chunspell-2.0.5-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:7dc84b8ce71522087ec948583130f03b33e51e26a11cf334c53850847004b293", size = 822373, upload-time = "2026-09-02T23:15:50.309Z" },
+    { url = "https://files.pythonhosted.org/packages/80/48/9765cfabd137c9fa80d4c03a6dc1f798517ec87dfedae58b1c4d8d187b71/chunspell-2.0.5-cp312-cp312-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:1871a6471fe9d18566887e87f16b17c967ca8c9097864ac3377b4006a2d50eca", size = 888374, upload-time = "2026-09-02T23:15:51.561Z" },
+    { url = "https://files.pythonhosted.org/packages/69/76/6e71f3a21617c6b2337b404f8a0a10652e4eeed8b1a0afffabf714d48cb1/chunspell-2.0.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:2d8ab8099bab0f14f68650db67d6da2c4db4fb402daf097240ac87516da65320", size = 896451, upload-time = "2026-09-02T23:15:52.635Z" },
+    { url = "https://files.pythonhosted.org/packages/f1/80/0c30b7dbda5d50b2b96ca3365bf9634a7686fb6303bdf6cf712427b4af87/chunspell-2.0.5-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:1baa6fcea2b63e2046477ddf940302e19264b34b16412b78573afb361a533596", size = 1875306, upload-time = "2026-09-02T23:15:54.307Z" },
+    { url = "https://files.pythonhosted.org/packages/5b/b4/4e8a7d0afe7fdc9c814209f0bd51e348abd132ff9d467abbfafa133a1e8f/chunspell-2.0.5-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:f8d6a59c678f0cbae045bd323f3afcc33e820e1fe56a4298645e51c4b03fba61", size = 1934947, upload-time = "2026-09-02T23:15:55.603Z" },
+    { url = "https://files.pythonhosted.org/packages/38/fc/a023d25e3d0843b7167f4839c6d5f99542568e73594d1b27f1c1b337c0a7/chunspell-2.0.5-cp312-cp312-win32.whl", hash = "sha256:e9d77a96f46f09d72833a9c2216b34cba258fec035032a0e3d9b27cf4a94535e", size = 786741, upload-time = "2026-09-02T23:15:56.661Z" },
+    { url = "https://files.pythonhosted.org/packages/e8/29/949ee5edfcccf5f1f89968dee72e7668c733f10a52ed94f2e4baa3bed346/chunspell-2.0.5-cp312-cp312-win_amd64.whl", hash = "sha256:7eb15a062e94ca114c10cfe4e3bfda64a9d712b6abf1fa52f23eae25191dab5c", size = 799678, upload-time = "2026-09-02T23:15:57.75Z" },
+    { url = "https://files.pythonhosted.org/packages/d4/5c/e382b0d5e81ce2205a75b63c15179545d6d7343dfb654310832c6a44d2b4/chunspell-2.0.5-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:d38b8cc1be329ed5a1e09531a84b6f2eca53f0687043dde9d29dae9d1e9f9073", size = 822087, upload-time = "2026-09-02T23:15:59.107Z" },
+    { url = "https://files.pythonhosted.org/packages/94/e0/98da982d0816d0b9678e6e5838a2424a5a202e5e8650ab9a640e83a3de2b/chunspell-2.0.5-cp313-cp313-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:8aba8e30fa29f0d75f6b8332f0f82f8da2eac38566e0bd51b08260a36da845f5", size = 888481, upload-time = "2026-09-02T23:16:00.293Z" },
+    { url = "https://files.pythonhosted.org/packages/95/9f/eb8da45ea2a571cc7a40f353f74bdfdfd65c76f93e4b6799307f1feaff24/chunspell-2.0.5-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:e0332f587788e33b0afc5301b6eecf5c9715a3be3d71a5a3162c6aa7beca1f6a", size = 897119, upload-time = "2026-09-02T23:16:01.4Z" },
+    { url = "https://files.pythonhosted.org/packages/c5/58/36d157da2a7d51682e8d945fe715f3b0194032a5e9d5f70d10e3779bc22d/chunspell-2.0.5-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:4e7c124492857697b5a444e56ba27d495e67ea53440427623d97e2c46f23175f", size = 1875102, upload-time = "2026-09-02T23:16:02.561Z" },
+    { url = "https://files.pythonhosted.org/packages/ad/6e/633bcfddbbdc3cbf2b547c0bc6f5adc67800ccb64edec84c10c7cf92c6cd/chunspell-2.0.5-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:34a22a1c068e685190cb8b5e237bc0459e5ec18d0ae781049df78d6960920fbf", size = 1935202, upload-time = "2026-09-02T23:16:03.594Z" },
+    { url = "https://files.pythonhosted.org/packages/75/4b/5a2d8c0ff85772895b6b314739948dc82eb3c0eb4e802425e489621cfa6f/chunspell-2.0.5-cp313-cp313-win32.whl", hash = "sha256:2c7aceb9401369d874c4536eb7ce808133441783b0706b203394332f5a3f0f7f", size = 786530, upload-time = "2026-09-02T23:16:04.693Z" },
+    { url = "https://files.pythonhosted.org/packages/6f/ce/d5e85bc8f3831ebff6b1512e21f98f8eb55b7e5a3015e95642a8cc3ddc6f/chunspell-2.0.5-cp313-cp313-win_amd64.whl", hash = "sha256:ef2f6002727adfa7b4621f3f1201f39be77e89d95ab646d2b3acf58aff94a2f9", size = 799354, upload-time = "2026-09-02T23:16:05.754Z" },
+    { url = "https://files.pythonhosted.org/packages/0e/97/3c7483aea0d84f4bf310fd0af28125a1de8c7428feb2413e65c4e3eb3d22/chunspell-2.0.5-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:ca8ce858cf05bf7928cfa1bece7341bcf609fcc3f9a8a7c9078a860998bcf022", size = 822349, upload-time = "2026-09-02T23:16:06.936Z" },
+    { url = "https://files.pythonhosted.org/packages/44/e2/719a32de2e5ac4c30f366c4c6bbc60e03ab81f66c71fce4cf42839573611/chunspell-2.0.5-cp314-cp314-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:d10578e0a3be4fcee4f0242bead116478b1e4038931aabe2aff3c21a87f960f6", size = 889265, upload-time = "2026-09-02T23:16:08.291Z" },
+    { url = "https://files.pythonhosted.org/packages/2b/13/0305b0a621169be0e3bce11f8f6309c7d8acc00747ac03c5469af4cc7264/chunspell-2.0.5-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:e32417b67332ec4f8e1be86ba580baa7f0bcd5b5db1a7a877fd6708e6477a5d0", size = 897559, upload-time = "2026-09-02T23:16:09.629Z" },
+    { url = "https://files.pythonhosted.org/packages/dd/ce/40d5a9fd5a33e021db776632b105742369a4ba381e132bc177cb4e3582e4/chunspell-2.0.5-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:4b546928624d4877186d23a67a3d602a184545acea1f189322952a24c1614296", size = 1875867, upload-time = "2026-09-02T23:16:10.745Z" },
+    { url = "https://files.pythonhosted.org/packages/f5/ce/7c3efa77a405aed16a291d83f13f270516f0705a1a9a0319d4a85876364f/chunspell-2.0.5-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:962a3d303d20a3382266c56233a7bd0412a6c27aafab85c3f5ce4192f2469726", size = 1935494, upload-time = "2026-09-02T23:16:11.872Z" },
+    { url = "https://files.pythonhosted.org/packages/33/1f/f0491beb9757cd6e2ef291976d3e6190a76c88dba05ce1ca4037d9eb7856/chunspell-2.0.5-cp314-cp314-win32.whl", hash = "sha256:e98a9595f22933eb9a17f9b704855bc5b3f70f03609685385fcdbbdea01a8060", size = 805121, upload-time = "2026-09-02T23:16:13.14Z" },
+    { url = "https://files.pythonhosted.org/packages/a2/56/7479940f0a7f700e7f8bff2e7eb47b61213e22408781628962ccdaebcd70/chunspell-2.0.5-cp314-cp314-win_amd64.whl", hash = "sha256:a58683bcca38deee496216387a8e704ae9d9a095a988752ee7521f3461d08afd", size = 820509, upload-time = "2026-09-02T23:16:14.164Z" },
+    { url = "https://files.pythonhosted.org/packages/89/cd/2d51c723cd93488029fe3681690527a6a806f51250ddacf51facdb851046/chunspell-2.0.5-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:670001d532a58db70d88661e2f3135b7277ce654ccc6608a46c8a531d0608516", size = 825703, upload-time = "2026-09-02T23:16:15.341Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/36/5b43ef35849cd436c49407f2fd1ce8066803ffca4e2a03c77e8d764764f0/chunspell-2.0.5-cp314-cp314t-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:b0b137f56107f470ee845e27c885b95db38d7ee87ed762a19ceb3221baa73598", size = 887794, upload-time = "2026-09-02T23:16:16.359Z" },
+    { url = "https://files.pythonhosted.org/packages/3d/4c/d4070c9fd91fc16f77bf44804babd2f041c7ab808a2d85c37d7d6458570c/chunspell-2.0.5-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:6cbf6efc87c154dc25bbafc7121c0982d8fb989a3ff5ad1abfa9c411f5a499b1", size = 894136, upload-time = "2026-09-02T23:16:17.398Z" },
+    { url = "https://files.pythonhosted.org/packages/82/46/0cbe6c771a3559c092692f406fd0780f0db3e4fc3191cca1c48a02f96fa3/chunspell-2.0.5-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:bd3c3ead343bf1f8b8eb61e14d55577bd39b40974a675f7611831c143c269591", size = 1874166, upload-time = "2026-09-02T23:16:18.496Z" },
+    { url = "https://files.pythonhosted.org/packages/05/ca/ee22498298bdc909fd1b773652c14e6a7bc53196ab2d8f7d97cdceff30f4/chunspell-2.0.5-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:2ddcf4a4b5881bdc49a6603b2f1bde381a338df913a0eb6b32111122cb9548de", size = 1932639, upload-time = "2026-09-02T23:16:19.694Z" },
+    { url = "https://files.pythonhosted.org/packages/d5/03/84a5cc30b8c0b0d5646b3e9634fcdfac12e9a8a8802c18be873e13d93135/chunspell-2.0.5-cp314-cp314t-win32.whl", hash = "sha256:10eb4ebe69d0040a8f7df9f25c9ddcbb8391e725a2952445e43f87db6bcee774", size = 809205, upload-time = "2026-09-02T23:16:20.907Z" },
+    { url = "https://files.pythonhosted.org/packages/c5/33/701f7e3a0b3e5f9885f2c9e8b4aeb8a99ebcafd6722a44504be32fdb5a59/chunspell-2.0.5-cp314-cp314t-win_amd64.whl", hash = "sha256:710700958ba85379654cd3747252c5ccf4a5a27f63add7f818eec3593fa39e73", size = 825215, upload-time = "2026-09-02T23:16:22.09Z" },
+    { url = "https://files.pythonhosted.org/packages/5f/9a/b13b9744ec1bd3a0a141d5a164696aa8101a5994319941a7df5288403f1d/chunspell-2.0.5-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:6bea8dc8060a34074ff68d364066cb691d2df935c44d10572ca189aa344dded6", size = 822363, upload-time = "2026-09-02T23:16:23.152Z" },
+    { url = "https://files.pythonhosted.org/packages/35/fb/b08c248ca064ab7394ab8c6dcd5cb852e4b339870ed9a5177911f3cff6ac/chunspell-2.0.5-cp315-cp315-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:741b268e024573fb851a10a325b66377f8cfbf3ddb2ca95258bbbda5faf48107", size = 889387, upload-time = "2026-09-02T23:16:24.386Z" },
+    { url = "https://files.pythonhosted.org/packages/2e/5b/afd35b9e946eda0772bc50b8ad5e05155dd9c2a19393dd128b7c591d61f3/chunspell-2.0.5-cp315-cp315-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:e34e2e21cc26cdd001bd5981ec5b0b84eae011a4f757a6c053d054ce9248a07c", size = 897615, upload-time = "2026-09-02T23:16:25.389Z" },
+    { url = "https://files.pythonhosted.org/packages/d7/70/b6f443d038863bfbeb93963080b632ebba0752034e38acecf439fbe4a77b/chunspell-2.0.5-cp315-cp315-musllinux_1_2_aarch64.whl", hash = "sha256:f0c43b8b0cf3c89f8d6681f9afbf43552df708ddbb9d9d14377c68978f65d12a", size = 1876045, upload-time = "2026-09-02T23:16:26.455Z" },
+    { url = "https://files.pythonhosted.org/packages/a4/a3/61b67aa168f750981ad06adf3b139532224a1087ee68afe019ab946e33c4/chunspell-2.0.5-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:d0e0216db96bf7463a0fa1ae64dfcb558b6323cd2b38691cb036bd0a34f0f046", size = 1935928, upload-time = "2026-09-02T23:16:27.568Z" },
+    { url = "https://files.pythonhosted.org/packages/f1/44/753ab412ff12ed99a2d5e23e49fca67f3aa130c2f7c02e7e65bd7f9176d3/chunspell-2.0.5-cp315-cp315-win32.whl", hash = "sha256:75cadca4368d6c762952397a283059c169d280d435d63070f10b7fbdfd4ad585", size = 805138, upload-time = "2026-09-02T23:16:29.216Z" },
+    { url = "https://files.pythonhosted.org/packages/a9/26/2c01203d99c92a883eae4d6105ca40cada6e36687f2303cc973535e574a0/chunspell-2.0.5-cp315-cp315-win_amd64.whl", hash = "sha256:989fd64c704a48b293244d9c94ac9b5ed56eaddb08cea6a17bd82fb49695457d", size = 820473, upload-time = "2026-09-02T23:16:30.647Z" },
+    { url = "https://files.pythonhosted.org/packages/6e/7a/e7e3a51cbf06ce050d1a9245d641a904a8c1c81c75005e758128e6944c0c/chunspell-2.0.5-cp315-cp315t-macosx_11_0_arm64.whl", hash = "sha256:9de2f46adf75894e0fe1dfa36f481057b46d7f3f9cbdce9b3e4729cf0e511bce", size = 825554, upload-time = "2026-09-02T23:16:31.689Z" },
+    { url = "https://files.pythonhosted.org/packages/a1/ea/72fd467f95ea320f8f90cb4c96754b3c330005e275a20a5766e6d7178f2b/chunspell-2.0.5-cp315-cp315t-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:4ba2981cf88d2b58b43158622a1c8ba80828a3d060ed8d09a271a11195ae6384", size = 887766, upload-time = "2026-09-02T23:16:32.824Z" },
+    { url = "https://files.pythonhosted.org/packages/65/0a/b6f0ce19b701ecd33ba381d7b0f2d414570cb7c337c4744e15ed58439280/chunspell-2.0.5-cp315-cp315t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:9ec44531523a06eb21514687f3b7863e229aafe1f6d48c17acb818f72798e30d", size = 894123, upload-time = "2026-09-02T23:16:33.833Z" },
+    { url = "https://files.pythonhosted.org/packages/9c/3a/3e7a7cf9098dee0ae9c281c861c4c14845b2fce2f5180e1589ed0e68ec66/chunspell-2.0.5-cp315-cp315t-musllinux_1_2_aarch64.whl", hash = "sha256:ef36a7f0faec2949973061fb54f76af49c54d897abf9081e4883f07b1576470f", size = 1874237, upload-time = "2026-09-02T23:16:35.014Z" },
+    { url = "https://files.pythonhosted.org/packages/be/20/923cf8947858e7a87f35303bfeeae12a6138bb6166ec3c1e0c367267b16f/chunspell-2.0.5-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:24269e041379507b23c75ef8dfeb764a3e2a4c906130f0bc2248144b8213eb8f", size = 1932525, upload-time = "2026-09-02T23:16:36.164Z" },
+    { url = "https://files.pythonhosted.org/packages/aa/6b/7f0a3e69535252dd2cbfddfea02667c68efa50918951b37a16e67a589021/chunspell-2.0.5-cp315-cp315t-win32.whl", hash = "sha256:a492147e7bacf52f43d9a486c25f680f6cc26fd2e0f77f185b561f5985794ed5", size = 809251, upload-time = "2026-09-02T23:16:37.213Z" },
+    { url = "https://files.pythonhosted.org/packages/24/5f/3d83f120ec4a3e9d5ee5ed917e0ca8c1709fd31a83b0c71baed7c9d06a2b/chunspell-2.0.5-cp315-cp315t-win_amd64.whl", hash = "sha256:86776219f33b195e08d56e5402d2ba83e99a65a2ffec983665673cd42615eb71", size = 825191, upload-time = "2026-09-02T23:16:38.524Z" },
+]
+
+[[package]]
 name = "click"
 version = "8.4.2"
 source = { registry = "https://pypi.org/simple" }
@@ -501,6 +551,7 @@ name = "echo-words"
 source = { editable = "." }
 dependencies = [
     { name = "anki" },
+    { name = "chunspell" },
     { name = "click" },
     { name = "edge-tts" },
     { name = "fastapi" },
@@ -535,6 +586,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "anki", specifier = "==26.8.1" },
+    { name = "chunspell", specifier = ">=2.0.5" },
     { name = "click", specifier = ">=8.2.0" },
     { name = "edge-tts", specifier = ">=7.4.2" },
     { name = "fastapi", specifier = ">=0.115.0" },

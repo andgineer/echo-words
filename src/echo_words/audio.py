@@ -6,12 +6,10 @@ import io
 import logging
 import os
 import re
-import tempfile
 import threading
 import wave
 from collections import OrderedDict
 from collections.abc import Iterable
-from functools import partial
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -23,6 +21,7 @@ import lameenc  # pyrefly: ignore[missing-import] - compiled extension has no ty
 from echo_words.__about__ import USER_AGENT
 from echo_words.config import Settings
 from echo_words.config import settings as default_settings
+from echo_words.downloads import install_pinned, raise_if_cancelling, temporary_path
 from echo_words.languages import Language
 from echo_words.voices import PIPER_VOICES, PiperVoiceFiles, VoiceFile
 from echo_words.wording import plain_unit
@@ -30,7 +29,6 @@ from echo_words.wording import plain_unit
 # onnxruntime, under Piper, uploads usage events to Microsoft; it reads this once, when it loads.
 os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
-HTTP_TIMEOUT_SECONDS = 10
 RECORDING_TIMEOUT_SECONDS = 3
 _COMMONS_URL = (
     "https://upload.wikimedia.org/wikipedia/commons/transcoded/{a}/{ab}/{name}/{name}.mp3"
@@ -279,7 +277,7 @@ async def _commons_recording(
     if content is None:
         _log_commons_miss(word, lang, statuses)
         return False
-    _raise_if_cancelling()
+    raise_if_cancelling()
     _write_atomic(output, content)
     return True
 
@@ -298,7 +296,7 @@ async def _piper_audio(
         logger.warning("Piper voice %s is not ready", lang.tts_voice)
         return False
     mp3 = await asyncio.to_thread(_synthesize_piper, word, model, config)
-    _raise_if_cancelling()
+    raise_if_cancelling()
     _write_atomic(output, mp3)
     return True
 
@@ -358,10 +356,10 @@ async def _edge_audio(word: str, lang: Language, output: Path, settings: Setting
     if voice is None:
         logger.warning("no edge-tts voice speaks %s; %r stays silent", lang.code, word)
         return False
-    temporary = _temporary_path(output)
+    temporary = temporary_path(output)
     try:
         await edge_tts.Communicate(_speech_text(word, voice), voice).save(str(temporary))
-        _raise_if_cancelling()
+        raise_if_cancelling()
         os.replace(temporary, output)
     finally:
         temporary.unlink(missing_ok=True)
@@ -404,29 +402,7 @@ async def _install_voice_file(
     client: httpx.AsyncClient,
 ) -> None:
     destination = settings.data_dir / "models" / f"{voice_name}{voice_file.suffix}"
-    if destination.is_file() and await asyncio.to_thread(_sha256, destination) == voice_file.sha256:
-        return
-    temporary = _temporary_path(destination)
-    digest = hashlib.sha256()
-    try:
-        logger.info("downloading Piper voice file %s", destination.name)
-        async with client.stream(
-            "GET",
-            voice_file.url,
-            timeout=HTTP_TIMEOUT_SECONDS,
-            follow_redirects=True,
-        ) as response:
-            response.raise_for_status()
-            with temporary.open("wb") as downloaded:
-                async for chunk in response.aiter_bytes():
-                    digest.update(chunk)
-                    downloaded.write(chunk)
-        if digest.hexdigest() != voice_file.sha256:
-            raise ValueError(f"checksum mismatch for {destination.name}")
-        _raise_if_cancelling()
-        os.replace(temporary, destination)
-    finally:
-        temporary.unlink(missing_ok=True)
+    await install_pinned(voice_file.url, voice_file.sha256, destination, client)
 
 
 def _audio_path(word: str, lang: Language, settings: Settings) -> Path:
@@ -434,30 +410,10 @@ def _audio_path(word: str, lang: Language, settings: Settings) -> Path:
     return settings.data_dir / "audio" / f"pronunciation-{digest}.mp3"
 
 
-def _temporary_path(destination: Path) -> Path:
-    descriptor, name = tempfile.mkstemp(prefix=f".{destination.name}.", dir=destination.parent)
-    os.close(descriptor)
-    return Path(name)
-
-
 def _write_atomic(destination: Path, content: bytes) -> None:
-    temporary = _temporary_path(destination)
+    temporary = temporary_path(destination)
     try:
         temporary.write_bytes(content)
         os.replace(temporary, destination)
     finally:
         temporary.unlink(missing_ok=True)
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(partial(source.read, 1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def _raise_if_cancelling() -> None:
-    task = asyncio.current_task()
-    if task is not None and task.cancelling():
-        raise asyncio.CancelledError

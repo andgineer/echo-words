@@ -1,6 +1,6 @@
 # Spelling suggestions for every language
 
-**Open · step 1 implemented and measured, awaiting review. Step 2 not started.** The operator approved Hunspell on
+**Open · both steps implemented and measured. Step 2 awaits review, and its time and memory on the server are unmeasured.** The operator approved Hunspell on
 2 January 2027 and rejected a fixed list of languages.
 
 After a refusal the app offers Wiktionary headwords and Wikipedia

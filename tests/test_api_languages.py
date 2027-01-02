@@ -38,6 +38,26 @@ def test_unexpected_voice_provisioning_failure_never_breaks_shutdown(
     assert "Piper voice provisioning failed unexpectedly" in caplog.text
 
 
+def test_dictionaries_are_fetched_for_every_language_at_start_and_for_one_added_later(
+    monkeypatch: pytest.MonkeyPatch,
+    settings: Settings,
+):
+    prepared = []
+
+    async def prepare(speller, languages):
+        prepared.append((speller.directory, [language.code for language in languages]))
+
+    monkeypatch.setattr("echo_words.api_languages.prepare_dictionaries", prepare)
+    directory = settings.data_dir / "spelling"
+    with TestClient(create_app(settings)) as live_client:
+        assert live_client.get("/api/health").status_code == 200
+        assert prepared == [(directory, ["en", "de", "sr"])]
+        response = live_client.put("/api/languages/pt", json={"deck": "EchoWords: Portuguese"})
+        assert response.status_code == 200
+        assert live_client.get("/api/health").status_code == 200
+    assert prepared[1:] == [(directory, ["pt"])]
+
+
 FRENCH = {
     "deck": "EchoWords: French",
     "tts": "edge",

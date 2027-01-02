@@ -40,6 +40,7 @@ from echo_words.jobs import Job
 from echo_words.language_catalog import CATALOG, catalog_language
 from echo_words.languages import Language
 from echo_words.pipeline import WordPipeline
+from echo_words.speller import Guesses
 from echo_words.spellings import TextMatch, rank_matches, rank_titles
 from echo_words.wording import MAX_WORD_LENGTH
 
@@ -80,6 +81,9 @@ def wiki(monkeypatch, entries, titles):
 
     async def handle(request):
         requests.append(request)
+        return await handle.every(request)
+
+    async def every(request):
         assert request.headers["User-Agent"] == USER_AGENT
         if "srsearch" in request.url.params:
             assert request.url.params["list"] == "search"
@@ -109,6 +113,7 @@ def wiki(monkeypatch, entries, titles):
             return await handle.reply(request)
         return httpx.Response(200, json=batch(request, entries))
 
+    handle.every = every
     handle.reply = None
     handle.serbian_reply = None
 
@@ -1176,6 +1181,102 @@ async def test_failed_candidate_check_is_retried_and_success_shared(languages, w
     assert first == second == Suggestions(("Straße", "Strafe", "Strand"))
     assert await reader.choices("Strase", de) == first
     assert len(wiki.requests) == 6
+
+
+def guessing(*words, complete=True):
+    async def guess(word, language):
+        guess.asked.append(word)
+        return Guesses(words, complete)
+
+    guess.asked = []
+    return guess
+
+
+async def test_guesses_are_checked_beside_the_fuzzy_titles(languages, wiki, titles):
+    titles["de"]["Strase"] = ["Strafe", "Strase"]
+    guess = guessing("Straße", "Rotmus", "Stra se", "Stra-se", "Strase", "Strafe")
+    reader = Dictionary(guess=guess)
+    result = await reader.choices("Strase", languages["de"])
+    assert result == Suggestions(("Strafe", "Straße"))
+    assert guess.asked == ["Strase"]
+    assert wiki.requests[-1].url.params["titles"] == "Strafe|Straße|Rotmus"
+    count = len(wiki.requests)
+    assert await reader.choices("Strase", languages["de"]) == result
+    assert len(wiki.requests) == count and guess.asked == ["Strase"]
+
+
+async def test_a_title_wins_a_tie_but_a_nearer_guess_precedes_it(languages, wiki, titles):
+    titles["de"]["Strase"] = ["Strand", "Straße"]
+    reader = Dictionary(guess=guessing("Strafe"))
+    assert (await reader.choices("Strase", languages["de"])).titles == (
+        "Straße",
+        "Strafe",
+        "Strand",
+    )
+
+
+@pytest.mark.parametrize("failure", ["error", "deadline"])
+async def test_guesses_are_checked_when_the_title_search_fails(languages, wiki, titles, failure):
+    async def unavailable(request):
+        if "pssearch" in request.url.params:
+            if failure == "deadline":
+                await asyncio.Event().wait()
+            return httpx.Response(502)
+        return await original(request)
+
+    guess = guessing("tomorrow")
+    reader = Dictionary(budget=0.5, guess=guess)
+    original, wiki.every = wiki.every, unavailable
+    en = languages["en"]
+    assert await reader.choices("tommorow", en) == Suggestions(("tomorrow",))
+    wiki.every = original
+    titles["en"]["tommorow"] = ["friend"]
+    assert await reader.choices("tommorow", en) == Suggestions(("tomorrow", "friend"))
+    assert guess.asked == ["tommorow", "tommorow"]
+
+
+async def test_fuzzy_titles_are_checked_without_guesses_and_retried(languages, wiki):
+    guess = guessing(complete=False)
+    reader = Dictionary(guess=guess)
+    for _ in range(2):
+        result = await reader.choices("Strase", languages["de"])
+        assert result.titles == ("Straße", "Strafe", "Strand")
+    assert len(guess.asked) == 2
+
+
+async def test_a_short_word_gets_only_checked_guesses(wiki):
+    guess = guessing("hus", "hsv")
+    result = await Dictionary(guess=guess).recover("hsu", learned("no"))
+    assert result.choices == ["hus"] and not result.matches
+    assert result.search_url.endswith("%22hsu%22")
+    assert all("titles" in r.url.params for r in wiki.requests)
+    assert (await Dictionary(guess=guess).recover("hu", learned("no"))).choices == []
+    assert guess.asked == ["hsu"]
+
+
+async def test_a_dictionary_correction_does_not_wait_for_guesses(languages, wiki):
+    stopped = []
+
+    async def guess(word, language):
+        try:
+            await asyncio.Event().wait()
+        finally:
+            stopped.append(word)
+
+    result = await asyncio.wait_for(
+        Dictionary(budget=10, guess=guess).recover("recieve", languages["en"]), 5
+    )
+    assert result == Recovery(["receive"])
+    assert stopped == ["recieve"]
+
+
+async def test_every_title_fits_in_one_request(languages, wiki, titles):
+    letters = "абвгдежзик"
+    titles["sr"]["podrska"] = [f"подршк{letter}" for letter in letters]
+    guess = guessing(*(f"podrsk{letter}" for letter in "bcdfghklmn"))
+    await Dictionary(guess=guess).choices("podrska", languages["sr"])
+    asked = [r.url.params["titles"].split("|") for r in wiki.requests if "titles" in r.url.params]
+    assert max(map(len, asked)) == 40
 
 
 @pytest.mark.parametrize("failure", ["error", "deadline"])

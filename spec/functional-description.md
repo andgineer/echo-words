@@ -510,7 +510,12 @@ or lemma takes priority. German `Wähl` can point directly to `wählen`
 without calling the form a mistake.
 
 Otherwise, for a single word of at least five letters, combine
-Wiktionary's fuzzy title matches with Wikipedia's whole-word fuzzy search.
+Wiktionary's fuzzy title matches and Hunspell's spelling suggestions with
+Wikipedia's whole-word fuzzy search. For three or four letters use Hunspell
+alone. Of the titles and suggestions, show only those confirmed as dictionary
+headwords. The dictionary Hunspell needs arrives in the background for every
+language the reader has. A lookup never waits for it, and a language without
+one keeps the other two sources.
 Order the spellings by the number of edits from the submitted word in the
 learner's script. Distance determines order only. Show the closest three
 distinct results. When there are more, **Show more** reveals the rest of

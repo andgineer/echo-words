@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from echo_words import __version__
 from echo_words.anki_store import AnkiStore
-from echo_words.api_languages import languages_router, provision_voices
+from echo_words.api_languages import languages_router, provision
 from echo_words.api_status import status_router
 from echo_words.api_words import words_router
 from echo_words.audio import fetch_pronunciation
@@ -25,6 +25,7 @@ from echo_words.languages import load_languages
 from echo_words.lexicon import Wikipedia, Wiktionary
 from echo_words.logs import configure_logging
 from echo_words.pipeline import WordPipeline
+from echo_words.speller import Speller
 from echo_words.submissions import SubmissionRegistry
 
 logger = logging.getLogger(__name__)
@@ -36,8 +37,9 @@ def _lifespan(settings: Settings):
         app.state.languages = load_languages(settings.languages_config)
         app.state.anki = AnkiStore(settings)
         await app.state.anki.open()
-        app.state.voice_tasks = set()
-        provision_voices(app, settings, list(app.state.languages.values()))
+        app.state.speller = Speller(settings.data_dir / "spelling")
+        app.state.provision_tasks = set()
+        provision(app, settings, list(app.state.languages.values()))
         app.state.cascade = None
         app.state.events = EventHub()
         broker = None
@@ -55,7 +57,7 @@ def _lifespan(settings: Settings):
             anki=app.state.anki,
             audio=partial(fetch_pronunciation, settings=settings),
             dictionary=Wiktionary().documents,
-            choices=Dictionary().recover,
+            choices=Dictionary(guess=app.state.speller.suggest).recover,
             usage=Wikipedia().usage,
             audio_timeout=settings.audio_timeout,
             reverse_pool_models=settings.reverse_pool_models,
@@ -66,7 +68,7 @@ def _lifespan(settings: Settings):
             yield
         finally:
             await app.state.pipeline.close()
-            for task in list(app.state.voice_tasks):
+            for task in list(app.state.provision_tasks):
                 task.cancel()
             await app.state.anki.close()
             if broker is not None:

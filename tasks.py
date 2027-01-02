@@ -446,7 +446,7 @@ Description=Remove stray backups and the partial writes a kill leaves behind
 Type=oneshot
 ExecStart=-/usr/bin/find /home/ubuntu -maxdepth 1 \
 -name 'collection-backup-*.anki2' -mtime +30 -delete
-ExecStart=-/usr/bin/find {REMOTE_DATA}/audio {REMOTE_DATA}/models \
+ExecStart=-/usr/bin/find {REMOTE_DATA}/audio {REMOTE_DATA}/models {REMOTE_DATA}/spelling \
 -maxdepth 1 -type f -name '.*' -mtime +1 -delete
 ExecStart=-/usr/bin/find {REMOTE_DATA}/anki/echo-words-staging \
 -maxdepth 1 -type f -mtime +1 -delete

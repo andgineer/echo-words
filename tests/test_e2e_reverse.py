@@ -6,14 +6,16 @@ no model answers — each held at a gate, so the provisional state is asserted a
 raced.
 """
 
+import asyncio
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from e2e_app import Gate, answer, live_app, wait_for_server_entry
-from fakes import FakeDirectClient, FakeHandle
+from fakes import DictionarySource, FakeDirectClient, FakeHandle
 from llmbroker import LLMTimeoutError
 from playwright.sync_api import Page, expect
 
@@ -21,6 +23,8 @@ from echo_words.anki_store import AnkiStore
 from echo_words.config import Settings
 from echo_words.dictionary import Dictionary
 from echo_words.language_catalog import BY_CODE
+from echo_words.languages import load_languages
+from echo_words.speller import Speller, prepare_dictionaries
 
 pytestmark = pytest.mark.e2e
 
@@ -766,6 +770,53 @@ def test_refusal_keeps_text_sources_and_only_allows_lookups(
         assert not writes
         page.get_by_role("tab", name=word, exact=True).click()
         expect(page.locator(".text-matches .choice")).to_have_text(choices)
+
+
+def test_a_word_only_hunspell_finds_is_offered_and_opens(page, settings, monkeypatch):
+    source = DictionarySource(monkeypatch)
+    source.add("de", "de", ["Straße", "Strabe"], aff="SET UTF-8\nTRY bß\n")
+    speller = Speller(settings.data_dir / "spelling", limit=10)
+    german = load_languages(settings.languages_config)["de"]
+    with ThreadPoolExecutor() as pool:
+        pool.submit(asyncio.run, prepare_dictionaries(speller, [german])).result()
+    reader = Dictionary(budget=10, guess=speller.suggest)
+    data = Path(__file__).parent / "data" / "wiktionary.json"
+    entry = json.loads(data.read_text())["articles"]["Straße"]
+    checked = []
+
+    async def get(wiki, params):
+        if "titles" not in params:
+            return {"query": {params["list"]: []}}
+        titles = params["titles"].split("|")
+        checked.append(titles)
+        pages = [{"ns": 0, "title": title, "missing": True} for title in titles]
+        for record in pages:
+            if record["title"] == "Straße":
+                main = {"contentmodel": "wikitext", "content": entry["content"]}
+                del record["missing"]
+                record["revisions"] = [{"revid": entry["revision"], "slots": {"main": main}}]
+        return {"batchcomplete": True, "query": {"pages": pages}}
+
+    monkeypatch.setattr(reader, "_get", get)
+    with live_app(
+        settings,
+        monkeypatch,
+        choices=reader.recover,
+        handles=[
+            FakeHandle([answer("withheld", "Strase")]),
+            FakeHandle([answer("selected", "Straße")]),
+        ],
+        attestations=[REFUSED, VOUCHED],
+    ) as app:
+        page.goto(app.url)
+        page.get_by_test_id("lang-de").click()
+        page.locator("#word").fill("Strase")
+        page.locator(".submit").click()
+        expect(page.locator(".choice")).to_have_text(["Straße"])
+        expect(page.locator(".choices legend")).to_have_text("Wiktionary headwords")
+        assert {"Straße", "Strabe"} in map(set, checked)
+        page.get_by_role("button", name="Straße", exact=True).click()
+        expect(page.locator(".entry-text")).to_have_text("selected")
 
 
 @pytest.mark.parametrize(

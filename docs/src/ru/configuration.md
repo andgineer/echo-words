@@ -39,6 +39,46 @@ prompt_hints   = "for nouns give gender and plural, for verbs give aspect"
     Сербский намеренно озвучивается кириллицей: голоса `sr-RS` неправильно
     произносят латинское написание.
 
+### Словари для исправления опечаток
+
+Когда модель не может подтвердить слово, найти нужное написание помогает
+[Hunspell](https://hunspell.github.io/). Его словари скачиваются в фоне в папку
+`spelling/` внутри каталога данных: при запуске и при добавлении языка. Для
+этого нужен исходящий HTTPS к `raw.githubusercontent.com`. Один язык занимает
+от 40 КБ до 18 МБ. Пока словаря нет, а также для азербайджанского, баскского,
+казахского, киргизского, малайского, таджикского, татарского, узбекского и
+финского варианты берутся только из Викисловаря и Википедии.
+
+Словари созданы другими авторами и не входят в echo-words. `af`, `be`, `bs`,
+`id`, `sq` и `sw` взяты из [коллекции LibreOffice](https://github.com/LibreOffice/dictionaries/tree/79195b017e6d70151337856c59e7d13d311d6630),
+остальные — из [wooorm/dictionaries](https://github.com/wooorm/dictionaries/tree/8cfea406b505e4d7df52d5a19bce525df98c54ab).
+У каждого своя лицензия:
+
+| Словарь | Лицензия |
+|---|---|
+| `de` | GPL-2.0 or GPL-3.0 |
+| `cs`, `eo`, `ga`, `la`, `nb`, `nn`, `vi` | GPL-2.0 |
+| `sq` | GPL-2.0 or later |
+| `gl`, `it`, `mk`, `uk` | GPL-3.0 |
+| `bg`, `bs`, `da`, `hu`, `ro`, `sk` | GPL-2.0, LGPL-2.1 or MPL-1.1 |
+| `sr`, `sr-Latn` | GPL-2.0, LGPL-2.1, MPL-1.1 or CC BY-SA 3.0 |
+| `ca` | GPL-2.0 or LGPL-2.1 |
+| `sl` | GPL-3.0 or LGPL-2.1 |
+| `es` | GPL-3.0, LGPL-3.0 or MPL-1.1 |
+| `pl` | GPL-3.0, LGPL-3.0 or MPL-2.0 |
+| `af`, `et`, `lv`, `sw` | LGPL-2.1 |
+| `cy`, `id`, `sv` | LGPL-3.0 |
+| `pt` | LGPL-3.0 or MPL-2.0 |
+| `hr` | LGPL-2.1 or SISSL |
+| `be` | LGPL-3.0 or CC BY-SA 4.0 |
+| `fr` | MPL-2.0 |
+| `en` | MIT and BSD |
+| `tr` | MIT |
+| `lt`, `ru` | BSD-3-Clause |
+| `nl` | BSD-3-Clause or CC BY 3.0 |
+| `is` | CC BY-SA 3.0 |
+| `mn` | LPPL-1.3c |
+
 ## Переменные окружения
 
 Все переменные начинаются с `ECHOWORDS_`. Закоммиченный `.deploy.example/.env`
@@ -46,7 +86,7 @@ prompt_hints   = "for nouns give gender and plural, for verbs give aspect"
 
 | Переменная | Значение | По умолчанию |
 |---|---|---|
-| `ECHOWORDS_DATA_DIR` | коллекция Anki, модели голосов, состояние брокера, кэш аудио — своей базы данных нет | `~/.echo-words` |
+| `ECHOWORDS_DATA_DIR` | коллекция Anki, модели голосов, словари для исправления опечаток, состояние брокера, кэш аудио — своей базы данных нет | `~/.echo-words` |
 | `ECHOWORDS_TARGET_LANG` | язык, на котором пишутся все объяснения и переводы | `ru` |
 | `ECHOWORDS_LANGUAGES_CONFIG` | путь к таблице языков | `<data dir>/languages.toml` |
 | `ECHOWORDS_LLMBROKER_HOME` | где llmbroker хранит свой список моделей и журнал вызовов | `<data dir>/llmbroker` |

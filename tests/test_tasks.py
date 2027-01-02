@@ -81,7 +81,8 @@ def test_host_prep_sweeps_stray_backups_and_the_writes_a_kill_interrupts():
     assert "/etc/systemd/system/echo-words-tidy.service" in script
     assert "/etc/systemd/system/echo-words-tidy.timer" in script
     assert "collection-backup-*.anki2' -mtime +30 -delete" in script
-    assert f"{tasks.REMOTE_DATA}/audio {tasks.REMOTE_DATA}/models" in script
+    data = tasks.REMOTE_DATA
+    assert f"{data}/audio {data}/models {data}/spelling" in script
     assert f"{tasks.REMOTE_DATA}/anki/echo-words-staging" in script
     # A missing directory must not fail the unit, nor a tidy fail the pass.
     assert script.count("ExecStart=-/usr/bin/find") == 3

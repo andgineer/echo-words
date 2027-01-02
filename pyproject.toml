@@ -26,6 +26,7 @@ dependencies = [
     "python-dotenv>=1.2.3",
     "tomli-w>=1.2.0",
     "rapidfuzz>=4.0.1",
+    "chunspell>=2.0.5",
 ]
 [[project.authors]]
 name = "Andrey Sorokin"

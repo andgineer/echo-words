@@ -510,8 +510,9 @@ No withheld analysis, conversation or context is shared. A single explicit
 correction or lemma takes priority and its definition is checked independently.
 Otherwise a word of at least five letters can use the first ten fuzzy title
 matches on the source language's Wiktionary. Bosnian uses the Serbo-Croatian
-edition, because its own has no articles. Shorter fuzzy searches have
-no supporting measurement. Choices require a headword definition in the right
+edition, because its own has no articles. Shorter fuzzy title searches have
+no supporting measurement. A word of at least three letters also takes the
+first ten suggestions of [Hunspell](#hunspell-suggestions). Choices require a headword definition in the right
 language on English Wiktionary. For Serbian nouns, the Serbian edition also
 supplies evidence where the English edition lacks it. The
 [bird entry](https://sr.wiktionary.org/w/index.php?oldid=251662) supports
@@ -520,19 +521,16 @@ These checks establish a headword, with no reliable short explanation in the
 learner's target language. The links therefore carry only the words.
 
 Exclude the submission itself from dictionary choices. Check the remaining
-titles in batches and keep every verified headword for the combined ranking.
+titles and suggestions together and keep every verified headword for the combined ranking.
 The two-second budget covers all dictionary requests together. A slow or
 unavailable Serbian edition leaves English Wiktionary's verified headwords
-usable. When English Wiktionary is unavailable, offer the Serbian nouns that
+usable. Either source of spellings may fail or run late without the other:
+both stop after about 1.2 seconds, which leaves time to check what has
+arrived. When English Wiktionary is unavailable, offer the Serbian nouns that
 the Serbian edition confirms. Repeat incomplete checks on the next lookup.
 
-The [server memory budget](decision-deployment.md) favours Wikimedia
-lookups. A local Spylls trial with dictionary-sr-latn 4.0.0 peaked at
-about 231 MiB and missed both `prioratska` and `zvizdovki`. With
-dictionary-de 3.0.0 it accepted both `Wähl` and `Löffelangst`.
-
-[Unfiltered title lists](../tests/data/wiktionary_titles.json) recorded on
-30 December 2026 contain the intended word for all six registered typos, four
+**Title search alone.** [Unfiltered title lists](../tests/data/wiktionary_titles.json)
+recorded on 30 December 2026 contain the intended word for all six registered typos, four
 spellings of `sveštenik` and both scripts of `zvizdovki`. A live check with
 fresh caches on 2 January 2027 offered it for all twelve, first for eleven.
 For `svestanik` the nearer real word `svestan` precedes `sveštenik`. Other real
@@ -558,6 +556,56 @@ Among them are French `demian` for `demain`, Spanish `ospital` for
 `hospital`, Italian `aqua`, which is too short for a fuzzy search, Bulgarian `къшта` for `къща`, Turkish
 `yarin` for `yarın` and Vietnamese `nguoi` for `người`. Most of these typos
 were one edit away, so this is no estimate for real learner errors.
+
+### Hunspell suggestions
+
+Title and text searches miss easy typos such as `wierd`, `zelezo` and
+`сутрда`. Hunspell is the standard spelling checker of LibreOffice and
+Firefox, and its dictionaries carry each language's usual mistakes. Use it as it is and add no
+correction rules. It also invents: `Rotmus` for `Rytmus`. So its suggestions
+pass the same headword check as the titles, and phrases and split words are
+dropped. The check proves that a word exists, not that it was meant:
+`blorptium` offers the real word `corruptible`.
+
+Rank titles and suggestions together by distance. Titles come first among
+ties: on the held-out typos below, 31 intended headwords then lead the list, against
+27 with suggestions first. Hunspell's own order is not used further.
+It names `helyes` first for `hejes`, but five nearer spellings
+precede it, and it appears seventh.
+
+The binding blocks the whole program while it loads a dictionary or
+searches, up to 270 ms in one call, and cannot be interrupted. It therefore runs in a
+separate process that is ended when its time is up. Nothing stays loaded, so
+the [server memory budget](decision-deployment.md) carries one dictionary for
+a fraction of a second. Spylls, a Python version of Hunspell, peaked at
+about 231 MiB with the Serbian Latin dictionary.
+
+Dictionaries exist for 41 of the 50 directory languages. None was found for
+Azerbaijani, Finnish, Kazakh, Kyrgyz, Malay, Tajik, Tatar and Uzbek. Basque
+is left out because its dictionary takes about a second to load on a
+development Mac. Each file is pinned and verified before use, and is
+downloaded at startup and when a language is added, with three
+retries over about an hour. The dictionaries keep
+[their own licences](../docs/src/en/configuration.md#spelling-dictionaries),
+several of them the GPL, and are never part of the app or its repository.
+
+**Public sample, 2 January 2027.** The held-out typos
+and the short words were chosen before any result was seen. The former are three each in French, Spanish, Italian, Polish,
+Dutch, Ukrainian, Russian, Turkish, Czech, Hungarian and Portuguese, and four
+in Swedish.
+
+| Typos | Intended word in the first three, without Hunspell | With Hunspell | Offered as a headword, without | With |
+| --- | --- | --- | --- | --- |
+| 33 in English, German and Serbian | 30 | 32 | 28 | 31 |
+| 37 held out in twelve other languages | 32 | 34 | 31 | 36 |
+| 40 of three or four letters in thirteen languages | 0 | 31 | 0 | 31 |
+
+No intended word left the first three. `kucha` for `kuća` and Turkish `supriz`
+for `sürpriz` are still missed. Short words that lack only an accent fail
+most often: `nino`, `nar`, `sut` and `gun` do not lead to `niño`, `när`, `süt`
+and `gün`. Eleven of twelve short inventions, such as `vrop`, now offer
+unrelated real words. Twelve complete lookups took 0.49–1.76 seconds,
+median 1.12. Hunspell took 0.06–0.40 of that, alongside the other requests.
 
 ### Matches in published text after a refusal
 

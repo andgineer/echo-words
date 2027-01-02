@@ -62,12 +62,13 @@ removes the memory constraints.)
   first trimmed a calendar month after the pass. The package cache the
   image already bounds by age and size, and setup tightens that with a
   weekly autoclean and empties what it finds. What grows on purpose is
-  bounded by what it holds: the Piper voices by the languages configured, the Anki media by
+  bounded by what it holds: the Piper voices and
+  spelling dictionaries by the languages configured, the Anki media by
   the cards made, the pronunciation cache by the words submitted at some
   tens of kilobytes each, and llmbroker's store by its own ninety-day
   purge. A weekly timer sweeps what no owner clears: a stray collection
   backup left in the home directory after a month, and the partial writes
-  a kill leaves behind in the audio, voice and staging directories after
+  a kill leaves behind in the audio, voice, dictionary and staging directories after
   a day. Outside all of it sits the Oracle agent's updater log, which no
   config names and which gains about a megabyte a month. `inv status`
   prints the disk, the data directory and the journal, and the health
@@ -93,6 +94,15 @@ removes the memory constraints.)
   the collection plus the Piper voices the app keeps loaded, and both
   terms are measured on this box: 103 MB peak for pylib with the real
   collection, and ~110 MB for a loaded medium voice.
+- **A spelling dictionary is in memory only while it is asked.** Each
+  refused word that needs suggestions starts a short process inside the
+  same limits, one at a time, which loads the dictionary, answers and
+  exits. On a development Mac the process peaks at 16–47 MiB in most
+  languages and at 73 MiB in Mongolian, including 15 MiB for Python
+  itself. Nothing stays loaded beside the voices. These figures and the
+  loading times have yet to be measured on this box. The files take
+  9 MB of disk for English, German and Serbian in both scripts, and
+  139 MB for every language in the directory.
 - **Tailscale is the front door.** The backend binds `127.0.0.1:8080`
   and `tailscale serve --bg 8080` publishes that port at the node's
   tailnet root, so the backend itself never handles TLS or auth and

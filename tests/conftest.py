@@ -80,6 +80,7 @@ _DEFAULT_BEHAVIOR_BY_FILE: dict[str, tuple[str, str, str | None]] = {
     "test_prompt.py": (_VOCABULARY, "Answer delivery", "Prompt construction"),
     "test_attestation.py": (_VOCABULARY, "Answer delivery", "Attested wording"),
     "test_dictionary.py": (_VOCABULARY, "Answer delivery", "Dictionary evidence"),
+    "test_speller.py": (_VOCABULARY, "Answer delivery", "Spelling suggestions"),
     "test_lexicon.py": (_VOCABULARY, "Answer delivery", "Attested wording"),
     "test_recordings.py": (_VOCABULARY, "Pronunciation audio", "Recordings of an answer"),
     "test_release_workflows.py": (_PLATFORM, "Health and deployment", "Release pipeline"),
@@ -303,11 +304,12 @@ def _no_real_broker(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _no_real_voice_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def skip_voice_downloads(*_args: object, **_kwargs: object) -> None:
+def _no_real_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def skip_downloads(*_args: object, **_kwargs: object) -> None:
         return None
 
-    monkeypatch.setattr("echo_words.api_languages.prepare_configured_voices", skip_voice_downloads)
+    monkeypatch.setattr("echo_words.api_languages.prepare_configured_voices", skip_downloads)
+    monkeypatch.setattr("echo_words.api_languages.prepare_dictionaries", skip_downloads)
 
 
 @pytest.fixture(autouse=True)

@@ -10,7 +10,10 @@ from echo_words.languages import Language
 from echo_words.scripts import letter_script, other_script
 from echo_words.wording import validate_word
 
+# Shorter words match too many titles and too much text at one edit.
 MIN_FUZZY_LENGTH = 5
+# Hunspell weighs likely mistakes, so it still finds the word meant behind three letters.
+MIN_GUESS_LENGTH = 3
 
 
 def in_script(title: str, word: str, language: Language) -> str:

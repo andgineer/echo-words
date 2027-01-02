@@ -19,6 +19,7 @@ from echo_words.languages import (
     unknown_language_hint,
     validated_language,
 )
+from echo_words.speller import prepare_dictionaries
 from echo_words.voices import installable_piper_voices
 
 _MAX_FIELD_INPUT = 200
@@ -127,32 +128,33 @@ def resolve_language(languages: dict[str, Language], code: str, locale: str) -> 
     return language
 
 
-def _report_voice_task(task: asyncio.Task[None]) -> None:
+def _report_provisioning(task: asyncio.Task[None]) -> None:
     try:
         task.result()
     except asyncio.CancelledError:
         pass
     except Exception:  # noqa: BLE001 - background provisioning cannot break the app.
-        logger.exception("Piper voice provisioning failed unexpectedly")
+        logger.exception("%s failed unexpectedly", task.get_name())
 
 
-def provision_voices(app: FastAPI, settings: Settings, languages: list[Language]) -> None:
-    """Download any missing Piper voice off the request, tracked so shutdown cancels it."""
-    task = asyncio.create_task(
-        prepare_configured_voices(languages, settings),
-        name="echo-words-piper-voices",
-    )
-    app.state.voice_tasks.add(task)
-    task.add_done_callback(app.state.voice_tasks.discard)
-    task.add_done_callback(_report_voice_task)
+def provision(app: FastAPI, settings: Settings, languages: list[Language]) -> None:
+    """Download missing voices and dictionaries off the request, tracked so shutdown cancels it."""
+    for name, work in (
+        ("Piper voice provisioning", prepare_configured_voices(languages, settings)),
+        ("Dictionary provisioning", prepare_dictionaries(app.state.speller, languages)),
+    ):
+        task = asyncio.create_task(work, name=name)
+        app.state.provision_tasks.add(task)
+        task.add_done_callback(app.state.provision_tasks.discard)
+        task.add_done_callback(_report_provisioning)
 
 
-def _reload_languages(app: FastAPI, settings: Settings, provision: list[Language]) -> None:
-    """Re-read the table the write just produced, and fetch any new Piper voice.
+def _reload_languages(app: FastAPI, settings: Settings, changed: list[Language]) -> None:
+    """Re-read the table the write just produced, and fetch any new voice and dictionary.
 
     The broker is deliberately left alone: it builds its direct map from `api_model`
     at startup, and the editor cannot write that field, so no write can invalidate it.
     """
     app.state.languages = load_languages(settings.languages_config)
-    if provision:
-        provision_voices(app, settings, provision)
+    if changed:
+        provision(app, settings, changed)

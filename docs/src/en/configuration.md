@@ -44,7 +44,7 @@ carries complete English, German, and Serbian entries.
 The pencil beside the language row on the words screen opens an editor that
 adds a language, removes one, and changes its deck, voice engine, voice and
 recordings prefix. It rewrites this file and takes effect
-without a restart; a new Piper voice downloads in the background. Removing a
+without a restart; a new Piper voice and spelling dictionary download in the background. Removing a
 language never touches its Anki deck, and the last remaining language cannot be
 removed — the app does not start without one. A save rewrites the whole file, so
 comments in it do not survive one.
@@ -78,6 +78,47 @@ degrade every later answer for that language silently, and `api_model` builds
 the paid-model map when the process starts. The editor preserves whatever this
 file already holds for both, so saving a voice never drops a hint.
 
+### Spelling dictionaries
+
+When the model cannot confirm a word, [Hunspell](https://hunspell.github.io/)
+helps find the spelling you meant. Its dictionaries download in the background
+to `spelling/` in the data directory, at startup and when you add a language.
+This needs outbound HTTPS to `raw.githubusercontent.com`. One language takes
+between 40 KB and 18 MB. Until a dictionary arrives, and for Azerbaijani,
+Basque, Finnish, Kazakh, Kyrgyz, Malay, Tajik, Tatar and Uzbek, suggestions
+come from Wiktionary and Wikipedia alone.
+
+The dictionaries are third-party work and are not part of echo-words. `af`,
+`be`, `bs`, `id`, `sq` and `sw` come from the
+[LibreOffice collection](https://github.com/LibreOffice/dictionaries/tree/79195b017e6d70151337856c59e7d13d311d6630),
+the rest from [wooorm/dictionaries](https://github.com/wooorm/dictionaries/tree/8cfea406b505e4d7df52d5a19bce525df98c54ab).
+Each keeps its own licence:
+
+| Dictionary | Licence |
+|---|---|
+| `de` | GPL-2.0 or GPL-3.0 |
+| `cs`, `eo`, `ga`, `la`, `nb`, `nn`, `vi` | GPL-2.0 |
+| `sq` | GPL-2.0 or later |
+| `gl`, `it`, `mk`, `uk` | GPL-3.0 |
+| `bg`, `bs`, `da`, `hu`, `ro`, `sk` | GPL-2.0, LGPL-2.1 or MPL-1.1 |
+| `sr`, `sr-Latn` | GPL-2.0, LGPL-2.1, MPL-1.1 or CC BY-SA 3.0 |
+| `ca` | GPL-2.0 or LGPL-2.1 |
+| `sl` | GPL-3.0 or LGPL-2.1 |
+| `es` | GPL-3.0, LGPL-3.0 or MPL-1.1 |
+| `pl` | GPL-3.0, LGPL-3.0 or MPL-2.0 |
+| `af`, `et`, `lv`, `sw` | LGPL-2.1 |
+| `cy`, `id`, `sv` | LGPL-3.0 |
+| `pt` | LGPL-3.0 or MPL-2.0 |
+| `hr` | LGPL-2.1 or SISSL |
+| `be` | LGPL-3.0 or CC BY-SA 4.0 |
+| `fr` | MPL-2.0 |
+| `en` | MIT and BSD |
+| `tr` | MIT |
+| `lt`, `ru` | BSD-3-Clause |
+| `nl` | BSD-3-Clause or CC BY 3.0 |
+| `is` | CC BY-SA 3.0 |
+| `mn` | LPPL-1.3c |
+
 ## Environment variables
 
 Every variable is prefixed `ECHOWORDS_`. The committed `.deploy.example/.env`
@@ -85,7 +126,7 @@ documents them one by one; these are the ones you are likely to change.
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `ECHOWORDS_DATA_DIR` | Anki collection, voice models, broker state, cached audio — no database of its own | `~/.echo-words` |
+| `ECHOWORDS_DATA_DIR` | Anki collection, voice models, spelling dictionaries, broker state, cached audio — no database of its own | `~/.echo-words` |
 | `ECHOWORDS_TARGET_LANG` | the language every explanation and translation is written in | `ru` |
 | `ECHOWORDS_LANGUAGES_CONFIG` | path to the languages table | `<data dir>/languages.toml` |
 | `ECHOWORDS_LLMBROKER_HOME` | where llmbroker keeps its curated model list and call journal | `<data dir>/llmbroker` |
