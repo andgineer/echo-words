@@ -26,15 +26,14 @@
 | src/echo\_words/cascade.py           |       92 |        2 |     98% |   167-170 |
 | src/echo\_words/completion.py        |      117 |        0 |    100% |           |
 | src/echo\_words/config.py            |       52 |        0 |    100% |           |
-| src/echo\_words/definitions.py       |      132 |        4 |     97% |57, 118, 137, 189 |
+| src/echo\_words/definitions.py       |      202 |        4 |     98% |144, 240, 261, 313 |
 | src/echo\_words/detail.py            |      111 |        3 |     97% |76, 80, 176 |
-| src/echo\_words/dictionary.py        |      289 |        2 |     99% |  170, 414 |
+| src/echo\_words/dictionary.py        |      303 |        2 |     99% |  181, 433 |
 | src/echo\_words/events.py            |       34 |        0 |    100% |           |
 | src/echo\_words/example\_forms.py    |       57 |        1 |     98% |        60 |
 | src/echo\_words/follow\_up.py        |       85 |        1 |     99% |       171 |
 | src/echo\_words/history.py           |      120 |        0 |    100% |           |
 | src/echo\_words/i18n.py              |       23 |        0 |    100% |           |
-| src/echo\_words/interpretations.py   |       78 |        0 |    100% |           |
 | src/echo\_words/jobs.py              |       67 |        0 |    100% |           |
 | src/echo\_words/language\_catalog.py |       22 |        0 |    100% |           |
 | src/echo\_words/language\_route.py   |       84 |        0 |    100% |           |
@@ -44,7 +43,6 @@
 | src/echo\_words/logs.py              |       14 |        0 |    100% |           |
 | src/echo\_words/main.py              |       35 |        0 |    100% |           |
 | src/echo\_words/model\_call.py       |       45 |        1 |     98% |        72 |
-| src/echo\_words/morphology.py        |       15 |        0 |    100% |           |
 | src/echo\_words/paid\_step.py        |       33 |        0 |    100% |           |
 | src/echo\_words/pipeline.py          |      127 |        4 |     97% |36, 46, 127, 273 |
 | src/echo\_words/pool\_step.py        |       92 |        0 |    100% |           |
@@ -59,7 +57,7 @@
 | src/echo\_words/version.py           |       37 |        0 |    100% |           |
 | src/echo\_words/voices.py            |        9 |        0 |    100% |           |
 | src/echo\_words/wording.py           |       80 |        0 |    100% |           |
-| **TOTAL**                            | **5127** |  **138** | **97%** |           |
+| **TOTAL**                            | **5118** |  **138** | **97%** |           |
 
 
 ## Setup coverage badge
