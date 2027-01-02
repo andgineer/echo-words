@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import time
 from collections import OrderedDict
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
@@ -56,6 +57,7 @@ _READING_LIMIT = 3
 # The Bosnian Wiktionary has no articles.
 _TITLE_WIKIS = {"bs": SERBO_CROATIAN_WIKI}
 _LOOKUP_ERRORS = (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError, RecursionError)
+_UZBEK_LETTER = re.compile("(?<=[og])'", re.IGNORECASE)
 type _Key = tuple[str, str]
 type _Hits = tuple[tuple[str, int], ...]
 type Guess = Callable[[str, Language], Awaitable[Guesses]]
@@ -131,6 +133,9 @@ def _remember[T](cache: OrderedDict[_Key, T], key: _Key, value: T) -> None:
 
 def _scripts(word: str, language: Language) -> list[str]:
     titles = [word]
+    if language.code == "uz" and "'" in word:
+        # A keyboard's apostrophe stands for both the letters oʻ and gʻ and the separate mark ʼ.
+        titles.append(_UZBEK_LETTER.sub("ʻ", word).replace("'", "ʼ"))
     other = other_script(word, language)
     # Script conversion casefolds its input, so exclude expansions such as ß to ss.
     if (

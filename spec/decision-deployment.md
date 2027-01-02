@@ -102,7 +102,7 @@ removes the memory constraints.)
   itself. Nothing stays loaded beside the voices. These figures and the
   loading times have yet to be measured on this box. The files take
   9 MB of disk for English, German and Serbian in both scripts, and
-  146 MB for every language in the directory.
+  157 MB for every language in the directory.
 - **Tailscale is the front door.** The backend binds `127.0.0.1:8080`
   and `tailscale serve --bg 8080` publishes that port at the node's
   tailnet root, so the backend itself never handles TLS or auth and

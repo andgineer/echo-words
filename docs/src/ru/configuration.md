@@ -45,12 +45,23 @@ prompt_hints   = "for nouns give gender and plural, for verbs give aspect"
 [Hunspell](https://hunspell.github.io/). Его словари скачиваются в фоне в папку
 `spelling/` внутри каталога данных: при запуске и при добавлении языка. Для
 этого нужен исходящий HTTPS к `raw.githubusercontent.com`. Один язык занимает
-от 40 КБ до 18 МБ. Пока словаря нет, а также для азербайджанского, баскского,
-казахского, киргизского, малайского, таджикского, татарского, узбекского и
-финского варианты берутся только из Викисловаря и Википедии.
+от 40 КБ до 18 МБ. Пока словаря нет, а также для баскского, киргизского
+и татарского варианты берутся только из Викисловаря и Википедии.
 
 Словари созданы другими авторами и не входят в echo-words. `af`, `be`, `bs`,
 `id`, `sq` и `sw` взяты из [коллекции LibreOffice](https://github.com/LibreOffice/dictionaries/tree/79195b017e6d70151337856c59e7d13d311d6630),
+`az` — из
+[mozillaz/spellchecker](https://github.com/mozillaz/spellchecker/tree/7f484fc96126919ccdb1f65908558b36a5b43301),
+`fi` — из
+[mhavo/suomen-kieliavut](https://github.com/mhavo/suomen-kieliavut/tree/538f91e2c296f1466dcfd5e24400b38f46f4d76f),
+`kk` — из
+[iDynbek/hunspell-kk](https://github.com/iDynbek/hunspell-kk/tree/24960e71867425cd0d1706db1cfdc5f6f26cc87f),
+`ms` — из
+[fakhrullah/MalayLanguage](https://github.com/fakhrullah/MalayLanguage/tree/3708b38d904b0e36934f92422222c454b1e38756),
+`tg` — из
+[ImloYor/dictionary](https://github.com/ImloYor/dictionary/tree/de2fc27085ada6d8677e1a81cd396edc3e4fdaa2),
+`uz` — из
+[uzbek-net/uz-hunspell](https://github.com/uzbek-net/uz-hunspell/tree/8a1c3b2786da50568913c1481b50b643bfa96ec8),
 остальные — из [wooorm/dictionaries](https://github.com/wooorm/dictionaries/tree/8cfea406b505e4d7df52d5a19bce525df98c54ab).
 У каждого своя лицензия:
 
@@ -58,8 +69,11 @@ prompt_hints   = "for nouns give gender and plural, for verbs give aspect"
 |---|---|
 | `de` | GPL-2.0 или GPL-3.0 |
 | `cs`, `eo`, `ga`, `la`, `nb`, `nn`, `vi` | GPL-2.0 |
+| `fi` | только GPL-2.0 |
 | `sq` | GPL-2.0 или новее |
-| `gl`, `it`, `mk`, `uk` | GPL-3.0 |
+| `gl`, `it`, `mk`, `uk`, `uz` | GPL-3.0 |
+| `kk` | GPL-3.0 или новее |
+| `ms` | правила — GPL, слова — GFDL, версии не указаны |
 | `bg`, `bs`, `da`, `hu`, `ro`, `sk` | GPL-2.0, LGPL-2.1 или MPL-1.1 |
 | `sr`, `sr-Latn` | GPL-2.0, LGPL-2.1, MPL-1.1 или CC BY-SA 3.0 |
 | `ca` | GPL-2.0 или LGPL-2.1 |
@@ -71,9 +85,9 @@ prompt_hints   = "for nouns give gender and plural, for verbs give aspect"
 | `pt` | LGPL-3.0 или MPL-2.0 |
 | `hr` | LGPL-2.1 или SISSL |
 | `be` | LGPL-3.0 или CC BY-SA 4.0 |
-| `fr` | MPL-2.0 |
+| `az`, `fr` | MPL-2.0 |
 | `en` | MIT и BSD |
-| `tr` | MIT |
+| `tg`, `tr` | MIT |
 | `lt`, `ru` | BSD-3-Clause |
 | `nl` | BSD-3-Clause или CC BY 3.0 |
 | `is` | CC BY-SA 3.0 |

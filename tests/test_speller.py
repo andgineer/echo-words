@@ -85,10 +85,26 @@ async def test_a_letter_outside_the_dictionary_alphabet_finds_nothing(source, re
     assert await reader.suggest("kuñа", learned("bs")) == Guesses()
 
 
+@pytest.mark.parametrize(
+    ("code", "typed", "word", "found"),
+    [
+        ("az", "isiq", "işıq", "işıq"),
+        ("uz", "oqituvchi", "oʻqituvchi", "o'qituvchi"),
+        ("uz", "mano", "maʼno", "ma'no"),
+    ],
+)
+async def test_a_plain_keyboard_finds_the_letters_of_the_language(
+    source, reader, code, typed, word, found
+):
+    source.add(code, code, [word], aff="SET UTF-8\nTRY oqituvchişıʻʼ\nMAP 2\nMAP iı\nMAP sş\n")
+    await prepare_dictionaries(reader, [learned(code)])
+    assert await reader.suggest(typed, learned(code)) == Guesses((found,))
+
+
 async def test_a_missing_dictionary_is_not_a_complete_answer_but_none_existing_is(source, reader):
     source.add("en", "en", ["weird"])
     assert await reader.suggest("wierd", learned("en")) == Guesses(complete=False)
-    assert await reader.suggest("talo", learned("fi")) == Guesses(complete=True)
+    assert await reader.suggest("үй", learned("ky")) == Guesses(complete=True)
     assert not source.requests
 
 
@@ -203,7 +219,7 @@ async def test_simultaneous_preparations_download_once(source, reader):
 
 
 async def test_a_language_without_a_dictionary_downloads_nothing(source, reader):
-    await prepare_dictionaries(reader, [learned("fi")])
+    await prepare_dictionaries(reader, [learned("ky")])
     assert not source.requests and not reader.directory.exists()
 
 
@@ -318,9 +334,7 @@ async def test_only_one_dictionary_is_loaded_at_a_time(source, reader, monkeypat
 
 def test_the_pinned_dictionaries_cover_the_directory_except_where_none_is_usable():
     codes = {entry.code for entry in CATALOG}
-    assert codes - SPELLING_DICTIONARIES.keys() == set(
-        ["az", "eu", "fi", "kk", "ky", "ms", "tg", "tt", "uz"]
-    )
+    assert codes - SPELLING_DICTIONARIES.keys() == set(["eu", "ky", "tt"])
     assert SPELLING_DICTIONARIES.keys() <= codes
     pinned = [entry for entries in SPELLING_DICTIONARIES.values() for entry in entries]
     assert len({entry.name for entry in pinned}) == len(pinned)

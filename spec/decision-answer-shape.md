@@ -582,11 +582,21 @@ the [server memory budget](decision-deployment.md) carries one dictionary for
 a fraction of a second. Spylls, a Python version of Hunspell, peaked at
 about 231 MiB with the Serbian Latin dictionary.
 
-Dictionaries exist for 41 of the 50 directory languages. None was found for
-Azerbaijani, Finnish, Kazakh, Kyrgyz, Malay, Tajik, Tatar and Uzbek. Basque
-is left out because its dictionary takes about a second to load on a
-development Mac. Each file is pinned and verified before use, and is
-downloaded at startup and when a language is added, with three
+The public [LanguageTool](https://dev.languagetool.org/public-http-api)
+service is not used, because it forbids automated requests and lacks Serbian.
+Exa is not used, because it returns pages, not corrections.
+
+Dictionaries are used for 47 of the 50 directory languages. None was found for
+Kyrgyz and Tatar. Basque is left out because its dictionary takes about a
+second to load on a development Mac. The Malay one is the older and smaller of
+two: the newer knows about as many of the 2,000 commonest words, and most of
+what it adds among common words is English, names and slang.
+
+Uzbek writes the letters `oʻ` and `gʻ` and a separate mark `ʼ`. The reader's
+input takes only an ordinary apostrophe, so suggestions are offered with one
+and checked against the Wiktionary title that has the proper signs.
+
+Each file is pinned and verified before use, and is downloaded at startup and when a language is added, with three
 retries over about an hour. The dictionaries keep
 [their own licences](../docs/src/en/configuration.md#spelling-dictionaries),
 several of them the GPL, and are never part of the app or its repository.
@@ -594,18 +604,22 @@ several of them the GPL, and are never part of the app or its repository.
 **Public sample, 2 January 2027.** The held-out typos
 and the short words were chosen before any result was seen. The former are three each in French, Spanish, Italian, Polish,
 Dutch, Ukrainian, Russian, Turkish, Czech, Hungarian and Portuguese, and four
-in Swedish.
+in Swedish. The 42 typos in six languages helped to choose their
+dictionaries; the 24 beside them were chosen before any result was seen.
 
 | Typos | Intended word in the first three, without Hunspell | With Hunspell | Offered as a headword, without | With |
 | --- | --- | --- | --- | --- |
 | 33 in English, German and Serbian | 30 | 32 | 28 | 31 |
 | 37 held out in twelve other languages | 32 | 34 | 31 | 36 |
 | 40 of three or four letters in thirteen languages | 0 | 31 | 0 | 31 |
+| 42 in Azerbaijani, Finnish, Kazakh, Malay, Tajik and Uzbek | 26 | 34 | 22 | 37 |
+| 24 held out in the same six languages | 16 | 20 | 15 | 22 |
 
-No intended word left the first three. `kucha` for `kuća` and Turkish `supriz`
-for `sürpriz` are still missed. Short words that lack only an accent fail
+One intended word left the first three: Finnish `kauppa` for `kaupa`, which
+is still offered further down. `kucha` for `kuća`, Turkish `supriz`
+for `sürpriz` and Uzbek `kitb` for `kitob` are still missed. Short words that lack only an accent fail
 most often: `nino`, `nar`, `sut` and `gun` do not lead to `niño`, `när`, `süt`
-and `gün`. Eleven of twelve short inventions, such as `vrop`, now offer
+and `gün`, nor Tajik `руз`, `хаво` and `дуст` to `рӯз`, `ҳаво` and `дӯст`. Eleven of twelve short inventions, such as `vrop`, now offer
 unrelated real words. Twelve complete lookups took 0.49–1.76 seconds,
 median 1.12. Hunspell took 0.06–0.40 of that, alongside the other requests.
 

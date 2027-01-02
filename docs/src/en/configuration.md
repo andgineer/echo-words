@@ -84,22 +84,36 @@ When the model cannot confirm a word, [Hunspell](https://hunspell.github.io/)
 helps find the spelling you meant. Its dictionaries download in the background
 to `spelling/` in the data directory, at startup and when you add a language.
 This needs outbound HTTPS to `raw.githubusercontent.com`. One language takes
-between 40 KB and 18 MB. Until a dictionary arrives, and for Azerbaijani,
-Basque, Finnish, Kazakh, Kyrgyz, Malay, Tajik, Tatar and Uzbek, suggestions
-come from Wiktionary and Wikipedia alone.
+between 40 KB and 18 MB. Until a dictionary arrives, and for Basque,
+Kyrgyz and Tatar, suggestions come from Wiktionary and Wikipedia alone.
 
 The dictionaries are third-party work and are not part of echo-words. `af`,
 `be`, `bs`, `id`, `sq` and `sw` come from the
 [LibreOffice collection](https://github.com/LibreOffice/dictionaries/tree/79195b017e6d70151337856c59e7d13d311d6630),
-the rest from [wooorm/dictionaries](https://github.com/wooorm/dictionaries/tree/8cfea406b505e4d7df52d5a19bce525df98c54ab).
+`az` from
+[mozillaz/spellchecker](https://github.com/mozillaz/spellchecker/tree/7f484fc96126919ccdb1f65908558b36a5b43301),
+`fi` from
+[mhavo/suomen-kieliavut](https://github.com/mhavo/suomen-kieliavut/tree/538f91e2c296f1466dcfd5e24400b38f46f4d76f),
+`kk` from
+[iDynbek/hunspell-kk](https://github.com/iDynbek/hunspell-kk/tree/24960e71867425cd0d1706db1cfdc5f6f26cc87f),
+`ms` from
+[fakhrullah/MalayLanguage](https://github.com/fakhrullah/MalayLanguage/tree/3708b38d904b0e36934f92422222c454b1e38756),
+`tg` from
+[ImloYor/dictionary](https://github.com/ImloYor/dictionary/tree/de2fc27085ada6d8677e1a81cd396edc3e4fdaa2),
+`uz` from
+[uzbek-net/uz-hunspell](https://github.com/uzbek-net/uz-hunspell/tree/8a1c3b2786da50568913c1481b50b643bfa96ec8),
+and the rest from [wooorm/dictionaries](https://github.com/wooorm/dictionaries/tree/8cfea406b505e4d7df52d5a19bce525df98c54ab).
 Each keeps its own licence:
 
 | Dictionary | Licence |
 |---|---|
 | `de` | GPL-2.0 or GPL-3.0 |
 | `cs`, `eo`, `ga`, `la`, `nb`, `nn`, `vi` | GPL-2.0 |
+| `fi` | GPL-2.0 only |
 | `sq` | GPL-2.0 or later |
-| `gl`, `it`, `mk`, `uk` | GPL-3.0 |
+| `gl`, `it`, `mk`, `uk`, `uz` | GPL-3.0 |
+| `kk` | GPL-3.0 or later |
+| `ms` | GPL for the rules and GFDL for the words, no version named |
 | `bg`, `bs`, `da`, `hu`, `ro`, `sk` | GPL-2.0, LGPL-2.1 or MPL-1.1 |
 | `sr`, `sr-Latn` | GPL-2.0, LGPL-2.1, MPL-1.1 or CC BY-SA 3.0 |
 | `ca` | GPL-2.0 or LGPL-2.1 |
@@ -111,9 +125,9 @@ Each keeps its own licence:
 | `pt` | LGPL-3.0 or MPL-2.0 |
 | `hr` | LGPL-2.1 or SISSL |
 | `be` | LGPL-3.0 or CC BY-SA 4.0 |
-| `fr` | MPL-2.0 |
+| `az`, `fr` | MPL-2.0 |
 | `en` | MIT and BSD |
-| `tr` | MIT |
+| `tg`, `tr` | MIT |
 | `lt`, `ru` | BSD-3-Clause |
 | `nl` | BSD-3-Clause or CC BY 3.0 |
 | `is` | CC BY-SA 3.0 |

@@ -43,6 +43,10 @@ def _libreoffice(name: str, path: str, aff: str, dic: str) -> SpellingDictionary
     return SpellingDictionary(name, f"{_LIBREOFFICE}/{path}", aff, dic)
 
 
+def _github(name: str, path: str, aff: str, dic: str) -> SpellingDictionary:
+    return SpellingDictionary(name, f"https://raw.githubusercontent.com/{path}", aff, dic)
+
+
 # Basque is absent: its dictionary takes longer to load than a reader waits for a lookup.
 SPELLING_DICTIONARIES: dict[str, tuple[SpellingDictionary, ...]] = {
     "af": (
@@ -51,6 +55,14 @@ SPELLING_DICTIONARIES: dict[str, tuple[SpellingDictionary, ...]] = {
             "af_ZA/af_ZA",
             "fdfcdd04d700fc4ac94be63930167fa942ee5ffb471b52a6f4e0c68362dd63d2",
             "8d806f90146059ea18b49c2352d188bd27dcc571a06815794facaa176aa5a5de",
+        ),
+    ),
+    "az": (
+        _github(
+            "az",
+            "mozillaz/spellchecker/7f484fc96126919ccdb1f65908558b36a5b43301/dictionaries/az",
+            "a2a9a85dcdf83f21d463c6da527d90d306d7f7f0f9f3f479618dc6e02e889aae",
+            "9d21f073f7cd8a7b67131b4edc165878579f699ac66eea86d9d5459a65dd16bb",
         ),
     ),
     "be": (
@@ -139,6 +151,15 @@ SPELLING_DICTIONARIES: dict[str, tuple[SpellingDictionary, ...]] = {
             "237ff31093ec03c7f992919b8e7c9a4d3df90cdef9859edab571ebff42c9f5e8",
         ),
     ),
+    "fi": (
+        _github(
+            "fi",
+            "mhavo/suomen-kieliavut/538f91e2c296f1466dcfd5e24400b38f46f4d76f"
+            "/dict/myspell-fi-0.7/fi-FI",
+            "1cc37b815e179a655c5312b4a70d58596c2bfc541590215ae6e7815efa8b572c",
+            "7e9ab3d034fe321f061b9a04aad9b12313335149c648a82fb28846ed2f033f80",
+        ),
+    ),
     "fr": (
         _wooorm(
             "fr",
@@ -196,6 +217,14 @@ SPELLING_DICTIONARIES: dict[str, tuple[SpellingDictionary, ...]] = {
             "b1348fbdb6f441ea9dd7e33b2cfcb96ead39ccd5e48bf894972774cd5aa86abb",
         ),
     ),
+    "kk": (
+        _github(
+            "kk",
+            "iDynbek/hunspell-kk/24960e71867425cd0d1706db1cfdc5f6f26cc87f/dict/kk_KZ",
+            "5d1a87d74e3545c18118f8b4ee66395bfc3089b700f92e4dd9883779b609f557",
+            "599a5cc0dcaa08040c0cd4417f4c1aeb898841fac993d7936f6e1b5330d05621",
+        ),
+    ),
     "la": (
         _wooorm(
             "la",
@@ -229,6 +258,14 @@ SPELLING_DICTIONARIES: dict[str, tuple[SpellingDictionary, ...]] = {
             "mn",
             "a9cca137eecec85b99894abdbe1935ebf9bccae5767f9736538741c72818a5a5",
             "0fe948e7d1824596fd9e6b4f7ee319c4fc2d8cc3e7fb7fea4961bf33e82adfd3",
+        ),
+    ),
+    "ms": (
+        _github(
+            "ms",
+            "fakhrullah/MalayLanguage/3708b38d904b0e36934f92422222c454b1e38756/ms_MY",
+            "4ff67ba40ffbeb7d61e7a0e47f92c978d3495e73a7b3f57b2d5e3b7e7223294b",
+            "99333684ccf14f2db7fe7fafa3103e0a4ae2050b4a0c0729847c0e2b1dce813b",
         ),
     ),
     "nl": (
@@ -329,6 +366,14 @@ SPELLING_DICTIONARIES: dict[str, tuple[SpellingDictionary, ...]] = {
             "e17d7c89fc5479198692d73aef8c23edd20d441347311a79befd67f79be62c28",
         ),
     ),
+    "tg": (
+        _github(
+            "tg",
+            "ImloYor/dictionary/de2fc27085ada6d8677e1a81cd396edc3e4fdaa2/tg_TJ",
+            "77539aac9ae4a2c128224c812b9fdfaa449abbe262cd410b3416b7a034178206",
+            "e4bd243af79fcc8e4e6942f9eb79da0d7928cedecc7551c4376a16412bcfdf5c",
+        ),
+    ),
     "tr": (
         _wooorm(
             "tr",
@@ -341,6 +386,14 @@ SPELLING_DICTIONARIES: dict[str, tuple[SpellingDictionary, ...]] = {
             "uk",
             "4243327a3aa19c6db5a4fb2e0c4e3eba6ad26e7ccb8a3f4e634c28d9a2d18956",
             "48cbe32567a2c3c98f83d437bcd84ad3c11310e9df4d6c15d888b1e67654be31",
+        ),
+    ),
+    "uz": (
+        _github(
+            "uz",
+            "uzbek-net/uz-hunspell/8a1c3b2786da50568913c1481b50b643bfa96ec8/uz_UZ",
+            "511e80a3876772f8ed1764810b14ffed51bba552e8d541064279801520a04872",
+            "6ff0ae0c80286b93e826e4c7586378bca53316e84daba9caffa39507d6d1bc0b",
         ),
     ),
     "vi": (

@@ -42,7 +42,7 @@ from echo_words.languages import Language
 from echo_words.pipeline import WordPipeline
 from echo_words.speller import Guesses, Speller
 from echo_words.spellings import TextMatch, rank_matches, rank_titles
-from echo_words.wording import MAX_WORD_LENGTH
+from echo_words.wording import MAX_WORD_LENGTH, validate_word
 
 pytestmark = pytest.mark.anyio
 
@@ -347,6 +347,7 @@ def learned(code):
     ("code", "title"),
     [
         ("af", "altyd"),
+        ("az", "işıq"),
         ("bg", "щастлив"),
         ("bg", "щастие"),
         ("eo", "domo"),
@@ -362,6 +363,8 @@ def learned(code):
         ("uk", "здоров'я"),
         ("uk", "кавунець"),
         ("uk", "кавунище"),
+        ("uz", "maʼno"),
+        ("uz", "oʻqituvchi"),
     ],
 )
 def test_headwords_are_read_in_every_directory_language(entries, code, title):
@@ -462,6 +465,23 @@ async def test_an_apostrophe_belongs_to_the_word_it_divides(wiki, apostrophe):
     assert (await reader.lookup(word, uk)).submitted.title == "здоров'я"
     for broken in (f"{apostrophe}здоровя", f"здоровя{apostrophe}", f"здоров{apostrophe * 2}я"):
         assert await reader.recover(broken, uk) == Recovery([])
+
+
+@pytest.mark.parametrize(
+    ("typed", "title", "choice"),
+    [("oqituvchi", "oʻqituvchi", "o'qituvchi"), ("manoo", "maʼno", "ma'no")],
+)
+async def test_an_uzbek_choice_uses_the_apostrophe_a_reader_can_type(
+    wiki, titles, typed, title, choice
+):
+    titles["uz"] = {typed: []}
+    uz = learned("uz")
+    reader = Dictionary(guess=guessing(title))
+    assert (await reader.recover(typed, uz)).choices == [choice]
+    assert validate_word(choice, uz) is None
+    for spelling in (choice, choice.replace("'", "’")):
+        assert (await reader.lookup(spelling, uz)).submitted.title == title
+    assert (await reader.lookup(choice, learned("uk"))).submitted == UNKNOWN
 
 
 async def test_a_language_without_a_section_keeps_article_matches_and_the_web_link(wiki):
