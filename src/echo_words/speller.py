@@ -18,7 +18,7 @@ from echo_words.spelling_dictionaries import SPELLING_DICTIONARIES, SpellingDict
 
 SUGGESTION_LIMIT = 10
 # Leaves the rest of the lookup budget to check the suggestions, and the titles found beside them.
-SUGGESTION_SECONDS = 1.2
+SUGGESTION_SECONDS = 2.5
 # A server can run for months, so a failed download cannot wait for its next start.
 RETRY_SECONDS = (60, 600, 3600)
 _ERROR_TAIL = 300

@@ -45,13 +45,13 @@ from echo_words.spellings import (
 )
 from echo_words.wording import validate_word
 
-BUDGET_SECONDS = 2.0
+BUDGET_SECONDS = 3.5
+# Only Hunspell needs the longer budget, so a slow Wikimedia search is given up sooner.
+TITLES_SECONDS = 1.2
+ARTICLES_SECONDS = 2.0
 MAX_BYTES = 1024 * 1024
 CONCURRENCY = 2
 _BACKOFF_SECONDS = 5.0
-# A title search slower than this share of the budget is given up, so that Hunspell's
-# guesses can still be checked.
-_TITLES_SHARE = 0.6
 _TITLE_LIMIT = 10
 _READING_LIMIT = 3
 # The Bosnian Wiktionary has no articles.
@@ -310,7 +310,7 @@ class Dictionary:
             return highlights(data, _TITLE_LIMIT)
 
         try:
-            async with asyncio.timeout(self._budget):
+            async with asyncio.timeout(ARTICLES_SECONDS):
                 result = await _shared(self._text_searches, key, search)
         except (TimeoutError, *_LOOKUP_ERRORS):
             return ()
@@ -332,7 +332,7 @@ class Dictionary:
         checked: dict[str, Headword] = {}
         ranked = []
         english_answered = True
-        titles_deadline = asyncio.get_running_loop().time() + self._budget * _TITLES_SHARE
+        titles_deadline = asyncio.get_running_loop().time() + TITLES_SECONDS
         try:
             async with (
                 asyncio.timeout(self._budget),

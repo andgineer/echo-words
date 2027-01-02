@@ -68,6 +68,26 @@ def batch(request, entries):
 
 
 @pytest.fixture
+async def timers(monkeypatch):
+    """Waits end at once, in their order, and only move the loop's clock."""
+    loop = asyncio.get_running_loop()
+    ready = loop._selector.select
+    now = SimpleNamespace(seconds=0.0)
+
+    def select(timeout):
+        events = ready(0 if timeout else timeout)
+        if timeout and not events:
+            now.seconds += timeout
+        return events
+
+    monkeypatch.setattr(loop, "time", lambda: now.seconds)
+    monkeypatch.setattr(loop._selector, "select", select)
+    yield now
+    # The loop's own timers must not outlive the clock they were set by.
+    monkeypatch.undo()
+
+
+@pytest.fixture
 def titles():
     path = Path(__file__).parent / "data" / "wiktionary_titles.json"
     return json.loads(path.read_text(encoding="utf-8"))
@@ -1250,7 +1270,9 @@ async def test_a_title_wins_a_tie_but_a_nearer_guess_precedes_it(languages, wiki
 
 
 @pytest.mark.parametrize("failure", ["error", "deadline"])
-async def test_guesses_are_checked_when_the_title_search_fails(languages, wiki, titles, failure):
+async def test_guesses_are_checked_when_the_title_search_fails(
+    languages, wiki, titles, timers, failure
+):
     async def unavailable(request):
         if "pssearch" in request.url.params:
             if failure == "deadline":
@@ -1259,10 +1281,11 @@ async def test_guesses_are_checked_when_the_title_search_fails(languages, wiki, 
         return await original(request)
 
     guess = guessing("tomorrow")
-    reader = Dictionary(budget=0.5, guess=guess)
+    reader = Dictionary(guess=guess)
     original, wiki.every = wiki.every, unavailable
     en = languages["en"]
     assert await reader.choices("tommorow", en) == Suggestions(("tomorrow",))
+    assert timers.seconds == pytest.approx(1.2 if failure == "deadline" else 0)
     wiki.every = original
     titles["en"]["tommorow"] = ["friend"]
     assert await reader.choices("tommorow", en) == Suggestions(("tomorrow", "friend"))
@@ -1278,22 +1301,30 @@ async def test_fuzzy_titles_are_checked_without_guesses_and_retried(languages, w
     assert len(guess.asked) == 2
 
 
-async def test_a_stuck_hunspell_leaves_time_to_check_the_titles(
-    languages, wiki, monkeypatch, tmp_path
+@pytest.mark.parametrize(
+    ("hunspell", "total", "found"),
+    [(0.3, 1.5, ("Strafe", "Straße")), (2.4, 2.9, ("Strafe", "Straße")), (2.6, 3.0, ("Strafe",))],
+    ids=["fast", "slow", "stuck"],
+)
+async def test_a_slow_hunspell_is_awaited_within_its_limit_and_the_rest_still_checked(
+    languages, wiki, titles, timers, monkeypatch, tmp_path, hunspell, total, found
 ):
-    async def stuck(word, names):
-        await asyncio.Event().wait()
+    async def ask(word, names):
+        await asyncio.sleep(hunspell)
+        return [["Straße"]]
 
     async def slow(request):
-        await asyncio.sleep(0.3)
+        await asyncio.sleep(0.5)
         return await original(request)
 
+    titles["de"]["Strase"] = ["Strafe"]
     original, wiki.every = wiki.every, slow
     speller = Speller(tmp_path)
     speller._ready.add("de")
-    monkeypatch.setattr(speller, "_ask", stuck)
+    monkeypatch.setattr(speller, "_ask", ask)
     result = await Dictionary(guess=speller.suggest).choices("Strase", languages["de"])
-    assert result.titles == ("Straße", "Strafe", "Strand")
+    assert result.titles == found
+    assert timers.seconds == pytest.approx(total)
 
 
 async def test_a_short_word_gets_only_checked_guesses(wiki):
@@ -1682,7 +1713,7 @@ async def test_malformed_pages_and_snippet_markup_are_never_links_or_suggestions
 
 
 async def test_full_text_shares_work_keeps_success_on_timeout_and_retries_only_failed_edition(
-    languages, wikipedia
+    languages, wikipedia, timers
 ):
     respond = wikipedia.text
     cancelled = asyncio.Event()
@@ -1696,12 +1727,12 @@ async def test_full_text_shares_work_keeps_success_on_timeout_and_retries_only_f
         return await respond(request)
 
     wikipedia.text = stall
-    reader = Dictionary(budget=0.25)
+    reader = Dictionary()
     sr = languages["sr"]
-    first, second = await asyncio.wait_for(
-        asyncio.gather(reader.recover("prioratska", sr), reader.recover("prioratska", sr)),
-        timeout=1,
+    first, second = await asyncio.gather(
+        reader.recover("prioratska", sr), reader.recover("prioratska", sr)
     )
+    assert timers.seconds == pytest.approx(2)
     assert first == second and {hit.edition for hit in first.matches} == {"hr"}
     await asyncio.wait_for(cancelled.wait(), timeout=1)
     wikipedia.text = respond

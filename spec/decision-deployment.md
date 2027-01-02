@@ -99,8 +99,11 @@ removes the memory constraints.)
   same limits, one at a time, which loads the dictionary, answers and
   exits. On a development Mac the process peaks at 16–47 MiB in most
   languages and at 73 MiB in Mongolian, including 15 MiB for Python
-  itself. Nothing stays loaded beside the voices. These figures and the
-  loading times have yet to be measured on this box. The files take
+  itself. On this box it peaked at 71 MiB for Serbian Cyrillic, while the
+  service uses about 350 MB of its 600 MB soft limit. The process is ended
+  after 2.5 seconds at most, and nothing stays loaded beside the voices.
+  [Its times on this box](decision-answer-shape.md#hunspell-suggestions)
+  set that limit. The files take
   9 MB of disk for English, German and Serbian in both scripts, and
   157 MB for every language in the directory.
 - **Tailscale is the front door.** The backend binds `127.0.0.1:8080`

@@ -490,7 +490,7 @@ On 29 December 2026 the deployment host completed ten revision queries with
 fresh connections, one each for `Wähl`, `wähl`, `Wähle`, `Hol`, `sveštenik`,
 `recieve`, `definately`, `Straße`, `Wahl` and `подршка`. Each query included
 the initial-case variants and, for Serbian, the other script. All ten
-succeeded in 184–583 ms, median 222 ms. A two-second total budget leaves
+succeeded in 184–583 ms, median 222 ms. The 3.5-second total budget leaves
 room for a second query to check a correction in this sample.
 
 The [abridged revisions](../tests/data/wiktionary.json) credit the English
@@ -524,12 +524,15 @@ learner's target language. The links therefore carry only the words.
 
 Exclude the submission itself from dictionary choices. Check the remaining
 titles and suggestions together and keep every verified headword for the combined ranking.
-The two-second budget covers all dictionary requests together. A slow or
-unavailable Serbian edition leaves English Wiktionary's verified headwords
-usable. Either source of spellings may fail or run late without the other:
-both stop after about 1.2 seconds, which leaves time to check what has
-arrived. When English Wiktionary is unavailable, offer the Serbian nouns that
-the Serbian edition confirms. Repeat incomplete checks on the next lookup.
+A budget of 3.5 seconds covers Hunspell and all dictionary requests together,
+for every language. A slow or unavailable Serbian edition leaves English
+Wiktionary's verified headwords usable. Either source of spellings may fail or
+run late without the other. The title search stops after 1.2 seconds, so a
+slow Wikimedia search does not use the time meant for Hunspell. Hunspell stops
+after 2.5 seconds, which leaves a second to check what has arrived. A source
+that finishes early costs no further wait. When English Wiktionary is
+unavailable, offer the Serbian nouns that the Serbian edition confirms. Repeat
+incomplete checks on the next lookup.
 
 **Title search alone.** [Unfiltered title lists](../tests/data/wiktionary_titles.json)
 recorded on 30 December 2026 contain the intended word for all six registered typos, four
@@ -579,7 +582,7 @@ The binding blocks the whole program while it loads a dictionary or
 searches, up to 270 ms in one call, and cannot be interrupted. It therefore runs in a
 separate process that is ended when its time is up. Nothing stays loaded, so
 the [server memory budget](decision-deployment.md) carries one dictionary for
-a fraction of a second. Spylls, a Python version of Hunspell, peaked at
+2.5 seconds at most. Spylls, a Python version of Hunspell, peaked at
 about 231 MiB with the Serbian Latin dictionary.
 
 The public [LanguageTool](https://dev.languagetool.org/public-http-api)
@@ -627,6 +630,23 @@ and `дуст` to `рӯз`, `ҳаво` and `дӯст`. Eleven of twelve short in
 as `vrop`, now offer unrelated real words. Twelve complete lookups took
 0.49–1.76 seconds, median 1.12. Hunspell took 0.06–0.40 of that, alongside the
 other requests.
+
+**On the server, 2 January 2027.** The limit of 2.5 seconds follows the slowest
+dictionary measured on the deployment host, Serbian Cyrillic. The time is that of
+the whole separate process:
+
+| Dictionary | Runs | Seconds |
+| --- | --- | --- |
+| Serbian Cyrillic | 6 | 1.22–1.89 |
+| Serbian Latin | 3 | 0.99–1.40 |
+| German | 2 | 0.30 and 0.57 |
+| English | 2 | 0.23 and 0.28 |
+
+Serbian Cyrillic spends 0.46–0.77 of that on loading and 0.66–1.00 on
+suggestions. Without its answer `сутрда` offers `стран`, `страх` and `страшан`
+in place of `сутра`. Whole lookups took 0.75 seconds for `teh`, 1.26 for
+`wierd`, 1.39 for `Gescheft` and 1.84 for `zelezo`. The other languages have not
+been timed there.
 
 ### Matches in published text after a refusal
 
