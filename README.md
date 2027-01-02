@@ -28,7 +28,7 @@
 | src/echo\_words/config.py                 |       52 |        0 |    100% |           |
 | src/echo\_words/definitions.py            |      226 |        4 |     98% |190, 290, 311, 363 |
 | src/echo\_words/detail.py                 |      111 |        3 |     97% |76, 80, 176 |
-| src/echo\_words/dictionary.py             |      332 |        2 |     99% |  208, 483 |
+| src/echo\_words/dictionary.py             |      333 |        2 |     99% |  208, 483 |
 | src/echo\_words/downloads.py              |       42 |        1 |     98% |        52 |
 | src/echo\_words/events.py                 |       34 |        0 |    100% |           |
 | src/echo\_words/example\_forms.py         |       57 |        1 |     98% |        60 |
@@ -61,7 +61,7 @@
 | src/echo\_words/version.py                |       37 |        0 |    100% |           |
 | src/echo\_words/voices.py                 |        9 |        0 |    100% |           |
 | src/echo\_words/wording.py                |       80 |        0 |    100% |           |
-| **TOTAL**                                 | **5315** |  **144** | **97%** |           |
+| **TOTAL**                                 | **5316** |  **144** | **97%** |           |
 
 
 ## Setup coverage badge
