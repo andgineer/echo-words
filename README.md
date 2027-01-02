@@ -11,7 +11,7 @@
 | src/echo\_words/anki\_sync.py        |       78 |        6 |     92% |71, 78, 85, 101, 132, 177 |
 | src/echo\_words/answer\_parser.py    |      183 |        3 |     98% |232, 284-285 |
 | src/echo\_words/answer\_reading.py   |       59 |        1 |     98% |       102 |
-| src/echo\_words/answering.py         |      298 |       10 |     97% |167, 179-180, 195, 203, 233, 284, 533, 555, 558 |
+| src/echo\_words/answering.py         |      301 |       10 |     97% |168, 182-183, 198, 206, 236, 287, 536, 558, 561 |
 | src/echo\_words/api.py               |       65 |        1 |     98% |        70 |
 | src/echo\_words/api\_backend.py      |       17 |        0 |    100% |           |
 | src/echo\_words/api\_languages.py    |       83 |        1 |     99% |       134 |
@@ -28,18 +28,18 @@
 | src/echo\_words/config.py            |       52 |        0 |    100% |           |
 | src/echo\_words/definitions.py       |      132 |        4 |     97% |57, 118, 137, 189 |
 | src/echo\_words/detail.py            |      111 |        3 |     97% |76, 80, 176 |
-| src/echo\_words/dictionary.py        |      224 |        2 |     99% |  143, 307 |
+| src/echo\_words/dictionary.py        |      289 |        2 |     99% |  170, 414 |
 | src/echo\_words/events.py            |       34 |        0 |    100% |           |
 | src/echo\_words/example\_forms.py    |       57 |        1 |     98% |        60 |
 | src/echo\_words/follow\_up.py        |       85 |        1 |     99% |       171 |
-| src/echo\_words/history.py           |      118 |        0 |    100% |           |
+| src/echo\_words/history.py           |      120 |        0 |    100% |           |
 | src/echo\_words/i18n.py              |       23 |        0 |    100% |           |
 | src/echo\_words/interpretations.py   |       78 |        0 |    100% |           |
 | src/echo\_words/jobs.py              |       67 |        0 |    100% |           |
 | src/echo\_words/language\_catalog.py |       22 |        0 |    100% |           |
 | src/echo\_words/language\_route.py   |       84 |        0 |    100% |           |
 | src/echo\_words/languages.py         |      125 |        1 |     99% |        88 |
-| src/echo\_words/lexicon.py           |      118 |        1 |     99% |       207 |
+| src/echo\_words/lexicon.py           |      120 |        1 |     99% |       211 |
 | src/echo\_words/llm\_backend.py      |       63 |        0 |    100% |           |
 | src/echo\_words/logs.py              |       14 |        0 |    100% |           |
 | src/echo\_words/main.py              |       35 |        0 |    100% |           |
@@ -54,11 +54,11 @@
 | src/echo\_words/sanitizer.py         |       89 |        0 |    100% |           |
 | src/echo\_words/scripts.py           |       71 |        1 |     99% |       141 |
 | src/echo\_words/segments.py          |      119 |        6 |     95% |70, 102, 135, 139, 162, 234 |
-| src/echo\_words/spellings.py         |       51 |        1 |     98% |        56 |
+| src/echo\_words/spellings.py         |       65 |        1 |     98% |        28 |
 | src/echo\_words/submissions.py       |       89 |        1 |     99% |       139 |
 | src/echo\_words/voices.py            |        9 |        0 |    100% |           |
 | src/echo\_words/wording.py           |       80 |        0 |    100% |           |
-| **TOTAL**                            | **5004** |  **138** | **97%** |           |
+| **TOTAL**                            | **5090** |  **138** | **97%** |           |
 
 
 ## Setup coverage badge
