@@ -1,12 +1,11 @@
 import { defineConfig } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
 import AllureReporter from "allure-vitest/reporter";
-import { readAppVersion } from "./build-version.js";
 
 export default defineConfig({
   plugins: [vue()],
   define: {
-    __APP_VERSION__: JSON.stringify(readAppVersion()),
+    __APP_VERSION__: JSON.stringify("1.2.3+gabc1234"),
   },
   test: {
     environment: "happy-dom",

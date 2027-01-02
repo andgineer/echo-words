@@ -90,6 +90,9 @@ _DEFAULT_BEHAVIOR_BY_FILE: dict[str, tuple[str, str, str | None]] = {
     "test_submissions.py": (_VOCABULARY, "Input and languages", "Input validation"),
     "test_swap_prep.py": (_PLATFORM, "Health and deployment", "Production deployment"),
     "test_tasks.py": (_PLATFORM, "Health and deployment", "Production deployment"),
+    "test_release.py": (_PLATFORM, "Health and deployment", "Releases"),
+    "test_version.py": (_PLATFORM, "Health and deployment", "Releases"),
+    "test_workflows.py": (_PLATFORM, "Health and deployment", "Releases"),
     "test_wording.py": (_VOCABULARY, "Input and languages", "Input validation"),
     "test_tier_screen.py": (_VOCABULARY, "LLM cascade", "Paid tier screen"),
 }

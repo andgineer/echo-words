@@ -13,6 +13,7 @@ from invoke import Collection, Context, task
 from invoke.exceptions import Exit
 from invoke.runners import Local
 
+from echo_words import __version__
 from echo_words.config import Settings
 
 DOCS_PATH = Path("docs")
@@ -89,18 +90,15 @@ ALLOWED_VERSION_TYPES = ["release", "bug", "feature"]
 @task
 def version(_c: Context):
     """Show the current version."""
-    with open("src/echo_words/__about__.py") as f:
-        version_line = f.readline()
-        version_num = version_line.split('"')[1]
-        print(version_num)
-        return version_num
+    print(__version__)
 
 
 def ver_task_factory(version_type: str):
     @task
-    def ver(c: Context):
-        """Bump the version."""
-        c.run(f"./scripts/verup.sh {version_type}")
+    def ver(c: Context, dry_run=False):
+        """Tag the current commit as the next version; --dry-run only previews it."""
+        suffix = " --dry-run" if dry_run else ""
+        c.run(f"uv run python scripts/release.py {version_type}{suffix}")
 
     return ver
 
@@ -192,7 +190,8 @@ def _run_build(c: Context):
     if needs_install:
         c.run(f"npm --prefix {WEBAPP_PATH} ci --no-audit --no-fund")
 
-    c.run(f"npm --prefix {WEBAPP_PATH} run build")
+    # The header shows the version the server reports.
+    c.run(f"npm --prefix {WEBAPP_PATH} run build", env={"APP_VERSION": __version__})
     index = STATIC_PATH / "index.html"
     if not index.is_file():
         raise RuntimeError(f"The Vite build did not produce {index}.")
@@ -306,9 +305,10 @@ def _remote_deploy_script(commit: str) -> str:
     return (
         f"set -euo pipefail; cd {REMOTE_ROOT}; "
         f"{dirty_check}; "
+        # The version is read from the tags, and GitHub is their only source here.
         # GitHub returned a spurious 401 for Jammy's HTTP/2 stack on 2026-09-02.
         # TODO: Retest HTTP/2 and remove this override after the upstream fix lands.
-        f"git -c http.version=HTTP/1.1 fetch origin {commit}; "
+        f"git -c http.version=HTTP/1.1 fetch --tags --force origin {commit}; "
         f"git checkout --detach {commit}; "
         f'test "$(git rev-parse HEAD)" = {commit}; '
         f"{dirty_check}; "

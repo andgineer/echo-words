@@ -412,8 +412,9 @@ like the finite shared resource it is.
   `tasks.py`, so the VM stays reproducible from the repo — never in a
   one-off ssh session.
 - Releases go through `inv ver-release` / `ver-feature` / `ver-bug`,
-  which tag the commit; the tag drives the PyPI publish workflow once CI
-  is green.
+  which only tag the current pushed commit: the tag is the version, and no
+  file holds it. The tag starts the publish workflow, which runs no tests: it
+  waits for the CI run of that commit and publishes only if it passed.
 - Commit straight to `main` — no working branches, no PRs. Releases are
   protected by their tag and by the PyPI publication, so `main` is a
   working surface and breaking it costs nothing.

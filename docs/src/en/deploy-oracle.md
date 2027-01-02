@@ -217,7 +217,11 @@ empty and syncs again.
 
 ## Releases
 
-`inv ver-bug`, `inv ver-feature`, and `inv ver-release` bump the version in
-`src/echo_words/__about__.py`, commit it, and push the commit together with its
-`vX.Y.Z` tag. CI runs on that push and, when it succeeds, publishes the package
-to PyPI and creates the GitHub release.
+`inv ver-bug`, `inv ver-feature`, and `inv ver-release` tag the current pushed
+commit as `vX.Y.Z` and push only the tag; `--dry-run` previews the number. The
+tag is the version, so there is no version file to commit. The publish workflow
+waits for the CI run of that commit, then publishes the package to PyPI and
+creates the GitHub release. If CI failed, rerun it, then the failed publish job.
+
+Any other commit reports the last release and its own hash, such as
+`1.18.4+gabc1234`, in the app header and in `/api/health`.

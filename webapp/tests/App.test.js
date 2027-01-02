@@ -139,9 +139,7 @@ describe("App", () => {
     await labelBehavior(EPIC.APPLICATION_PLATFORM, FEATURE.HEALTH_AND_DEPLOYMENT, "Version in the header");
     const wrapper = mount(App);
 
-    // The version is injected at build time from src/echo_words/__about__.py;
-    // a semver match proves that file was read rather than the "dev" fallback.
-    expect(wrapper.get(".header-version").text()).toMatch(/^v\d+\.\d+\.\d+$/u);
+    expect(wrapper.get(".header-version").text()).toBe("v1.2.3+gabc1234");
 
     wrapper.unmount();
   });

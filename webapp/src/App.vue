@@ -13,6 +13,7 @@ import StatsView from "./views/StatsView.vue";
 import StatusView from "./views/StatusView.vue";
 
 const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev";
+const [RELEASE, COMMIT] = `v${APP_VERSION}`.split(/(?=\+)/);
 
 const TABS = ["add", "stats", "status"];
 const HEALTH_TIMEOUT_MS = 10_000;
@@ -70,7 +71,7 @@ onUnmounted(() => {
   <header class="app-header">
     <h1>
       echo-words
-      <span class="header-version">v{{ APP_VERSION }}</span>
+      <span class="header-version">{{ RELEASE }}<small v-if="COMMIT">{{ COMMIT }}</small></span>
     </h1>
     <div class="header-controls">
       <HeaderNav :view="tab" @update:view="view = $event" />
@@ -126,6 +127,13 @@ onUnmounted(() => {
   letter-spacing: 0;
   color: var(--text-muted);
   margin-left: 0.35rem;
+}
+
+/* The commit of an unreleased build takes its own line: beside the name it pushes
+   the controls down on a phone. */
+.header-version small {
+  display: block;
+  font-size: 0.6rem;
 }
 
 .locale {

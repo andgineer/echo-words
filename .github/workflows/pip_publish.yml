@@ -1,64 +1,74 @@
-
-# This workflows will upload a Python Package using build system from pyproject.toml - when version
-# tag is pushed and CI workflow is successful.
+# Publishes the tagged commit to PyPI if its tests passed. To push a tag use `inv ver-release/feature/bug`.
 #
-# To push the tag use `inv ver-release/feature/bag`.
-#
-# Put you pypi credentials (PYPI_USERNAME, PYPI_PASSWORD) into the github repository secrets
+# Put your PyPI credentials (PYPI_USERNAME, PYPI_PASSWORD) into the github repository secrets
 
 name: Upload Python Package
 
 on:
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-    branches:
-      - master
-      - main
+  push:
+    tags: ['v*.*.*']
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
-  check_tag:
+  checks:
+    name: Wait for CI to pass (runs no tests)
     runs-on: ubuntu-latest
-    outputs:
-      has_tag: ${{ steps.check_tag.outputs.has_tag }}
-      version_tag: ${{ steps.check_tag.outputs.version_tag }}
+    # Hosted jobs end after six hours; stop earlier and leave a clear timeout.
+    timeout-minutes: 300
+    permissions:
+      actions: read
     steps:
-      # A workflow_run checkout defaults to the branch tip, which may be a newer commit than CI tested
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 0
-
-      - name: Check for version tag
-        id: check_tag
+      - name: Ask GitHub for the CI result of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TEST_WORKFLOW: ci.yml
+          BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          # Only accept semver tags like v1.2.3
-          TAG=$(git tag --points-at HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)
-          if [ -n "$TAG" ]; then
-            echo "has_tag=true" >> $GITHUB_OUTPUT
-            # Strip leading 'v' for use in the workflow
-            echo "version_tag=${TAG#v}" >> $GITHUB_OUTPUT
-          else
-            echo "has_tag=false" >> $GITHUB_OUTPUT
-          fi
+          commit=${GITHUB_SHA:0:8}
+          missing=0
+          while true; do
+            found=$(gh run list --workflow "$TEST_WORKFLOW" --commit "$GITHUB_SHA" \
+              --branch "$BRANCH" --event push --limit 1 --json status,conclusion,url \
+              --jq '.[0] | if . == null then "missing"
+                elif .status == "completed" then "\(.conclusion) \(.url)"
+                else "running \(.url)" end') || found=unknown
+            read -r state url <<< "$found"
+            case "$state" in
+              success)
+                echo "CI passed for $commit: $url"
+                exit 0
+                ;;
+              running) echo "CI run for $commit is still running, checking again in 30 s: $url" ;;
+              unknown) echo "GitHub did not answer, checking again in 30 s" ;;
+              missing)
+                # A tag pushed right after its commit can arrive before GitHub lists the CI run.
+                missing=$((missing + 1))
+                echo "No CI run for $commit on $BRANCH yet, checking again in 30 s"
+                ;;
+              *) missing=10 ;;
+            esac
+            if [ "$missing" -ge 10 ]; then
+              echo "::error::Not published: the CI run for $commit on $BRANCH is $state." \
+                "Rerun CI, then rerun this job. $url"
+              exit 1
+            fi
+            sleep 30
+          done
 
   publish:
-    needs: check_tag
-    # `completed` includes a failed CI run; publish only a green one that carries a semver tag
-    if: github.event.workflow_run.conclusion == 'success' && needs.check_tag.outputs.has_tag == 'true'
+    needs: checks
     env:
-      RELEASE_VERSION: ${{ needs.check_tag.outputs.version_tag }}
       PRIMARY_PYTHON_VERSION: '3.13'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
-      # A workflow_run checkout defaults to the branch tip, which may be a newer commit than CI tested
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          # The package version is read from the tag.
           fetch-depth: 0
 
       - name: Set up Python
@@ -66,15 +76,26 @@ jobs:
         with:
           python-version: ${{ env.PRIMARY_PYTHON_VERSION }}
 
-
       - name: Install uv environment
         uses: andgineer/uv-venv@v3
 
-      - name: Install dependencies
-        run: uv sync --frozen --all-extras
-
       - name: Build package
         run: uv build
+
+      - name: Require the tagged version in the built files
+        id: version
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          for file in dist/*; do
+            case "$file" in
+              *-"$version".tar.gz | *-"$version"-*.whl) echo "$file" ;;
+              *)
+                echo "::error::$file does not carry the tagged version $version"
+                exit 1
+                ;;
+            esac
+          done
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
@@ -82,14 +103,13 @@ jobs:
           user: ${{ secrets.PYPI_USERNAME }}
           password: ${{ secrets.PYPI_PASSWORD }}
           packages-dir: dist
+          # A rerun after a partly failed upload sends only the missing files.
+          skip-existing: ${{ github.run_attempt > 1 }}
 
-      - name: Create Release
-        id: create_release
+      - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          name: Release ${{ env.RELEASE_VERSION }}
-          tag_name: ${{ env.RELEASE_VERSION }}
-
-          body: https://pypi.org/project/echo-words/${{ env.RELEASE_VERSION }}/
-          draft: false
-          prerelease: false
+          name: Release ${{ steps.version.outputs.version }}
+          tag_name: ${{ github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          body: https://pypi.org/project/echo-words/${{ steps.version.outputs.version }}/

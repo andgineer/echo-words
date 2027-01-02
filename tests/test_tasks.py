@@ -12,6 +12,8 @@ from invoke import Config, Context, Program
 from invoke.exceptions import Exit, UnexpectedExit
 from invoke.runners import Runner
 
+from echo_words import __version__
+
 _SPEC = importlib.util.spec_from_file_location(
     "project_tasks",
     Path(__file__).parents[1] / "tasks.py",
@@ -288,7 +290,7 @@ def test_deploy_builds_the_checked_out_commit_on_the_server(monkeypatch, tmp_pat
 
     checkout = remote_scripts[0]
     dirty_check = "git status --porcelain --untracked-files=normal"
-    fetch = f"git -c http.version=HTTP/1.1 fetch origin {commit}"
+    fetch = f"git -c http.version=HTTP/1.1 fetch --tags --force origin {commit}"
     assert checkout.count(dirty_check) == 2
     assert checkout.index(dirty_check) < checkout.index(fetch)
     assert checkout.index(f"git checkout --detach {commit}") < checkout.rindex(dirty_check)
@@ -779,10 +781,12 @@ class _SuiteContext:
 
     def __init__(self, *, build_fails=False):
         self.commands = []
+        self.environments = []
         self.build_fails = build_fails
 
-    def run(self, command, **_kwargs):
+    def run(self, command, env=None, **_kwargs):
         self.commands.append(command)
+        self.environments.append(env)
         if self.build_fails and command.endswith("run build"):
             raise UnexpectedExit(_Result("", failed=True))
 
@@ -813,6 +817,15 @@ def test_the_suite_rebuilds_an_existing_bundle_before_any_test_loads_it(monkeypa
         "uv run pytest",
         f"npm --prefix {webapp} run test",
     ]
+
+
+def test_the_bundle_is_built_with_the_version_the_server_reports(monkeypatch, tmp_path):
+    _suite_checkout(monkeypatch, tmp_path, frontend_installed=True)
+    context = _SuiteContext()
+
+    tasks._run_build(context)
+
+    assert context.environments == [{"APP_VERSION": __version__}]
 
 
 def test_a_failed_build_stops_the_suite(monkeypatch, tmp_path):

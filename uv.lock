@@ -527,6 +527,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-playwright" },
+    { name = "pyyaml" },
     { name = "ruff" },
     { name = "zensical" },
 ]
@@ -560,6 +561,7 @@ dev = [
     { name = "pytest", specifier = ">=8.3.5" },
     { name = "pytest-cov", specifier = ">=6.1.1" },
     { name = "pytest-playwright", specifier = ">=0.7.0" },
+    { name = "pyyaml", specifier = ">=6.0" },
     { name = "ruff", specifier = ">=0.16.0" },
     { name = "zensical", specifier = ">=0.0.41" },
 ]
