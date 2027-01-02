@@ -1471,6 +1471,10 @@ async def lagged(request):
     return httpx.Response(200, json={"error": {"code": "maxlag"}})
 
 
+async def busy_and_lagged(request):
+    return httpx.Response(200, headers={"Retry-After": "30"}, json={"error": {"code": "maxlag"}})
+
+
 def asked(wiki, host):
     return sum(request.url.host == host for request in wiki.requests)
 
@@ -1494,7 +1498,7 @@ async def test_busy_wiktionary_is_left_alone_while_wikipedia_still_answers(
     assert (await reader.recover("Faust", de)).choices == ["Faustkampf"]
 
 
-@pytest.mark.parametrize(("reply", "pause"), [(busy, 30), (lagged, 5)])
+@pytest.mark.parametrize(("reply", "pause"), [(busy, 30), (lagged, 5), (busy_and_lagged, 30)])
 async def test_busy_wikipedia_is_left_alone_while_dictionary_choices_still_arrive(
     languages, wikipedia, clock, reply, pause
 ):
@@ -1507,10 +1511,12 @@ async def test_busy_wikipedia_is_left_alone_while_dictionary_choices_still_arriv
     second = await reader.recover("vieleicht", de)
     assert second.choices == ["vielleicht"]
     assert not first.matches and not second.matches
-    assert asked(wikipedia, "de.wikipedia.org") == 1
 
     wikipedia.text = answer
-    clock.seconds += pause + 1
+    clock.seconds += pause - 1
+    assert not (await reader.recover("vieleicht", de)).matches
+    assert asked(wikipedia, "de.wikipedia.org") == 1
+    clock.seconds += 2
     assert (await reader.recover("vieleicht", de)).matches
     assert asked(wikipedia, "de.wikipedia.org") == 2
 
@@ -1556,3 +1562,52 @@ async def test_busy_serbian_wiktionary_leaves_the_english_one_and_is_retried(
     wiki.serbian_reply = None
     clock.seconds += 31
     assert await reader.choices("podrska", sr) == Suggestions(("podrška", "zviždovka"))
+
+
+def busy_after(wiki, entries, answered):
+    async def reply(request):
+        if asked(wiki, "en.wiktionary.org") > answered:
+            return await busy(request)
+        return httpx.Response(200, json=batch(request, entries))
+
+    return reply
+
+
+@pytest.mark.parametrize("answered", [0, 1])
+async def test_busy_english_wiktionary_leaves_the_serbian_one_and_is_retried(
+    languages, wiki, entries, titles, clock, answered
+):
+    titles["sr"]["podrska"][-1] = "звиждовка"
+    wiki.reply = busy_after(wiki, entries, answered)
+    reader = Dictionary()
+    sr = languages["sr"]
+    for _ in range(2):
+        assert await reader.choices("podrska", sr) == Suggestions(("zviždovka",))
+    assert asked(wiki, "en.wiktionary.org") == answered + 1
+
+    wiki.reply = None
+    clock.seconds += 31
+    complete = Suggestions(("podrška", "zviždovka"))
+    assert await reader.choices("podrska", sr) == complete
+    requests = len(wiki.requests)
+    assert await reader.choices("podrska", sr) == complete
+    assert len(wiki.requests) == requests
+
+
+@pytest.mark.parametrize("answered", [0, 1])
+@pytest.mark.parametrize(
+    ("code", "word", "choice"),
+    [("de", "vieleicht", "vielleicht"), ("en", "definately", "definitely")],
+)
+async def test_busy_english_wiktionary_leaves_other_languages_to_the_next_lookup(
+    languages, wiki, entries, clock, code, word, choice, answered
+):
+    wiki.reply = busy_after(wiki, entries, answered)
+    reader = Dictionary()
+    language = languages[code]
+    assert await reader.choices(word, language) == Suggestions()
+    assert asked(wiki, "sr.wiktionary.org") == 0
+
+    wiki.reply = None
+    clock.seconds += 31
+    assert (await reader.choices(word, language)).titles == (choice,)

@@ -485,7 +485,8 @@ Exclude the submission itself from dictionary choices. Check the remaining
 titles in batches and keep every verified headword for the combined ranking.
 The two-second budget covers all dictionary requests together. A slow or
 unavailable Serbian edition leaves English Wiktionary's verified headwords
-usable. Repeat incomplete checks on the next lookup.
+usable. When English Wiktionary is unavailable, offer the Serbian nouns that
+the Serbian edition confirms. Repeat incomplete checks on the next lookup.
 
 The [server memory budget](decision-deployment.md) favours Wikimedia
 lookups. A local Spylls trial with dictionary-sr-latn 4.0.0 peaked at

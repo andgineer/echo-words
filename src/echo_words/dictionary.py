@@ -122,6 +122,17 @@ def _scripts(word: str, language: Language) -> list[str]:
     return titles
 
 
+def _serbian_spellings(titles: list[str], language: Language) -> dict[str, str]:
+    if language.code != "sr":
+        return {}
+    return {
+        spelling: title
+        for title in titles
+        for spelling in _scripts(title, language)
+        if letter_script(spelling[0]) == CYRILLIC
+    }
+
+
 def _titles(word: str, language: Language) -> list[str]:
     titles = _scripts(word, language)
     for title in titles.copy():
@@ -289,6 +300,7 @@ class Dictionary:
     async def _search(self, word: str, language: Language) -> Suggestions:
         checked: dict[str, Headword] = {}
         ranked = []
+        english_answered = True
         try:
             async with asyncio.timeout(self._budget):
                 evidence = await self._one(word, language)
@@ -304,7 +316,11 @@ class Dictionary:
                 ranked = await self._fuzzy_titles(word, language, target)
                 if not ranked:
                     return Suggestions()
-                checked, missing = await self._english_headwords(ranked, language)
+                try:
+                    checked, missing = await self._english_headwords(ranked, language)
+                except _LOOKUP_ERRORS:
+                    english_answered = False
+                    missing = _serbian_spellings(ranked, language)
                 if missing:
                     checked.update(await self._serbian_headwords(missing, language))
         except (TimeoutError, *_LOOKUP_ERRORS):
@@ -312,7 +328,7 @@ class Dictionary:
             cacheable = False
         else:
             # Retry the original lookup or an unconfirmed correction before reusing fuzzy matches.
-            cacheable = evidence is not None and not evidence.target
+            cacheable = english_answered and evidence is not None and not evidence.target
         distinct: dict[str, str] = {}
         for title in ranked:
             if title in checked:
@@ -369,8 +385,8 @@ class Dictionary:
                     break
             if evidence.kind == "headword" and evidence.revision:
                 checked[title] = Headword(UNIVERSAL_WIKI, evidence.title, evidence.revision)
-            elif evidence == UNKNOWN and language.code == "sr":
-                missing.update({s: title for s in group if letter_script(s[0]) == CYRILLIC})
+            elif evidence == UNKNOWN:
+                missing.update(_serbian_spellings([title], language))
         return checked, missing
 
     async def _serbian_headwords(
