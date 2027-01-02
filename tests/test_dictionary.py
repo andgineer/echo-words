@@ -726,6 +726,20 @@ async def test_unverified_correction_still_allows_fuzzy_dictionary_and_text_sear
     assert wiki.requests[-1].url.params["srsearch"] == "recieve~1"
 
 
+async def test_fuzzy_fallback_does_not_mask_a_recovered_submission(languages, wiki):
+    async def fail_submission(request):
+        assert request.url.params["titles"] == "recieve|Recieve"
+        wiki.reply = None
+        return httpx.Response(502)
+
+    reader = Dictionary()
+    wiki.reply = fail_submission
+    first = await reader.recover("recieve", languages["en"])
+    assert first.choices == ["receive", "recite"]
+    assert first.search_url
+    assert await reader.recover("recieve", languages["en"]) == Recovery(["receive"])
+
+
 async def test_fuzzy_fallback_does_not_mask_a_recovered_direct_check(languages, wiki, entries):
     async def fail_target(request):
         if request.url.params["titles"] == "receive":

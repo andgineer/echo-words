@@ -186,7 +186,7 @@ class Dictionary:
         self._slots = asyncio.Semaphore(CONCURRENCY)
         self._resume = 0.0
         self._known: OrderedDict[_Key, Evidence] = OrderedDict()
-        self._pending: dict[_Key, _Pending[Evidence]] = {}
+        self._pending: dict[_Key, _Pending[Evidence | None]] = {}
         self._choices: OrderedDict[_Key, Suggestions] = OrderedDict()
         self._searches: dict[_Key, _Pending[Suggestions]] = {}
         self._texts: OrderedDict[_Key, _Hits] = OrderedDict()
@@ -196,16 +196,16 @@ class Dictionary:
         submitted = UNKNOWN
         try:
             async with asyncio.timeout(self._budget):
-                submitted = await self._one(word, language)
+                submitted = await self._one(word, language) or UNKNOWN
                 if not correction and submitted.kind == "misspelling":
                     correction = submitted.target
                 if correction:
-                    return Reading(submitted, await self._one(correction, language))
+                    return Reading(submitted, await self._one(correction, language) or UNKNOWN)
         except TimeoutError:
             pass
         return Reading(submitted)
 
-    async def _one(self, word: str, language: Language) -> Evidence:
+    async def _one(self, word: str, language: Language) -> Evidence | None:
         word = normalize_candidate(word.strip())
         if language.code not in SECTIONS or not word.isalpha() or validate_word(word, language):
             return UNKNOWN
@@ -215,7 +215,7 @@ class Dictionary:
             return self._known[key]
         return await _shared(self._pending, key, lambda: self._fetch(word, language))
 
-    async def _fetch(self, word: str, language: Language) -> Evidence:
+    async def _fetch(self, word: str, language: Language) -> Evidence | None:
         titles = _titles(word, language)
         try:
             pages = _pages(await self._request(titles), titles)
@@ -225,7 +225,7 @@ class Dictionary:
                     _remember(self._known, (language.code, word), evidence)
                     return evidence
         except _LOOKUP_ERRORS:
-            pass
+            return None
         return UNKNOWN
 
     async def recover(self, word: str, language: Language) -> Recovery:
@@ -280,19 +280,23 @@ class Dictionary:
             return self._choices[key]
         try:
             async with asyncio.timeout(self._budget):
-                result = await _shared(self._searches, key, lambda: self._search(word, language))
+                return await _shared(self._searches, key, lambda: self._search(word, language))
         except (TimeoutError, *_LOOKUP_ERRORS):
             return Suggestions()
-        # A failed correction check should get another chance before reusing fuzzy matches.
-        if result.titles and (result.direct or not self._known.get(key, UNKNOWN).target):
-            _remember(self._choices, key, result)
-        return result
 
     async def _search(self, word: str, language: Language) -> Suggestions:
         evidence = await self._one(word, language)
-        target = in_script(evidence.target, word, language)
+        target = in_script(evidence.target, word, language) if evidence else ""
         if target and target.lower() != word.lower() and await self.headwords([target], language):
-            return Suggestions((target,), direct=True)
+            result = Suggestions((target,), direct=True)
+        else:
+            result = await self._fuzzy(word, language, target)
+        # Retry the original lookup or an unconfirmed correction before reusing fuzzy matches.
+        if result.titles and evidence is not None and (result.direct or not evidence.target):
+            _remember(self._choices, (language.code, word), result)
+        return result
+
+    async def _fuzzy(self, word: str, language: Language, target: str) -> Suggestions:
         if len(word) < MIN_FUZZY_LENGTH:
             return Suggestions()
         data = await self._query(
