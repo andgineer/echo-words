@@ -1507,8 +1507,7 @@ The answer stays one request: the visible article first, the card last. Splittin
 two short requests sent at the same time — one asking only for the card, the other only
 for the explanation — was measured and made the cards worse.
 
-Measured on the free pool with the standalone script
-`experiments/two_requests_poc.py`: the twenty-three citation fixtures and the smoke
+Measured on the free pool: the twenty-three citation fixtures and the smoke
 tier's forty-three unit and text fixtures, 66 in all, each asked both ways at once. The
 baseline is the single-request answers already recorded
 for the citation-form measurement; the shipped prompt still hashed to them for all 66.
