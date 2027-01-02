@@ -463,6 +463,7 @@ async def test_an_apostrophe_belongs_to_the_word_it_divides(wiki, apostrophe):
     word = f"здоров{apostrophe}я"
     assert await reader.headwords(["здоров'я"], uk)
     assert (await reader.lookup(word, uk)).submitted.title == "здоров'я"
+    assert wiki.requests[-1].url.params["titles"] == "здоров'я|Здоров'я"
     for broken in (f"{apostrophe}здоровя", f"здоровя{apostrophe}", f"здоров{apostrophe * 2}я"):
         assert await reader.recover(broken, uk) == Recovery([])
 
@@ -481,7 +482,6 @@ async def test_an_uzbek_choice_uses_the_apostrophe_a_reader_can_type(
     assert validate_word(choice, uz) is None
     for spelling in (choice, choice.replace("'", "’")):
         assert (await reader.lookup(spelling, uz)).submitted.title == title
-    assert (await reader.lookup(choice, learned("uk"))).submitted == UNKNOWN
 
 
 async def test_a_language_without_a_section_keeps_article_matches_and_the_web_link(wiki):

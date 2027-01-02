@@ -42,8 +42,8 @@ _DEFINITIONS = {"n-g", "ng", "non-gloss", "non-gloss definition", "tcl"}
 _LINKS = {"l", "link", "ll"}
 # Names of people and places are not vocabulary.
 _NAMES = {"place", "surname", "given name"}
-# These boxes link a word's other alphabets, and may stand before the headword line.
-_ALPHABETS = ("{{az-variant|", "{{uz-variant|")
+# This box links an Uzbek word's other alphabets, and may stand before the headword line.
+_ALPHABETS = "{{uz-variant|"
 # Words in their own right, defined through another word. Every other definition of this
 # shape names an inflection, an error or an outdated spelling.
 _RELATED = {

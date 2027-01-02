@@ -596,16 +596,18 @@ Uzbek writes the letters `oʻ` and `gʻ` and a separate mark `ʼ`. The reader's
 input takes only an ordinary apostrophe, so suggestions are offered with one
 and checked against the Wiktionary title that has the proper signs.
 
-Each file is pinned and verified before use, and is downloaded at startup and when a language is added, with three
-retries over about an hour. The dictionaries keep
+Each file is pinned and verified before use, and is downloaded at startup and
+when a language is added, with three retries over about an hour. The
+dictionaries keep
 [their own licences](../docs/src/en/configuration.md#spelling-dictionaries),
 several of them the GPL, and are never part of the app or its repository.
 
-**Public sample, 2 January 2027.** The held-out typos
-and the short words were chosen before any result was seen. The former are three each in French, Spanish, Italian, Polish,
-Dutch, Ukrainian, Russian, Turkish, Czech, Hungarian and Portuguese, and four
-in Swedish. The 42 typos in six languages helped to choose their
-dictionaries; the 24 beside them were chosen before any result was seen.
+**Public sample, 2 January 2027.** The held-out typos and the short words were
+chosen before any result was seen. The former are three each in French,
+Spanish, Italian, Polish, Dutch, Ukrainian, Russian, Turkish, Czech, Hungarian
+and Portuguese, and four in Swedish. The 42 typos in six languages helped to
+choose their dictionaries; the 24 beside them were chosen before any result
+was seen.
 
 | Typos | Intended word in the first three, without Hunspell | With Hunspell | Offered as a headword, without | With |
 | --- | --- | --- | --- | --- |
@@ -616,12 +618,15 @@ dictionaries; the 24 beside them were chosen before any result was seen.
 | 24 held out in the same six languages | 16 | 20 | 15 | 22 |
 
 One intended word left the first three: Finnish `kauppa` for `kaupa`, which
-is still offered further down. `kucha` for `kuća`, Turkish `supriz`
-for `sürpriz` and Uzbek `kitb` for `kitob` are still missed. Short words that lack only an accent fail
-most often: `nino`, `nar`, `sut` and `gun` do not lead to `niño`, `när`, `süt`
-and `gün`, nor Tajik `руз`, `хаво` and `дуст` to `рӯз`, `ҳаво` and `дӯст`. Eleven of twelve short inventions, such as `vrop`, now offer
-unrelated real words. Twelve complete lookups took 0.49–1.76 seconds,
-median 1.12. Hunspell took 0.06–0.40 of that, alongside the other requests.
+is still offered further down. Among the words still never offered are `kuća`
+for `kucha`, Turkish `sürpriz` for `supriz`, Uzbek `kitob` for `kitb`, Finnish
+`syödä` for `syoda`, Kazakh `достық` for `достк` and Tajik `ҷавон` for `чавон`.
+Short words that lack only an accent fail most often: `nino`, `nar`, `sut` and
+`gun` do not lead to `niño`, `när`, `süt` and `gün`, nor Tajik `руз`, `хаво`
+and `дуст` to `рӯз`, `ҳаво` and `дӯст`. Eleven of twelve short inventions, such
+as `vrop`, now offer unrelated real words. Twelve complete lookups took
+0.49–1.76 seconds, median 1.12. Hunspell took 0.06–0.40 of that, alongside the
+other requests.
 
 ### Matches in published text after a refusal
 
