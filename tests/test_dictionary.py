@@ -5,6 +5,7 @@ import unicodedata
 from dataclasses import replace
 from email.utils import formatdate
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 from urllib.parse import parse_qs, urlsplit
 
@@ -1451,3 +1452,107 @@ async def test_text_search_limits_fail_open_to_the_web_link(languages, wikipedia
     assert (len(wikipedia.requests) == requests) == (
         failure.status_code == 429 or b"maxlag" in failure.content
     )
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    now = SimpleNamespace(seconds=1000.0)
+    monkeypatch.setattr(
+        "echo_words.dictionary.time", SimpleNamespace(monotonic=lambda: now.seconds)
+    )
+    return now
+
+
+async def busy(request):
+    return httpx.Response(429, headers={"Retry-After": "30"})
+
+
+async def lagged(request):
+    return httpx.Response(200, json={"error": {"code": "maxlag"}})
+
+
+def asked(wiki, host):
+    return sum(request.url.host == host for request in wiki.requests)
+
+
+async def test_busy_wiktionary_is_left_alone_while_wikipedia_still_answers(
+    languages, wikipedia, clock
+):
+    wikipedia.reply = busy
+    reader = Dictionary()
+    de = languages["de"]
+    for word in ("Faust", "Strase"):
+        result = await reader.recover(word, de)
+        assert not result.choices
+        assert {match.word for match in result.matches} == {"Faust", "Fausts", "Faustner"}
+    clock.seconds += 29
+    assert not (await reader.recover("Faust", de)).choices
+    assert asked(wikipedia, "en.wiktionary.org") == 1
+
+    wikipedia.reply = None
+    clock.seconds += 2
+    assert (await reader.recover("Faust", de)).choices == ["Faustkampf"]
+
+
+@pytest.mark.parametrize(("reply", "pause"), [(busy, 30), (lagged, 5)])
+async def test_busy_wikipedia_is_left_alone_while_dictionary_choices_still_arrive(
+    languages, wikipedia, clock, reply, pause
+):
+    answer = wikipedia.text
+    wikipedia.text = reply
+    reader = Dictionary()
+    de = languages["de"]
+    first = await reader.recover("Strase", de)
+    assert first.choices == ["Straße", "Strafe", "Strand"]
+    second = await reader.recover("vieleicht", de)
+    assert second.choices == ["vielleicht"]
+    assert not first.matches and not second.matches
+    assert asked(wikipedia, "de.wikipedia.org") == 1
+
+    wikipedia.text = answer
+    clock.seconds += pause + 1
+    assert (await reader.recover("vieleicht", de)).matches
+    assert asked(wikipedia, "de.wikipedia.org") == 2
+
+
+async def test_busy_serbian_wikipedia_does_not_silence_the_croatian_one(
+    languages, wikipedia, clock
+):
+    answer = wikipedia.text
+
+    async def serbian_busy(request):
+        reply = busy if request.url.host == "sr.wikipedia.org" else answer
+        return await reply(request)
+
+    wikipedia.text = serbian_busy
+    reader = Dictionary()
+    sr = languages["sr"]
+    for word in ("priaratska", "prioratska"):
+        result = await reader.recover(word, sr)
+        assert {match.edition for match in result.matches} == {"hr"}
+    assert asked(wikipedia, "sr.wikipedia.org") == 1
+    assert asked(wikipedia, "hr.wikipedia.org") == 2
+
+    wikipedia.text = answer
+    clock.seconds += 31
+    result = await reader.recover("prioratska", sr)
+    assert {match.edition for match in result.matches} == {"hr", "sr"}
+    assert asked(wikipedia, "hr.wikipedia.org") == 2
+
+
+async def test_busy_serbian_wiktionary_leaves_the_english_one_and_is_retried(
+    languages, wiki, titles, clock
+):
+    titles["sr"]["podrska"][-1] = "звиждовка"
+    wiki.serbian_reply = busy
+    reader = Dictionary()
+    sr = languages["sr"]
+    assert await reader.choices("podrska", sr) == Suggestions(("podrška",))
+    assert (await reader.recover("Wähl", languages["de"])).choices == ["wählen"]
+    requests = asked(wiki, "sr.wiktionary.org")
+    assert await reader.choices("podrska", sr) == Suggestions()
+    assert asked(wiki, "sr.wiktionary.org") == requests
+
+    wiki.serbian_reply = None
+    clock.seconds += 31
+    assert await reader.choices("podrska", sr) == Suggestions(("podrška", "zviždovka"))

@@ -171,6 +171,12 @@ def _prefix_titles(data: dict) -> list[str]:
     return [r["title"] for r in results if r["ns"] == 0 and isinstance(r["title"], str)]
 
 
+def _endpoint(wiki: str, params: dict[str, str]) -> str:
+    if params.get("list") == "search":
+        return WIKIPEDIA_URL.format(lang=wiki)
+    return WIKTIONARY_URL.format(wiki=wiki)
+
+
 def _retry_delay(header: str) -> float:
     if header.isdecimal():
         return float(header)
@@ -184,7 +190,7 @@ class Dictionary:
     def __init__(self, budget: float = BUDGET_SECONDS) -> None:
         self._budget = budget
         self._slots = asyncio.Semaphore(CONCURRENCY)
-        self._resume = 0.0
+        self._resume: dict[str, float] = {}
         self._known: OrderedDict[_Key, Evidence] = OrderedDict()
         self._pending: dict[_Key, _Pending[Evidence | None]] = {}
         self._choices: OrderedDict[_Key, Suggestions] = OrderedDict()
@@ -379,28 +385,26 @@ class Dictionary:
                 checked[missing[spelling]] = Headword("sr", evidence.title, evidence.revision)
         return checked
 
-    def _backoff(self, header: str) -> None:
-        self._resume = max(self._resume, time.monotonic() + _retry_delay(str(header)))
+    def _backoff(self, url: str, header: str) -> None:
+        resume = time.monotonic() + _retry_delay(str(header))
+        self._resume[url] = max(self._resume.get(url, 0.0), resume)
 
     async def _request(self, titles: list[str]) -> dict:
         return await self._query(UNIVERSAL_WIKI, _revisions(titles))
 
     async def _query(self, wiki: str, params: dict[str, str]) -> dict:
+        url = _endpoint(wiki, params)
         async with self._slots:
-            if self._resume > time.monotonic():
+            if self._resume.get(url, 0.0) > time.monotonic():
                 raise ValueError("dictionary backoff")
             data = await self._get(wiki, params)
             if "error" in data:
-                self._backoff(data["error"].get("retry-after", ""))
+                self._backoff(url, data["error"].get("retry-after", ""))
                 raise ValueError("dictionary unavailable")
             return data
 
     async def _get(self, wiki: str, params: dict[str, str]) -> dict:
-        url = (
-            WIKIPEDIA_URL.format(lang=wiki)
-            if params.get("list") == "search"
-            else WIKTIONARY_URL.format(wiki=wiki)
-        )
+        url = _endpoint(wiki, params)
         params.update(action="query", format="json", formatversion="2", maxlag="5")
         headers = {"User-Agent": USER_AGENT, "Accept-Encoding": "identity"}
         async with (
@@ -408,7 +412,7 @@ class Dictionary:
             client.stream("GET", url, params=params) as r,
         ):
             if "Retry-After" in r.headers or r.status_code in {429, 503}:
-                self._backoff(r.headers.get("Retry-After", ""))
+                self._backoff(url, r.headers.get("Retry-After", ""))
             r.raise_for_status()
             if r.headers.get("Content-Encoding", "identity") != "identity":
                 raise ValueError("unexpected compression")

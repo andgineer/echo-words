@@ -521,7 +521,9 @@ five-letter minimum for fuzzy search. Never generate candidate words
 from spelling rules. English and German each use their own edition.
 Serbian uses the Serbian edition and the Croatian edition in parallel,
 with script conversion where possible. Allow two more seconds in total.
-A slow or unavailable edition leaves any other results usable.
+A slow or unavailable edition leaves any other results usable. When a
+server reports that it is busy, leave that one alone for as long as it asks
+and keep using every other edition of both Wiktionary and Wikipedia.
 
 Read only highlighted alphabetic words from up to ten articles per edition.
 Combine these with the checked fuzzy dictionary titles. Compare in the
