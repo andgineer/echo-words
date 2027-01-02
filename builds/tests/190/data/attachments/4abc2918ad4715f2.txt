@@ -1,0 +1,2 @@
+INFO echo_words.backend: the paid model gpt-mini: first token after never, ended after 0.0 s
+WARNING echo_words.backend: no answer for en after 0.0 s from the paid model gpt-mini (trace 105050545fd7449b9c1517a860d717f8-detail): the paid model 'gpt-mini' failed (LLMTimeoutError: the paid model is down)

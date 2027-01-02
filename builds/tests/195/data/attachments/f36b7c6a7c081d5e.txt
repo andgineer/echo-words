@@ -1,0 +1,1 @@
+WARNING  echo_words.completion:completion.py:82 no answer for sr after 0.0 s from the pool model unnamed (trace 33424df575b0481e8673670e46675a74-reverse): the pool missed the answer budget (NoLLMAvailableError: pool exhausted)

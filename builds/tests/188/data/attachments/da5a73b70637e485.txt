@@ -1,0 +1,2 @@
+INFO echo_words.backend: the paid model gpt-fast: first token after 0.0 s, ended after 0.0 s
+WARNING echo_words.answer_parser: no answer block for en/'bookshelfy': the answer never wrote the delimiter

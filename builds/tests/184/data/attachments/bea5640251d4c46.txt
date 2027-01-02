@@ -1,0 +1,1 @@
+INFO     echo_words.backend:backend.py:132 the answer from pool-model for en stands unrated (trace dbacdce5c6c3497e9ce799d88b9cd997): the record was never acknowledged

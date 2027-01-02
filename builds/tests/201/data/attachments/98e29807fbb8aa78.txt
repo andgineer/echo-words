@@ -1,0 +1,1 @@
+WARNING  echo_words.speller:speller.py:74 could not prepare the spelling dictionary en: FileExistsError: [Errno 17] File exists: '/tmp/pytest-of-runner/pytest-0/test_the_app_starts_and_stops_2/data/spelling'

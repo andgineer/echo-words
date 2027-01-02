@@ -1,0 +1,1 @@
+INFO     echo_words.pool_step:pool_step.py:86 the answer from pool-model for en stands unrated (trace beb98beb91a348e89636b624557374b7): the record was never acknowledged

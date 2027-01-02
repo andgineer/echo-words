@@ -1,0 +1,19 @@
+WARNING  llmbroker.broker:presets.py:169 preset freetier: nothing cached and nothing is fetched automatically — falling back to the bundled copy, frozen at this llmbroker release
+WARNING  llmbroker.broker:presets.py:169 preset paid-catalog: nothing cached and nothing is fetched automatically — falling back to the bundled copy, frozen at this llmbroker release
+WARNING  llmbroker.broker:presets.py:169 preset paid-catalog: nothing cached and nothing is fetched automatically — falling back to the bundled copy, frozen at this llmbroker release
+ERROR    llmbroker.broker:catalog.py:387 pool degraded, no failover left: 1 of 3 providers usable — no key for GROQ_API_KEY, GEMINI_API_KEY
+ERROR    llmbroker.broker:router.py:743 llmbroker: store.record failed
+Traceback (most recent call last):
+  File "/home/runner/work/echo-words/echo-words/.venv/lib/python3.13/site-packages/llmbroker/broker/router.py", line 740, in _log_call
+    await self._store.record(call)
+  File "/home/runner/work/echo-words/echo-words/tests/test_llmbroker_contract.py", line 772, in refuse
+    raise OSError("no space left on device")
+OSError: no space left on device
+ERROR    llmbroker.broker:router.py:743 llmbroker: store.record failed
+Traceback (most recent call last):
+  File "/home/runner/work/echo-words/echo-words/.venv/lib/python3.13/site-packages/llmbroker/broker/router.py", line 740, in _log_call
+    await self._store.record(call)
+  File "/home/runner/work/echo-words/echo-words/tests/test_llmbroker_contract.py", line 772, in refuse
+    raise OSError("no space left on device")
+OSError: no space left on device
+INFO     echo_words.backend:backend.py:138 the answer from openrouter-nemotron-3.5-super-vl for sr stands unrated (trace none): the store never acknowledged the record of call_id='021290e9-84be-491d-bb5b-38e4f7df17d6', so a rating could name a call the journal does not hold — the answer itself is unaffected

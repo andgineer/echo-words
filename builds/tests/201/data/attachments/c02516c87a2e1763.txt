@@ -1,0 +1,1 @@
+Skipped the frontend tests: /tmp/pytest-of-runner/pytest-0/test_the_suite_without_the_fro0/webapp/node_modules is missing (inv build-static installs it).

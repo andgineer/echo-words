@@ -1,0 +1,2 @@
+INFO echo_words.downloads: downloading configured.onnx
+INFO echo_words.downloads: downloading configured.onnx.json

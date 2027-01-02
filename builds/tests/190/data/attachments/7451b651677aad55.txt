@@ -1,0 +1,5 @@
+INFO     echo_words.backend:backend.py:521 the paid model gpt-mini: first token after never, ended after 0.0 s
+WARNING  echo_words.backend:backend.py:167 no answer for en after 0.0 s from the paid model gpt-mini (trace b28842909d114d468be324295f7750e9-detail): the paid model is down
+INFO     echo_words.backend:backend.py:521 the paid model gpt-fast: first token after never, ended after 0.0 s
+WARNING  echo_words.backend:backend.py:167 no answer for en after 0.0 s from the paid model gpt-fast (trace b28842909d114d468be324295f7750e9): the paid model is down
+WARNING  echo_words.backend:backend.py:167 no answer for en after 0.0 s from the pool model unnamed (trace d6e91ffbd2cf406fb12a8daaa3506a19): down

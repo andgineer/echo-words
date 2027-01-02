@@ -1,0 +1,8 @@
+ERROR    echo_words.lexicon:lexicon.py:236 reference lookup failed for en/'bookshelfy'
+Traceback (most recent call last):
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/lexicon.py", line 231, in absent_from_references
+    if await dictionary(wording, language) is not False:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/echo-words/echo-words/tests/test_lexicon.py", line 571, in broken
+    raise RuntimeError("reference boundary broke")
+RuntimeError: reference boundary broke

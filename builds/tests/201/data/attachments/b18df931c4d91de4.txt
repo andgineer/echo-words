@@ -1,0 +1,6 @@
+INFO echo_words.downloads: downloading first.onnx
+INFO echo_words.downloads: downloading first.onnx.json
+INFO echo_words.downloads: downloading second.onnx
+INFO echo_words.downloads: downloading second.onnx.json
+INFO echo_words.downloads: downloading third.onnx
+INFO echo_words.downloads: downloading third.onnx.json

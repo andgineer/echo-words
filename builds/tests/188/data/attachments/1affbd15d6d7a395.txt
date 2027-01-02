@@ -1,0 +1,1 @@
+INFO echo_words.backend: the answer from openrouter-nemotron-3.5-super-vl for sr stands unrated (trace none): the store never acknowledged the record of call_id='021290e9-84be-491d-bb5b-38e4f7df17d6', so a rating could name a call the journal does not hold — the answer itself is unaffected

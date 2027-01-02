@@ -1,0 +1,3 @@
+INFO     echo_words.paid_step:paid_step.py:63 the paid model gpt-fast: first token after never, ended after 0.0 s
+WARNING  echo_words.completion:completion.py:82 no answer for en after 0.0 s from the paid model gpt-fast (trace 01871052bb524a72ad90bf7c62803764-reverse-paid): the paid model 'gpt-fast' failed (InvalidProviderResponseError: the provider returned no text)
+INFO     echo_words.reverse_lookup:reverse_lookup.py:68 the pool answer from groq-gpt-oss-120b stands for the reverse lookup for en: the paid model gave none

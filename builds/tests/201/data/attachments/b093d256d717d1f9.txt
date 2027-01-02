@@ -1,0 +1,4 @@
+INFO echo_words.downloads: downloading en.aff
+WARNING echo_words.speller: could not prepare the spelling dictionary en: ValueError: checksum mismatch for en.aff
+INFO echo_words.downloads: downloading en.aff
+INFO echo_words.downloads: downloading en.aff

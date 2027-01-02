@@ -1,0 +1,2 @@
+INFO     echo_words.backend:backend.py:521 the paid model gpt-fast: first token after 0.0 s, ended after 0.0 s
+WARNING  echo_words.prompt:prompt.py:857 no answer block for en/'bookshelfy': the answer never wrote the delimiter

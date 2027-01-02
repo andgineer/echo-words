@@ -1,0 +1,11 @@
+ERROR echo_words.backend: rating the answer from openrouter-nemotron-3.5-super-vl for sr failed (trace none); the answer stands
+Traceback (most recent call last):
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/backend.py", line 133, in record_quality
+    await self._pool.record_quality(score)
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/llm_backend.py", line 96, in record_quality
+    await self._handle.record_quality(score)
+  File "/home/runner/work/echo-words/echo-words/.venv/lib/python3.13/site-packages/llmbroker/broker/result.py", line 104, in record_quality
+    await self._store.record_quality(receipt.call_id, score, scope=self._scope)
+  File "/home/runner/work/echo-words/echo-words/tests/test_llmbroker_contract.py", line 772, in refuse
+    raise OSError("no space left on device")
+OSError: no space left on device

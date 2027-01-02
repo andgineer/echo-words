@@ -1,0 +1,5 @@
+INFO echo_words.paid_step: the paid model gpt-mini: first token after never, ended after 0.0 s
+WARNING echo_words.completion: no answer for en after 0.0 s from the paid model gpt-mini (trace 470cb057085947b79ce8f85e8ee99cdb-detail): the paid model is down
+INFO echo_words.paid_step: the paid model gpt-fast: first token after never, ended after 0.0 s
+WARNING echo_words.completion: no answer for en after 0.0 s from the paid model gpt-fast (trace 470cb057085947b79ce8f85e8ee99cdb): the paid model is down
+WARNING echo_words.completion: no answer for en after 0.0 s from the pool model unnamed (trace b90deb55801c44b998a8b3437eeb2036): down

@@ -1,0 +1,4 @@
+INFO echo_words.downloads: downloading sr.aff
+INFO echo_words.downloads: downloading sr.dic
+INFO echo_words.downloads: downloading sr-Latn.aff
+INFO echo_words.downloads: downloading sr-Latn.dic

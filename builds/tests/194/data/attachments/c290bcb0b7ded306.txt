@@ -1,0 +1,50 @@
+ERROR echo_words.pipeline: word processing failed unexpectedly
+Traceback (most recent call last):
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/pipeline.py", line 249, in _work
+    await self._answering.run(job)
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/answering.py", line 124, in run
+    step = await self._reverse(step)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/answering.py", line 131, in _reverse
+    route = await self._router.reverse(job, entry, bought=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/language_route.py", line 60, in reverse
+    answer = await self._reverse_lookup.answer(job, bought=bought)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/reverse_lookup.py", line 41, in answer
+    answer, pool = await self._pool_answer(self._cascade, job, prompt, bought=bought)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/reverse_lookup.py", line 105, in _pool_answer
+    async for delta in pool:
+        parts.append(delta)
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/completion.py", line 75, in _recorded
+    async for delta in answer:
+        yield delta
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/completion.py", line 116, in _answer
+    async for delta in pool:
+        yield delta
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/pool_step.py", line 45, in deltas
+    async with self._open() as stream:
+               ~~~~~~~~~~^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/pool_step.py", line 108, in _open
+    stream = open_pool_stream(
+        self._broker,
+    ...<3 lines>...
+        trace_id=self._request.trace_id,
+    )
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/llm_backend.py", line 129, in open_pool_stream
+    broker.stream(
+    ~~~~~~~~~~~~~^
+        prompt,
+        ^^^^^^^
+    ...<3 lines>...
+        fastest_of=POOL_FASTEST_OF,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ),
+    ^
+  File "/home/runner/work/echo-words/echo-words/tests/fakes.py", line 292, in stream
+    raise AssertionError("the pool was asked for one stream more than the test prepared")
+AssertionError: the pool was asked for one stream more than the test prepared

@@ -1,0 +1,5 @@
+INFO     echo_words.backend:backend.py:426 the paid model takes over for de: the pool answer from pool-model is a declared misspelling
+INFO     echo_words.backend:backend.py:521 the paid model gpt-fast: first token after 0.0 s, ended after 0.0 s
+WARNING  echo_words.answer_parser:answer_parser.py:299 no answer block for de/'Schlussel': the answer never wrote the delimiter
+INFO     echo_words.backend:backend.py:354 the paid answer from gpt-fast for de is unusable too; the pool answer stands
+INFO     echo_words.backend:backend.py:521 the paid model gpt-mini: first token after 0.0 s, ended after 0.0 s

@@ -1,0 +1,2 @@
+WARNING  echo_words.model_call:model_call.py:80 LLM answer exceeded the 16000-character complete-answer bound
+INFO     echo_words.pool_step:pool_step.py:51 the pool stream from free-slow was replaced by a complete answer from free-flash

@@ -1,0 +1,3 @@
+INFO echo_words.backend: the answer from pool-model for en stands unrated (trace none): the record was never acknowledged
+INFO echo_words.backend: the pool answer from pool-model is unusable for en; free-flash answers the same call instead
+INFO echo_words.backend: the answer from free-flash for en stands unrated (trace none): the record was never acknowledged

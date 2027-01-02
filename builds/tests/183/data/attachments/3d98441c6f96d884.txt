@@ -1,0 +1,34 @@
+ERROR    echo_words.backend:backend.py:140 rating the answer from free-flash for en failed (trace none); the answer stands
+Traceback (most recent call last):
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/backend.py", line 127, in record_quality
+    await self._pool.record_quality(score)
+  File "/home/runner/work/echo-words/echo-words/tests/fakes.py", line 100, in record_quality
+    await self._handle.record_quality(score)
+  File "/home/runner/work/echo-words/echo-words/tests/fakes.py", line 83, in record_quality
+    raise self.rating_error
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/backend.py", line 127, in record_quality
+    await self._pool.record_quality(score)
+  File "/home/runner/work/echo-words/echo-words/tests/fakes.py", line 100, in record_quality
+    await self._handle.record_quality(score)
+  File "/home/runner/work/echo-words/echo-words/tests/fakes.py", line 83, in record_quality
+    raise self.rating_error
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/backend.py", line 127, in record_quality
+    await self._pool.record_quality(score)
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/llm_backend.py", line 96, in record_quality
+    await self._handle.record_quality(score)
+  File "/home/runner/work/echo-words/echo-words/tests/fakes.py", line 83, in record_quality
+    raise self.rating_error
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/backend.py", line 127, in record_quality
+    await self._pool.record_quality(score)
+  File "/home/runner/work/echo-words/echo-words/tests/fakes.py", line 100, in record_quality
+    await self._handle.record_quality(score)
+  File "/home/runner/work/echo-words/echo-words/tests/fakes.py", line 83, in record_quality
+    raise self.rating_error
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/backend.py", line 127, in record_quality
+    await self._pool.record_quality(score)
+  File "/home/runner/work/echo-words/echo-words/src/echo_words/llm_backend.py", line 96, in record_quality
+    await self._handle.record_quality(score)
+  File "/home/runner/work/echo-words/echo-words/tests/fakes.py", line 83, in record_quality
+    raise self.rating_error
+OSError: disk full
+INFO     echo_words.backend:backend.py:400 the pool answer from free-flash stands for en — the payload cannot be read and the pool has no other answer; the card is left failed

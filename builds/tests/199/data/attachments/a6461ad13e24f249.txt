@@ -1,0 +1,3 @@
+INFO     echo_words.completion:completion.py:148 the paid model takes over for en: the pool missed the answer budget (NoLLMAvailableError: pool exhausted)
+INFO     echo_words.paid_step:paid_step.py:63 the paid model gpt-fast: first token after never, ended after 0.0 s
+WARNING  echo_words.completion:completion.py:82 no answer for en after 0.0 s from the paid model gpt-fast (trace 16b007679e264c479dc082b79954b3f2-reverse): the paid model 'gpt-fast' failed (InvalidProviderResponseError: the provider returned no text)

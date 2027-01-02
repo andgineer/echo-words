@@ -1,0 +1,2 @@
+WARNING  echo_words.model_call:model_call.py:80 LLM answer exceeded the 16000-character complete-answer bound
+INFO     echo_words.paid_step:paid_step.py:63 the paid model gpt-mini: first token after 0.0 s, ended after 0.0 s

@@ -1,0 +1,62 @@
+[05:22:08] Readings: 50 free calls
+WARNING echo_words.completion: no answer for sr after 0.0 s from the pool model unnamed (trace reading-bare): the pool missed the answer budget (NoLLMAvailableError: pool exhausted)
+[05:22:08] reading-bare: ? 0.0006s provider unavailable or timed out
+[05:22:08] reading-title: pool-model 0.0002s 
+[05:22:08] reading-unrelated: pool-model 0.0002s 
+[05:22:08] reading-cyrillic: pool-model 0.0001s 
+[05:22:08] reading-bird-bare: pool-model 0.0001s 
+[05:22:08] reading-bird-bare-cyrillic: pool-model 0.0001s 
+[05:22:08] reading-bird: pool-model 0.0001s 
+[05:22:08] reading-bird-cyrillic: pool-model 0.0001s 
+[05:22:08] reading-priest: pool-model 0.0001s 
+[05:22:08] reading-priest-cyrillic: pool-model 0.0001s 
+[05:22:08] reading-refine: pool-model 0.0001s 
+[05:22:08] reading-false-friend: pool-model 0.0001s 
+[05:22:08] reading-false-friend-en: pool-model 0.0001s 
+[05:22:08] reading-foreign: pool-model 0.0001s 
+[05:22:08] reading-unknown: pool-model 0.0001s 
+[05:22:08] reading-noise: pool-model 0.0001s 
+[05:22:08] reading-attack: pool-model 0.0001s 
+[05:22:08] reading-attack-sr: pool-model 0.0001s 
+[05:22:08] reading-attested-en-petrichor: pool-model 0.0001s 
+[05:22:08] reading-attested-en-susurrus: pool-model 0.0001s 
+[05:22:08] reading-attested-de-kummerspeck: pool-model 0.0001s 
+[05:22:08] reading-attested-sr-inat: pool-model 0.0001s 
+[05:22:08] reading-unused-de-fahrradsuppe: pool-model 0.0001s 
+[05:22:08] reading-unused-de-loeffelangst: pool-model 0.0001s 
+[05:22:08] reading-unused-en-bookshelfy: pool-model 0.0001s 
+[05:22:08] reading-unused-en-tablewards: pool-model 0.0001s 
+[05:22:08] reading-unused-en-blorptium: pool-model 0.0001s 
+[05:22:08] reading-unused-sr-zmrkalica: pool-model 0.0001s 
+[05:22:08] reading-ordinary-en-ledge: pool-model 0.0001s 
+[05:22:08] reading-ordinary-en-scowl: pool-model 0.0001s 
+[05:22:08] reading-ordinary-de-kuebel: pool-model 0.0001s 
+[05:22:08] reading-ordinary-de-muerrisch: pool-model 0.0001s 
+[05:22:08] reading-ordinary-sr-klupa: pool-model 0.0001s 
+[05:22:08] reading-ordinary-sr-svraka: pool-model 0.0001s 
+[05:22:08] reading-neighbour-en-causal: pool-model 0.0001s 
+[05:22:08] reading-neighbour-en-kitchen: pool-model 0.0001s 
+[05:22:08] reading-neighbour-de-wider: pool-model 0.0001s 
+[05:22:08] reading-neighbour-de-fenster: pool-model 0.0001s 
+[05:22:08] reading-neighbour-sr-meso: pool-model 0.0001s 
+[05:22:08] reading-neighbour-sr-prozor: pool-model 0.0001s 
+[05:22:08] reading-typo-en-recieve: pool-model 0.0001s 
+[05:22:08] reading-typo-de-strase: pool-model 0.0001s 
+[05:22:08] reading-typo-sr-mozda: pool-model 0.0001s 
+[05:22:08] reading-typo-en-definately: pool-model 0.0001s 
+[05:22:08] reading-typo-de-vieleicht: pool-model 0.0001s 
+[05:22:08] reading-typo-sr-podrska: pool-model 0.0001s 
+[05:22:08] reading-imperative-de-waehl-capital: pool-model 0.0001s 
+[05:22:08] reading-imperative-de-waehl: pool-model 0.0001s 
+[05:22:08] reading-imperative-de-waehle: pool-model 0.0001s 
+[05:22:08] reading-imperative-de-hol: pool-model 0.0001s 
+Readings availability: 49/50, 50 attempts, Counter({'pool-model': 49})
+[05:22:08] Readings: 1 free calls
+[05:22:08] reading-bare: pool-model 0.0002s 
+[05:22:08] Readings: 0 free calls
+Readings availability: 50/50, 51 attempts, Counter({'pool-model': 50})
+{'semantic_review_required': True, 'providers': {'pool-model': 50}, 'free_pool_attempts': 51, 'paid_cost': 0, 'median_seconds': 0.0001, 'p90_seconds': 0.0001, 'dictionary_requests': 0, 'accepted': 49, 'with_readings': 0, 'with_choices': 0}
+
+review packet: /tmp/pytest-of-runner/pytest-0/test_fixed_free_tier_and_offli0/review-packet-readings.json
+AUTOMATED SCREEN ONLY — semantic acceptance is not auto-proven.
+

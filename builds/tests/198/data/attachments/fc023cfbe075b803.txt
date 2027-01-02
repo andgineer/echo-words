@@ -1,0 +1,2 @@
+WARNING echo_words.completion: no answer for de after 0.0 s from the pool model pool-model (trace e3759e4cf2f24147a270af8f208a870d): the pool missed the answer budget (LLMTimeoutError: timed out); paid step unavailable: no paid model is configured
+WARNING echo_words.completion: no answer for de after 0.0 s from the pool model pool-model (trace b89f1df18cca4a1cb6d77f679a4c54f6): the pool missed the answer budget (LLMTimeoutError: timed out); paid step unavailable: no paid model is configured

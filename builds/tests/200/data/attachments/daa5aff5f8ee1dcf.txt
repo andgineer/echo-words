@@ -1,0 +1,3 @@
+WARNING  echo_words.speller:speller.py:74 could not prepare the spelling dictionary en: PermissionError: [Errno 13] Permission denied: '/tmp/pytest-of-runner/pytest-0/test_a_failed_download_leaves_2/spelling/.en.aff.dyluivoc'
+INFO     echo_words.downloads:downloads.py:26 downloading en.aff
+INFO     echo_words.downloads:downloads.py:26 downloading en.dic

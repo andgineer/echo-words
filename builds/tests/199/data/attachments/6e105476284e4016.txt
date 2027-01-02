@@ -1,0 +1,2 @@
+INFO echo_words.downloads: downloading az.aff
+INFO echo_words.downloads: downloading az.dic

@@ -1,0 +1,3 @@
+[18:52:00] click sources unavailable: click-de-combination, click-de-function, click-en-combination, click-en-function, click-sr-combination, click-sr-function
+[18:52:00] click sources unavailable: click-de-combination, click-de-function, click-en-combination, click-en-function, click-sr-combination, click-sr-function
+[18:52:00] click sources unavailable: click-de-combination, click-de-function, click-en-combination, click-en-function, click-sr-combination, click-sr-function

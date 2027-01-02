@@ -1,0 +1,1 @@
+WARNING echo_words.completion: no answer for sr after 0.0 s from the pool model unnamed (trace 07d63774c1854789a55662fadbc63ffb-reverse): the pool missed the answer budget (NoLLMAvailableError: pool exhausted)

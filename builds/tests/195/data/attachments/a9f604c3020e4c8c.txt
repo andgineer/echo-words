@@ -1,0 +1,2 @@
+WARNING  echo_words.lexicon:lexicon.py:117 wikipedia lookup failed for sr/'клупа': Client error '429 Too Many Requests' for url 'https://sr.wikipedia.org/w/api.php?action=query&list=search&srsearch=%22%D0%BA%D0%BB%D1%83%D0%BF%D0%B0%22&srwhat=text&srlimit=3&format=json'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429

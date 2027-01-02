@@ -1,0 +1,1 @@
+WARNING  echo_words.anki_store:anki_store.py:245 Anki sync failed: temporary outage

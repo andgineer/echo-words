@@ -1,0 +1,2 @@
+INFO echo_words.pool_step: the pool stream from free-slow was replaced by a complete answer from free-flash
+INFO echo_words.pool_step: the answer from free-flash for en stands unrated (trace none): the record was never acknowledged

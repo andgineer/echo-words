@@ -1,0 +1,2 @@
+INFO     echo_words.downloads:downloads.py:26 downloading configured.onnx
+INFO     echo_words.downloads:downloads.py:26 downloading configured.onnx.json

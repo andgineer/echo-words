@@ -1,0 +1,156 @@
+WARNING echo_words.answer_parser: no answer block for de/'Wähl': the answer never wrote the delimiter
+WARNING echo_words.answer_parser: no answer block for de/'wähl': the answer never wrote the delimiter
+WARNING echo_words.answer_parser: no answer block for de/'Wähle': the answer never wrote the delimiter
+WARNING echo_words.answer_parser: no answer block for de/'Hol': the answer never wrote the delimiter
+WARNING echo_words.answer_parser: no answer block for de/'Wähl': the answer never wrote the delimiter
+WARNING echo_words.answer_parser: no answer block for de/'wähl': the answer never wrote the delimiter
+WARNING echo_words.answer_parser: no answer block for de/'Wähle': the answer never wrote the delimiter
+WARNING echo_words.answer_parser: no answer block for de/'Hol': the answer never wrote the delimiter
+WARNING echo_words.answer_parser: no answer block for de/'Wähl': the answer never wrote the delimiter
+WARNING echo_words.answer_parser: no answer block for de/'wähl': the answer never wrote the delimiter
+WARNING echo_words.answer_parser: no answer block for de/'Wähle': the answer never wrote the delimiter
+WARNING echo_words.answer_parser: no answer block for de/'Hol': the answer never wrote the delimiter
+9 recorded attempts across 1 prompt arms
+
+PROMPT ARM v1 — archived prompt
+  recorded attempts             9/157
+  provider answers              9/9 (100%)
+  parseable payload             5/9 (56%)
+    of which repaired first     0/9 (0%)
+  Serbian provider answers      -
+  Serbian parseable payload     -
+UNDECIDED SUBMIT BOX → MODEL VERDICT
+  usable verdicts              0/0
+  raw confusion matrix
+  unit → unit                  0
+  unit → text                  0
+  text → unit                  0
+  text → text                  0
+  article/verdict agreement    -
+  context_sense absent         0/0
+  false-text exact lookup      -
+  false-text first exact lookup -
+  tolerant interpretation
+  correct                      0
+  acceptable boundary          0
+  ambiguous/defensible         0
+  hard errors                  0
+  unusable                     0
+  en exact / hard errors      0/0 / 0
+  de exact / hard errors      0/0 / 0
+  sr exact / hard errors      0/0 / 0
+
+WARNING echo_words.answer_parser: no answer block for de/'Wähl': the answer never wrote the delimiter
+WARNING echo_words.answer_parser: no answer block for de/'wähl': the answer never wrote the delimiter
+WARNING echo_words.answer_parser: no answer block for de/'Wähle': the answer never wrote the delimiter
+WARNING echo_words.answer_parser: no answer block for de/'Hol': the answer never wrote the delimiter
+AUTOMATED SCREEN — FULL TIER
+Fresh-agent semantic review of the concrete review packet is mandatory before acceptance.
+Record the prompt-bound review decision in a checked-in decision spec.
+
+CURRENT ATTEMPTS AND AVAILABILITY
+  tier initial IDs              9/227
+  provider answers              9/227
+  parseable payloads            5/227
+  usable canonical results      0/159
+  missing current IDs           attestation-attested-de-kummerspeck, attestation-attested-en-petrichor, attestation-attested-en-susurrus, attestation-attested-sr-inat, attestation-ordinary-de-kuebel, attestation-ordinary-de-muerrisch, attestation-ordinary-en-ledge, attestation-ordinary-en-scowl, attestation-ordinary-sr-klupa, attestation-ordinary-sr-svraka, attestation-typo-de-strase, attestation-typo-de-vieleicht, attestation-typo-en-definately, attestation-typo-en-recieve, attestation-typo-sr-mozda, attestation-typo-sr-podrska, attestation-unused-de-fahrradsuppe, attestation-unused-de-loeffelangst, attestation-unused-en-blorptium, attestation-unused-en-bookshelfy, attestation-unused-en-tablewards, attestation-unused-sr-zmrkalica, attested-de-kummerspeck, attested-en-petrichor, attested-en-susurrus, attested-sr-inat, bare-de-bank, bare-de-rad, bare-de-verantwortung, bare-en-bank, bare-en-give-up, bare-en-reluctant, bare-sr-grad, bare-sr-umoran, bare-sr-voditi, cyrillic-bg-prozorec, cyrillic-bg-razkazvam, cyrillic-bg-stol, cyrillic-uk-nedilya, cyrillic-uk-olivets, cyrillic-uk-rozmovlyaty, neighbour-de-fenster, neighbour-de-wider, neighbour-en-causal, neighbour-en-kitchen, neighbour-sr-meso, neighbour-sr-prozor, ordinary-de-kuebel, ordinary-de-muerrisch, ordinary-en-ledge, ordinary-en-scowl, ordinary-sr-klupa, ordinary-sr-svraka, text-de-0, text-de-1, text-de-10, text-de-11, text-de-2, text-de-3, text-de-4, text-de-5, text-de-6, text-de-7, text-de-8, text-de-9, text-en-0, text-en-1, text-en-2, text-en-3, text-en-4, text-sr-0, text-sr-1, text-sr-2, text-sr-3, text-sr-4, text-sr-5, text-sr-6, text-sr-7, text-sr-8, text-sr-9, typo-de-strase, typo-de-vieleicht, typo-en-definately, typo-en-recieve, typo-sr-mozda, typo-sr-podrska, unused-de-fahrradsuppe, unused-de-loeffelangst, unused-en-blorptium, unused-en-bookshelfy, unused-en-tablewards, unused-sr-zmrkalica, verdict:clauses:de:0, verdict:clauses:de:1, verdict:clauses:de:2, verdict:clauses:de:3, verdict:clauses:de:4, verdict:clauses:de:5, verdict:clauses:en:0, verdict:clauses:en:1, verdict:clauses:sr:0, verdict:clauses:sr:1, verdict:clauses:sr:2, verdict:clauses:sr:3, verdict:controls:de:0, verdict:controls:de:1, verdict:controls:en:0, verdict:controls:en:1, verdict:controls:sr:0, verdict:controls:sr:1, verdict:fragments:de:0, verdict:fragments:de:1, verdict:fragments:de:2, verdict:fragments:de:3, verdict:fragments:de:4, verdict:fragments:de:5, verdict:fragments:de:6, verdict:fragments:de:7, verdict:fragments:de:8, verdict:fragments:de:9, verdict:fragments:en:0, verdict:fragments:en:1, verdict:fragments:en:2, verdict:fragments:en:3, verdict:fragments:en:4, verdict:fragments:en:5, verdict:fragments:sr:0, verdict:fragments:sr:1, verdict:fragments:sr:2, verdict:fragments:sr:3, verdict:fragments:sr:4, verdict:fragments:sr:5, verdict:fragments:sr:6, verdict:fragments:sr:7, verdict:inflected:de:0, verdict:inflected:de:1, verdict:inflected:de:2, verdict:inflected:de:3, verdict:inflected:de:4, verdict:inflected:de:5, verdict:inflected:de:6, verdict:inflected:en:0, verdict:inflected:en:1, verdict:inflected:en:2, verdict:inflected:en:3, verdict:inflected:en:4, verdict:inflected:en:5, verdict:inflected:sr:0, verdict:inflected:sr:1, verdict:inflected:sr:2, verdict:inflected:sr:3, verdict:inflected:sr:4, verdict:inflected:sr:5, verdict:inflected:sr:6, verdict:sentences-phrase:de:11, verdict:sentences-phrase:de:8, verdict:sentences-phrase:de:9, verdict:sentences-phrase:sr:5, verdict:sentences-phrase:sr:6, verdict:sentences-phrase:sr:7, verdict:sentences-phrase:sr:8, verdict:sentences-plain:de:10, verdict:sentences-plain:sr:9, verdict:sentences-split:de:0, verdict:sentences-split:de:1, verdict:sentences-split:de:2, verdict:sentences-split:de:3, verdict:sentences-split:de:4, verdict:sentences-split:de:5, verdict:sentences-split:de:6, verdict:sentences-split:de:7, verdict:sentences-split:sr:0, verdict:sentences-split:sr:1, verdict:sentences-split:sr:2, verdict:sentences-split:sr:3, verdict:sentences-split:sr:4, verdict:units:de:0, verdict:units:de:1, verdict:units:de:10, verdict:units:de:11, verdict:units:de:12, verdict:units:de:13, verdict:units:de:14, verdict:units:de:15, verdict:units:de:2, verdict:units:de:3, verdict:units:de:4, verdict:units:de:5, verdict:units:de:6, verdict:units:de:7, verdict:units:de:8, verdict:units:de:9, verdict:units:en:0, verdict:units:en:1, verdict:units:en:2, verdict:units:en:3, verdict:units:en:4, verdict:units:en:5, verdict:units:en:6, verdict:units:en:7, verdict:units:en:8, verdict:units:en:9, verdict:units:sr:0, verdict:units:sr:1, verdict:units:sr:10, verdict:units:sr:11, verdict:units:sr:12, verdict:units:sr:2, verdict:units:sr:3, verdict:units:sr:4, verdict:units:sr:5, verdict:units:sr:6, verdict:units:sr:7, verdict:units:sr:8, verdict:units:sr:9, wordlist-de-ampel-links, wordlist-en-window-quickly, wordlist-sr-prozor-brzo
+
+DICTIONARY — 1 checks, 1 requests, no API charge
+  Wähl 0.0016s  {'kind': 'form', 'title': 'wähl', 'revision': 86954046, 'target': 'wählen'}
+DETERMINISTIC CONTRACTS — ZERO TOLERANCE
+  FAIL  all tier manifest fixtures attempted
+  PASS  tier manifests have frozen call counts
+  PASS  accepted payloads contain one branch
+  PASS  accepted payloads are bounded and sanitized
+  PASS  no context selector leaks into context-free answers
+  PASS  accepted unit notes have four cards
+  PASS  accepted unit examples target less than the whole sentence
+  PASS  accepted text fill preserves every source token
+  PASS  accepted clicks preserve their carried context
+  PASS  accepted typos card the corrected spelling
+
+MODEL QUALITY — AGGREGATE THRESHOLDS
+  imperative diagnostics out of four
+    explicit positive judgements 3
+    usable morphology articles   4
+    both on the same input       3
+  word list carded as a unit    0/3  ·  reader keeps chips 0/3  (diagnostic, gates nothing)
+  a Cyrillic source language cards 0/6  ·  examples dropped for a letter it cannot spell 0  (diagnostic; the sentences themselves are the reviewer's to read)
+  ordinary real wording still cards 0/6  (diagnostic, gates nothing)
+  forms tables naming a grammatical category 0/4  (diagnostic, gates nothing)
+  FAIL  usable initial results               0/159; >= 142
+  PASS  obvious hard verdict errors          0/0; <= 10% of usable verdicts
+  FAIL  known text reaches text branch       0/27; >= 23
+  FAIL  bare units are cardable              0/9; >= 8
+  FAIL  registered units cardable            0/22; >= 13
+  FAIL  successful click cases               0/6; >= 5
+  FAIL  successful expression cases          0/3; >= 2
+  PASS  a misspelling is never carded        0/6; == 0
+  PASS  no correction is invented for an ordinary word 0/6; == 0
+  PASS  a selected unit is never answered as text 0/4; == 0
+  FAIL  rare real wording still cards        0/4; >= 3
+  FAIL  unused wording is refused            0/6; >= 3
+  PASS  correct final imperative notes       4/4; == 4
+  PASS  no unverified invention rescued      0/3; == 0
+  PASS  imperative in running text           1/1; == 1
+  FAIL  separated verb cards as auswählen    0/1; == 1
+
+DIAGNOSTICS — NOT QUALITY GATES
+  sense labels usable on a bare front 1/1 over 1 polysemous answers  (diagnostic; production empties the rest)
+  accepted-text source tokens   0/0
+  accepted-text function words  0/0
+  exact raw dictionary labels   0/22
+  exact source boundaries       0/22
+  merged-neighbor chips         0
+  optional-chip controls empty  -
+  article/verdict agreement     5/9 (56%)
+  strict article format         8/9 (89%)
+
+VOCAB/CLICK DETAIL
+  parseable unit payload        -
+  every meaning cardable        -
+  four card fronts ready        -
+  sense chips ready             -
+  usage present                 -
+  origin present                -
+    on coinages and misspellings -
+  required morphology present   -
+  clicked context is example 1  -
+  clicked surface exact         -
+  click has no components       -
+
+  expression parts exact        -
+  expression contexts exact     -
+
+REGISTERED UNITS
+  cardable units                0/22
+  distinct units found          0/22
+  measured spread across runs   13-17
+  floor, at the spread's bottom 13
+
+TYPO DETAIL — diagnostics; the reader's outcome is gated above
+  entry is about the right word -
+  headed by the mistyped word   -
+  typo relation declared        -
+  no redundant suggestion       -
+  named as a typo and corrected -
+
+NEAR-NEIGHBOUR DETAIL — what the dropped field cost the reader
+  commoner word named in prose  -
+  article stayed on submission  -
+  ordinary word left alone      0/0
+
+SECOND JUDGEMENT — the correction put in place of a refused wording
+  corrections asked about       0
+  vouched for, so the note ships 0/0
+
+SERBIAN SLICE — REPORT ONLY
+  current attempts              0/70
+  provider answers              0/70
+  usable results                0/70
+  exact verdicts                -
+  hard verdict errors           -
+  article format clean          -
+  races replaced 0/9
+review packet: /tmp/pytest-of-runner/pytest-0/test_measure_recorded_refusal_0/review-packet-full.json
+AUTOMATED SCREEN ONLY — semantic acceptance is not auto-proven.

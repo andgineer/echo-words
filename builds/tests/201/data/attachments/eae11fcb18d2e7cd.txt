@@ -1,0 +1,2 @@
+INFO     echo_words.downloads:downloads.py:26 downloading az.aff
+INFO     echo_words.downloads:downloads.py:26 downloading az.dic
