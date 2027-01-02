@@ -384,15 +384,45 @@ wrong gloss on a real word passes it untouched, and that class stays open.
 An independent check on English Wiktionary reads definitions in the selected
 language. The live refusal rule and the warning on a stored note do not use
 this check. Only an explicit German verb-form definition can establish a link
-to a lemma. A headword has its own definition. A spelling error may point to
-a correction, which needs evidence of its own. Conflicting definitions leave
-the choice open. A missing page, an unsupported reading or a failed request
-leaves the answer unknown.
+to a lemma. A spelling error may point to a correction, which needs evidence of
+its own. Conflicting links leave the choice open. A missing page, an
+unsupported reading or a failed request leaves the answer unknown.
+
+A headword has its own definition in the selected language, under any part of
+speech. Function words and proper nouns count alongside nouns and verbs. The
+dictionary must itself present the word as an entry of its own. These do not
+count:
+
+- A page that only describes an inflected form, such as `occurred`, `liebe` or
+  `mali`. A word that is also a form of another still counts: `bitte` and `weiß`
+  have meanings of their own.
+- A spelling recorded as an error, even where rare senses share its letters.
+  `grammer` is an error for `grammar` as well as a rare word for a grandmother.
+  A difference in case alone is no such objection, so `sie` counts beside `Sie`.
+- An obsolete or reformed spelling, and the Swiss `Strasse`, which is an error in
+  the German taught elsewhere.
+- A page that only names a person or a place.
+
+A word defined through another counts where it is a word in its own right: an
+alternative form (`stići`), a feminine (`Ärztin`), a British spelling (`colour`).
 
 The submitted spelling takes priority, with alternatives for initial case and
 the other Serbian script. Accents and ß remain distinct. Shared Serbo-Croatian
-definitions count where they apply to Serbian. The Macedonian definition of
-the same Cyrillic title provides no such evidence.
+definitions count where they apply to Serbian. A definition labelled only for
+Croatia, Bosnia or Montenegro does not, nor one labelled only Ijekavian. The
+Macedonian definition of the same Cyrillic title provides no such evidence.
+
+On 2 January 2027 the check recognised all 72 everyday words of a registered
+list, 24 for each language across nouns, verbs, adjectives and function words.
+Two further lists, 165 words never used to adjust the reading, were recognised
+in full. The lists hold common words, so they say nothing about rare ones.
+Precision was checked on 1,481 pages Wiktionary files as misspellings, inflected
+forms, superseded spellings, or words of Croatian, Macedonian, Bulgarian or
+Russian. Each accepted page carries an entry of its own in the selected
+language, though sometimes an obscure one: `went` counts for an obsolete noun
+meaning a path. An offer can therefore include an everyday inflected form. Where
+the two Serbian script pages disagree about a regional label, the page without
+the label decides, so `tisuća` counts.
 
 In the [German replay](decision-llm-backend.md#german-short-imperatives),
 the dictionary corroborates all four article lemmas. `Wähl`, `wähl` and
@@ -446,16 +476,22 @@ lookups. A local Spylls trial with dictionary-sr-latn 4.0.0 peaked at
 about 231 MiB and missed both `prioratska` and `zvizdovki`. With
 dictionary-de 3.0.0 it accepted both `Wähl` and `Löffelangst`.
 
-On 30 December 2026, [unfiltered title lists](../tests/data/wiktionary_titles.json)
-ranked the intended word first on all six registered typos, four spellings of
-`sveštenik` and both scripts of `zvizdovki`. A local live check with fresh
-caches retained all twelve after verification. `мозда` also offered `мода`
-and `Strase` also offered `Strafe`. The misspelling-only page `definatly`
-dropped out. Both scripts of `prioratska`, plus `змркалица`, `Löffelangst`
-and `blorptium`, offered nothing. All four German imperative probes linked
-to their lemmas. These 21 checks took 511–1,401 ms each, median 764 ms,
-with 56 public dictionary requests in total, two to four per word, and no
-model calls. This sample measures the dictionary alone. In the
+[Unfiltered title lists](../tests/data/wiktionary_titles.json) recorded on
+30 December 2026 contain the intended word for all six registered typos, four
+spellings of `sveštenik` and both scripts of `zvizdovki`. A live check with
+fresh caches on 2 January 2027 offered it for all twelve, first for eleven.
+For `svestanik` the nearer real word `svestan` precedes `sveštenik`. Other real
+words of similar spelling follow the intended one: `мозда` also offers `мода`,
+and `Strase` also offers `Strafe`. The misspelling-only page `definatly` is
+never offered. Both scripts of `prioratska`, plus `змркалица`, `Löffelangst` and
+`blorptium`, offered nothing. All four German imperative probes linked to their
+lemmas, and typing `definatly` led directly to `definitely`. These 22 checks took
+483–1,255 ms each, median 841 ms, with 65 public dictionary requests in total,
+two to four per word, and no model calls. Seven further typos of everyday words
+all offered the intended word first: `nähmlich`, `glüklich`, `beatiful`,
+`zanimjiv`, `srecan`, and by a direct correction `becuase` and `begining`. An
+eighth, `gramer`, offered only `gramercy`, because Wiktionary's title search did
+not return `grammar`. This sample measures the dictionary alone. In the
 [recorded correction](../tests/data/mozda_recorded.json), the second
 judgement accepts `можда` and the normal note proceeds without this search.
 

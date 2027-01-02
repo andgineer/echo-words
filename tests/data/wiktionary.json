@@ -12,6 +12,21 @@
       "url": "https://en.wiktionary.org/w/index.php?oldid=91353854",
       "content": "==English==\n===Proper noun===\n{{en-prop}}\n# {{place|en|municipality|in|co/Buskerud|c/Norway}}."
     },
+    "Januar": {
+      "revision": 96354496,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96354496",
+      "content": "==German==\n===Noun===\n{{de-noun|m,(s)}}\n# {{tcl|de|January|id=Q108}}"
+    },
+    "Kafka": {
+      "revision": 96319199,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96319199",
+      "content": "==German==\n===Proper noun===\n{{de-proper noun|surname}}\n# {{surname|de}}, {{n-g|most notably of {{w|Franz Kafka}}}}"
+    },
+    "Srbija": {
+      "revision": 96659036,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96659036",
+      "content": "==Serbo-Croatian==\n===Proper noun===\n{{sh-propn|Sr̀bija|f|adj=sȑpskī|dem=Srbijánac|fdem=Srbìjānka}}\n# {{tcl|sh|Serbia|id=Q403}}"
+    },
     "Strafe": {
       "revision": 96659265,
       "url": "https://en.wiktionary.org/w/index.php?oldid=96659265",
@@ -22,15 +37,55 @@
       "url": "https://en.wiktionary.org/w/index.php?oldid=91010478",
       "content": "==German==\n===Noun===\n{{de-noun|m,(e)s,^e}}\n# [[beach]]"
     },
+    "Strasse": {
+      "revision": 90280158,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=90280158",
+      "content": "==German==\n====Noun====\n{{de-noun|f|dim=^chen,^lein}}\n# {{standard spelling of|de|from=SLDE|Straße}}\n====Noun====\n{{head|de|noun form}}\n# {{inflection of|de|Strass||nom//acc//gen|p}}"
+    },
     "Straße": {
       "revision": 96655726,
       "url": "https://en.wiktionary.org/w/index.php?oldid=96655726",
       "content": "==German==\n===Noun===\n{{de-noun|f|dim=^chen,^lein}}\n# [[street]]; [[road]] {{gloss|a way wide enough to be passable for vehicles, generally paved, in or outside a settlement}}"
     },
+    "Thursday": {
+      "revision": 96449469,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96449469",
+      "content": "==English==\n===Noun===\n{{en-noun}}\n# {{senseid|en|Q129}}The fifth day of the [[week]] in many religious traditions, and the fourth day of the week in systems using the ISO 8601 norm; it follows [[Wednesday]] and precedes [[Friday]]."
+    },
     "Wahl": {
       "revision": 96663274,
       "url": "https://en.wiktionary.org/w/index.php?oldid=96663274",
       "content": "==German==\n===Noun===\n{{de-noun|f}}\n# [[choice]], [[selection]]"
+    },
+    "although": {
+      "revision": 95585665,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=95585665",
+      "content": "==English==\n===Conjunction===\n{{en-head|conj}}\n# [[though|Though]], [[even though]], [[in spite of]] or [[despite]] the fact that: {{non-gloss|introducing a clause that expresses a concession.}}"
+    },
+    "beautiful": {
+      "revision": 96569877,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96569877",
+      "content": "==English==\n===Adjective===\n{{en-adj}}\n# Possessing [[beauty]], impressing the [[eye]]; [[attractive]]. {{defdate|from 1520s}}\n## {{n-g|Used emphatically or ironically, after the noun it qualifies.}} {{defdate|from 1850s}}"
+    },
+    "bitte": {
+      "revision": 96658320,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96658320",
+      "content": "==German==\n===Adverb===\n{{de-adv}}\n# [[please]], if you please {{gloss|''used to make a polite request or affirm an offer''}}\n===Interjection===\n{{head|de|interjection}}\n# [[you're welcome]] {{gloss|''acknowledgement of thanks''}}\n===Verb===\n{{head|de|verb form}}\n# {{verb form of|de|bitten||1|s|pres|;|1//3|s|sub|I|;|s|imp}}"
+    },
+    "choose": {
+      "revision": 96784972,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96784972",
+      "content": "==English==\n====Verb====\n{{en-verb|~s|choosing|chose,~d<l:nonstandard>|chosen,~d<l:nonstandard>,chose<l:now,colloquial>}}\n# To [[pick]]; to make the choice of; to select.\n# To [[elect]]."
+    },
+    "colour": {
+      "revision": 96313009,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96313009",
+      "content": "==English==\n===Noun===\n{{en-noun|~}}\n# {{standard spelling of|en|from=Commonwealth|from2=Ireland|color}}."
+    },
+    "daß": {
+      "revision": 93688271,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=93688271",
+      "content": "==German==\n===Conjunction===\n{{head|de|conjunction}}\n# {{de-superseded spelling of|dass|used=pre-1996}}\n===Article===\n{{head|de|article|definite|g=n}}\n# {{obsolete spelling of|de|das}}"
     },
     "definately": {
       "revision": 85177833,
@@ -47,6 +102,46 @@
       "url": "https://en.wiktionary.org/w/index.php?oldid=95414658",
       "content": "==English==\n===Adverb===\n{{en-adv}}\n# [[without question|Without question]] and beyond doubt."
     },
+    "der": {
+      "revision": 96791495,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96791495",
+      "content": "==German==\n===Article===\n{{head|de|article}}\n# {{ng|{{lg|nominative}} {{lg|masculine}} {{lg|singular}} {{lg|definite article}}}}, [[the]]"
+    },
+    "dreißig": {
+      "revision": 90051145,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=90051145",
+      "content": "==German==\n===Numeral===\n{{head|de|numeral}}\n# {{lb|de|cardinal}} [[thirty]]"
+    },
+    "friend": {
+      "revision": 96347231,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96347231",
+      "content": "==English==\n===Noun===\n{{en-noun}}\n# A person, typically someone other than a [[family]] [[member]], [[spouse]] or [[lover]], whose company one enjoys and towards whom one feels [[affection]].\n#* {{quote-book|en|year=2008|author=D S Malik|title=C++ Programming: From Problem Analysis to Program Design|passage=To make a function be a '''friend''' to a class, the reserved word <code>friend</code> precedes the function prototype{{...}}}}"
+    },
+    "für": {
+      "revision": 96660914,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96660914",
+      "content": "==German==\n===Preposition===\n{{head|de|preposition}} {{+obj|de|acc|catpos=prep}}\n# {{n-g|describes an abstract directionality towards a person or matter}}"
+    },
+    "glücklich": {
+      "revision": 96661573,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96661573",
+      "content": "==German==\n===Adjective===\n{{de-adj|comp}}\n# {{lb|de|of living beings}} [[happy]]; {{n-g|both momentarily and generally in life}}\n# {{lb|de|of events}} [[lucky]]; [[fortunate]]"
+    },
+    "grammer": {
+      "revision": 95604463,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=95604463",
+      "content": "==English==\n====Noun====\n{{head|en|misspelling}}\n# {{senseid|en|grammar}} {{lb|en|sometimes|humorous}} {{misspelling of|en|grammar}}.\n====Noun====\n{{en-noun}}\n# {{alt form of|en|'grammer|t=Instagrammer}}.\n====Noun====\n{{en-noun}}\n# {{senseid|en|grandmother}} {{lb|en|colloquial|rare}} [[grandmother|Grandmother]]."
+    },
+    "hello": {
+      "revision": 96395483,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96395483",
+      "content": "==English==\n===Interjection===\n{{en-intj}}\n# {{n-g|A [[greeting]] ([[salutation]]) said when [[meet]]ing someone or [[acknowledge|acknowledging]] someone’s [[arrival]] or [[presence]].}}"
+    },
+    "herself": {
+      "revision": 95450910,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=95450910",
+      "content": "==English==\n===Pronoun===\n{{en-pron|desc=the third person singular, feminine, personal pronoun|the reflexive form of|she|masculine|himself|neuter|itself|gender-neutral singular|themself|or|themselves|plural|themselves}}\n# {{lb|en|reflexive pronoun}} {{U|her}}; {{non-gloss|the feminine object of a verb or preposition that also appears as the subject.}}"
+    },
     "hol": {
       "revision": 96656798,
       "url": "https://en.wiktionary.org/w/index.php?oldid=96656798",
@@ -56,6 +151,66 @@
       "revision": 96313538,
       "url": "https://en.wiktionary.org/w/index.php?oldid=96313538",
       "content": "==German==\n===Verb===\n{{de-verb}}\n# {{lb|de|transitive}} to ([[go]]) [[get]], to [[fetch]] {{gloss|to go somewhere and take something to bring back}}"
+    },
+    "iako": {
+      "revision": 85594226,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=85594226",
+      "content": "==Serbo-Croatian==\n===Conjunction===\n{{sh-con|ȉako}}\n# [[albeit]], [[although]], [[even though]] (usually sentence-initially)\n{{attention|sh|tone: possibly one more \"tonalization\"}}"
+    },
+    "između": {
+      "revision": 96671111,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96671111",
+      "content": "==Serbo-Croatian==\n===Preposition===\n{{sh-prep|ȉzmeđu}} {{+obj|sh|gen}}\n# [[between]]"
+    },
+    "jemand": {
+      "revision": 92173873,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=92173873",
+      "content": "==German==\n===Pronoun===\n{{head|de|pronoun|g=m}}\n# {{lb|de|indefinite}} [[someone]], [[somebody]]"
+    },
+    "koji": {
+      "revision": 96658946,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96658946",
+      "content": "==Serbo-Croatian==\n===Pronoun===\n{{sh-pron|kòjī}}\n# {{lb|sh|interrogative}} [[which]], [[what]]"
+    },
+    "lep": {
+      "revision": 96662473,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96662473",
+      "content": "==Serbo-Croatian==\n===Adjective===\n{{sh-adj|lȇp|def=lȇpī|comp=lȅpšī}} {{tlb|sh|Ekavian}}\n# [[nice]], [[pretty]]"
+    },
+    "liebe": {
+      "revision": 92493782,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=92493782",
+      "content": "==German==\n===Adjective===\n{{head|de|adjective form}}\n# {{de-adj form of|lieb}}\n===Verb===\n{{head|de|verb form}}\n# {{verb form of|de|lieben||1|s|pres|;|1//3|s|sub|I|;|s|imp}}"
+    },
+    "mali": {
+      "revision": 95888219,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=95888219",
+      "content": "==Serbo-Croatian==\n===Adjective===\n{{sh-adj form}}\n# {{inflection of|sh|mal||m|nom//voc|p|;|def|m|nom//voc|s|;|def|in|m|acc|s}}"
+    },
+    "mit": {
+      "revision": 96655991,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96655991",
+      "content": "==Turkish==\n===Etymology===\n{{ety|tr|:bor|fr:mythe<ref:{{R:tr:Nişanyan|mit}}>|text=+|tree=1}}\n==German==\n===Preposition===\n{{head|de|preposition}} {{+obj|de|dat|catpos=prep}}\n# [[with]] {{gloss|in the company of, alongside}}"
+    },
+    "mlijeko": {
+      "revision": 94494496,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=94494496",
+      "content": "==Serbo-Croatian==\n===Noun===\n{{sh-noun|mlijéko|n}} {{tlb|sh|Ijekavian}}\n# {{lb|sh|uncountable}} [[milk]]"
+    },
+    "neka": {
+      "revision": 96430736,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96430736",
+      "content": "==Serbo-Croatian==\n===Particle===\n{{sh-pcl|nȅka}}\n# [[let]], [[may]]"
+    },
+    "obwohl": {
+      "revision": 87140477,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=87140477",
+      "content": "==German==\n===Conjunction===\n{{head|de|conjunctions}}\n# [[although]], [[though]], [[while]]"
+    },
+    "occurred": {
+      "revision": 81033065,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=81033065",
+      "content": "==English==\n===Verb===\n{{head|en|verb form}}\n# {{infl of|en|occur||ed-form}}\n# {{infl of|en|occurre||ed-form}} {{q|obsolete form of {{m|en|occur}}}}"
     },
     "podrška": {
       "revision": 85605931,
@@ -77,6 +232,21 @@
       "url": "https://en.wiktionary.org/w/index.php?oldid=94569256",
       "content": "==English==\n====Verb====\n{{en-verb}}\n# {{lb|en|intransitive}} To [[deliver]] a [[recitation]]."
     },
+    "sie": {
+      "revision": 96740933,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96740933",
+      "content": "==German==\n====Pronoun====\n{{head|de|pronoun|cat2=personal pronouns|g=f}}\n# [[she]]; [[her]]\n====Pronoun====\n{{head|de|pronoun|cat2=personal pronouns|g=p}}\n# [[they]]; [[them]]\n====Pronoun====\n{{head|de|misspelling}}\n# {{misspelling of|de|Sie}}"
+    },
+    "srećan": {
+      "revision": 85612330,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=85612330",
+      "content": "==Serbo-Croatian==\n===Adjective===\n{{sh-adj|srȅćan|def=srȅćnī|comp=srećniji}}\n# {{lb|sh|Serbia}} [[happy]] (enjoying peace, comfort, etc; contented, joyous)"
+    },
+    "stići": {
+      "revision": 90017314,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=90017314",
+      "content": "==Serbo-Croatian==\n===Verb===\n{{sh-verb|stȉći|pf}}\n# {{alt form|sh|stȉgnuti}}"
+    },
     "strand": {
       "revision": 96194257,
       "url": "https://en.wiktionary.org/w/index.php?oldid=96194257",
@@ -87,10 +257,35 @@
       "url": "https://en.wiktionary.org/w/index.php?oldid=85664246",
       "content": "==Serbo-Croatian==\n===Noun===\n{{sh-noun|svèštenīk|m-an}}\n# {{lb|sh|Serbian}} [[priest]]\n# {{lb|sh|Bosnian|Croatian}} [[Orthodox]] [[priest]]"
     },
+    "their": {
+      "revision": 96740750,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96740750",
+      "content": "==English==\n===Determiner===\n{{head|en|determiner|cat2=possessive determiners}}\n# {{senseid|en|plural}} {{non-gloss|Belonging to, from, of, or relating to, [[them]] (plural).}}\n# {{senseid|en|singular}} {{non-gloss|Belonging to someone (one person, singular), or occasionally to something.}}\n===Adverb===\n{{head|en|adverb}}\n# {{misspelling of|en|there}}."
+    },
+    "thier": {
+      "revision": 85177855,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=85177855",
+      "content": "==English==\n===Pronoun===\n{{head|en|misspelling}}\n# {{misspelling of|en|their}}."
+    },
+    "tomorrow": {
+      "revision": 96431782,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96431782",
+      "content": "==English==\n===Adverb===\n{{en-adv|-}}\n# On the [[day]] after the present day."
+    },
+    "trideset": {
+      "revision": 91734635,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=91734635",
+      "content": "==Serbo-Croatian==\n===Numeral===\n{{sh-num|trídeset}}\n# {{cln|sh|cardinal numbers}} [[thirty]]"
+    },
     "vielleicht": {
       "revision": 87158199,
       "url": "https://en.wiktionary.org/w/index.php?oldid=87158199",
       "content": "==German==\n===Adverb===\n{{de-adv}}\n# [[perhaps]], [[maybe]]"
+    },
+    "vlak": {
+      "revision": 96322790,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96322790",
+      "content": "==Serbo-Croatian==\n===Noun===\n{{sh-noun|vlȃk|m-in}}\n# {{lb|sh|Croatia}} [[train]]"
     },
     "wähl": {
       "revision": 86954046,
@@ -106,6 +301,36 @@
       "revision": 93815051,
       "url": "https://en.wiktionary.org/w/index.php?oldid=93815051",
       "content": "==German==\n===Verb===\n{{de-verb}}\n# {{lb|de|ambitransitive}} to [[choose]], to [[select]]"
+    },
+    "zaboraviti": {
+      "revision": 96669782,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96669782",
+      "content": "==Serbo-Croatian==\n===Verb===\n{{sh-verb|zabòraviti|pf|impf=zabòravljati}}\n# {{lb|sh|ambitransitive}} to [[forget]]"
+    },
+    "zuhause": {
+      "revision": 89258371,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=89258371",
+      "content": "==German==\n===Adverb===\n{{de-adv}}\n# {{lb|de|chiefly|Austria|Switzerland}} {{alternative spelling of|de|zu Hause}}"
+    },
+    "Ärztin": {
+      "revision": 87467775,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=87467775",
+      "content": "==German==\n===Noun===\n{{de-noun|f|m=Arzt}}\n# (medical) [[doctor]], [[physician]] (female)"
+    },
+    "заборавити": {
+      "revision": 86792931,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=86792931",
+      "content": "==Serbo-Croatian==\n===Verb===\n{{sh-verb|забо̀равити|pf|impf=забо̀рављати}}\n# {{lb|sh|ambitransitive}} to [[forget]]"
+    },
+    "иако": {
+      "revision": 96198810,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=96198810",
+      "content": "==Serbo-Croatian==\n===Conjunction===\n{{sh-con|и̏ако}}\n# [[albeit]], [[even though]] (usually sentence-initially)"
+    },
+    "леп": {
+      "revision": 91349822,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=91349822",
+      "content": "==Serbo-Croatian==\n===Adjective===\n{{sh-adj|ле̑п|def=ле̑пӣ|comp=ле̏пшӣ}}\n# [[nice]], [[pretty]]"
     },
     "мода": {
       "revision": 96678631,
@@ -126,6 +351,11 @@
       "revision": 85672654,
       "url": "https://en.wiktionary.org/w/index.php?oldid=85672654",
       "content": "==Macedonian==\n===Noun===\n{{mk-noun|m|свештеници|f=свештеничка|adj=свештенички}}\n# [[priest]]\n==Serbo-Croatian==\n===Noun===\n{{sh-noun|свѐштенӣк|m-an}}\n# {{lb|sh|Serbian}} [[priest]]\n# {{lb|sh|Bosnian|Croatian}} [[Orthodox]] [[priest]]"
+    },
+    "срећан": {
+      "revision": 85644177,
+      "url": "https://en.wiktionary.org/w/index.php?oldid=85644177",
+      "content": "==Serbo-Croatian==\n===Adjective===\n{{sh-adj|сре̏ћан|def=сре̏ћнӣ|comp=срећнији}}\n# {{lb|sh|Bosnia|Serbia}} [[happy]] (enjoying peace, comfort, etc; contented, joyous)"
     }
   },
   "serbian": {

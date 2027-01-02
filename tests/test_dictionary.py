@@ -311,6 +311,267 @@ async def test_headword_has_its_own_definition_in_the_selected_language(
     assert not result.submitted.links_to(title)
 
 
+@pytest.mark.parametrize(
+    ("code", "titles"),
+    [
+        ("en", "friend Thursday beautiful choose tomorrow although their herself hello colour"),
+        ("de", "Ärztin Januar glücklich zuhause obwohl für mit jemand dreißig der"),
+        ("sr", "Srbija lep леп srećan срећан zaboraviti заборавити stići iako иако"),
+        ("sr", "između koji trideset neka"),
+    ],
+)
+def test_every_part_of_speech_can_be_a_headword(languages, entries, code, titles):
+    for title in titles.split():
+        entry = entries[title]
+        evidence = read_definitions(title, entry["revision"], entry["content"], languages[code])
+        assert evidence == Evidence("headword", title, entry["revision"]), title
+
+
+@pytest.mark.parametrize(
+    ("code", "title"),
+    [
+        ("en", "occurred"),
+        ("de", "liebe"),
+        ("sr", "mali"),
+        ("de", "daß"),
+        ("de", "Strasse"),
+        ("de", "Kafka"),
+        ("sr", "vlak"),
+        ("sr", "mlijeko"),
+        ("de", "friend"),
+        ("sr", "Januar"),
+        ("en", "lep"),
+    ],
+)
+def test_forms_outdated_spellings_names_and_other_varieties_are_not_headwords(
+    languages, entries, code, title
+):
+    entry = entries[title]
+    text = entry["content"]
+    assert read_definitions(title, entry["revision"], text, languages[code]) == UNKNOWN
+    quoted = text + "\n##* 1920, a quotation under a deeper definition"
+    assert read_definitions(title, entry["revision"], quoted, languages[code]) == UNKNOWN
+
+
+def test_a_word_survives_its_other_readings_unless_its_spelling_is_an_error(languages, entries):
+    de = languages["de"]
+    for title in ("bitte", "sie"):
+        entry = entries[title]
+        evidence = read_definitions(title, entry["revision"], entry["content"], de)
+        assert evidence == Evidence("headword", title, entry["revision"])
+    entry = entries["grammer"]
+    evidence = read_definitions("grammer", entry["revision"], entry["content"], languages["en"])
+    assert evidence == Evidence("conflict", "grammer", entry["revision"])
+    spaced = entry["content"].replace("|grammar}}.", "|a grammar}}.")
+    evidence = read_definitions("grammer", entry["revision"], spaced, languages["en"])
+    assert evidence.kind == "conflict"
+
+
+async def test_a_misspelling_can_point_to_any_part_of_speech(languages, wiki, entries):
+    result = await Dictionary().lookup("thier", languages["en"])
+    assert result.submitted == Evidence(
+        "misspelling", "thier", entries["thier"]["revision"], "their"
+    )
+    assert result.correction == Evidence("headword", "their", entries["their"]["revision"])
+
+
+@pytest.mark.parametrize(
+    "relation",
+    [
+        "alt form",
+        "alt form of",
+        "alt sp",
+        "altform",
+        "alternative form of",
+        "alternative spelling of",
+        "clip of",
+        "clipping of",
+        "diminutive of",
+        "ellipsis of",
+        "female equivalent of",
+        "femeq",
+        "standard spelling of",
+        "syn of",
+        "synonym of",
+        "verbal noun of",
+    ],
+)
+def test_a_word_may_be_defined_through_another(languages, entries, relation):
+    entry = entries["stići"]
+    text = entry["content"].replace("alt form", relation)
+    assert read_definitions("stići", 1, text, languages["sr"]).kind == "headword"
+    outdated = text.replace("|stȉgnuti", "|stȉgnuti|from=obsolete and rare")
+    assert read_definitions("stići", 1, outdated, languages["sr"]) == UNKNOWN
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "adj",
+        "adjective",
+        "adjectives",
+        "adv",
+        "adverb",
+        "art",
+        "article",
+        "circumposition",
+        "con",
+        "conj",
+        "conjunction",
+        "det",
+        "determiner",
+        "int",
+        "interj",
+        "interjection",
+        "intj",
+        "noun",
+        "num",
+        "numeral",
+        "particle",
+        "pcl",
+        "postp",
+        "postposition",
+        "prep",
+        "preposition",
+        "pron",
+        "pronoun",
+        "prop",
+        "propn",
+        "verb",
+    ]
+    + ["proper noun"],
+)
+def test_headword_lines_name_the_part_of_speech_in_several_ways(languages, entries, part):
+    text = entries["obwohl"]["content"]
+    for line in (f"{{{{head|de|{part}}}}}", f"{{{{de-head|{part}|x}}}}", f"{{{{de-{part}|x}}}}"):
+        changed = text.replace("{{head|de|conjunctions}}", line)
+        assert read_definitions("obwohl", 1, changed, languages["de"]).kind == "headword"
+    for line in (f"{{{{head|nl|{part}}}}}", f"{{{{de-{part} form|x}}}}", "{{wp|obwohl}}"):
+        changed = text.replace("{{head|de|conjunctions}}", line)
+        assert read_definitions("obwohl", 1, changed, languages["de"]) == UNKNOWN
+
+
+@pytest.mark.parametrize("heading", ["Circumposition", "Postposition", "Proper noun"])
+def test_rarer_parts_of_speech_are_read_too(languages, entries, heading):
+    text = entries["obwohl"]["content"].replace("Conjunction", heading)
+    assert read_definitions("obwohl", 1, text, languages["de"]).kind == "headword"
+
+
+def test_other_templates_may_follow_the_headword_line(languages, entries):
+    text = entries["obwohl"]["content"]
+    beside = text.replace("\n#", "\n{{wp|obwohl}}\n#")
+    assert read_definitions("obwohl", 1, beside, languages["de"]).kind == "headword"
+    second = entries["thier"]["content"].replace("\n#", "\n{{en-pron}}\n#")
+    assert read_definitions("thier", 1, second, languages["en"]).kind == "misspelling"
+
+
+@pytest.mark.parametrize(
+    ("labels", "counts"),
+    [
+        ("transitive|figurative", True),
+        ("Serbo-Croatian", True),
+        ("regional|Torlakian", True),
+        ("Bosnia|regional|_|Croatia|Serbia", True),
+        ("Ijekavian Serbian", True),
+        ("Croatia|Vojvodina", True),
+        ("Ekavian|Ijekavian", True),
+        ("Croatia|Herzegovina|Montenegro", False),
+        ("regional|[[Istria]]", False),
+        ("Kajkavian, but also in Slavonia", False),
+    ],
+)
+@pytest.mark.parametrize("line", ["head", "definition"])
+def test_only_labels_excluding_serbia_exclude_a_definition(
+    languages, entries, labels, counts, line
+):
+    text = entries["iako"]["content"]
+    if line == "head":
+        text = text.replace("{{sh-con|ȉako}}", f"{{{{sh-con|ȉako}}}} {{{{tlb|sh|{labels}}}}}")
+    else:
+        text = text.replace("# ", f"# {{{{lb|sh|{labels}}}}} ")
+    evidence = read_definitions("iako", 1, text, languages["sr"])
+    assert evidence.kind == ("headword" if counts else "unknown")
+
+
+@pytest.mark.parametrize("template", ["lb", "lbl", "label"])
+@pytest.mark.parametrize(
+    "variety",
+    [
+        "Bosnia",
+        "Bosnian",
+        "bs",
+        "Herzegovina",
+        "Croatia",
+        "Croatian",
+        "hr",
+        "Dalmatia",
+        "Dalmatian",
+        "Istria",
+        "Slavonia",
+        "Montenegro",
+        "Montenegrin",
+        "cnr",
+        "Ijekavian",
+        "Jekavian",
+        "Ikavian",
+        "Kajkavian",
+        "Chakavian",
+        "Čakavian",
+    ],
+)
+def test_each_variety_outside_serbia_is_recognised(languages, entries, template, variety):
+    text = entries["iako"]["content"].replace("# ", f"# {{{{{template}|sh|{variety}}}}} ")
+    assert read_definitions("iako", 1, text, languages["sr"]) == UNKNOWN
+
+
+@pytest.mark.parametrize("template", ["n-g", "ng", "non-gloss", "non-gloss definition", "tcl"])
+def test_a_definition_may_be_printed_by_a_template(languages, entries, template):
+    text = entries["obwohl"]["content"].split("# ")[0] + f"# {{{{{template}|de|used so}}}}"
+    assert read_definitions("obwohl", 1, text, languages["de"]).kind == "headword"
+
+
+@pytest.mark.parametrize(
+    "definition",
+    [
+        "{{lb|nl|formal}} [[although]]",
+        "{{rfdef|de}}",
+        "(''dated'')",
+        "[[although]], {{plural of|de|x}}",
+        "}}[[although]]{{",
+    ],
+)
+def test_a_line_without_a_definition_of_this_word_is_not_evidence(languages, entries, definition):
+    text = entries["obwohl"]["content"].split("# ")[0] + "# " + definition
+    assert read_definitions("obwohl", 1, text, languages["de"]) == UNKNOWN
+
+
+@pytest.mark.parametrize("tag", ["nowiki", "pre", "code", "gallery", "math", "ref", "NOWIKI"])
+def test_literal_markup_hides_only_what_it_encloses(languages, entries, tag):
+    de = languages["de"]
+    entry = entries["wähl"]["content"]
+
+    def read(text):
+        return read_definitions("wähl", 1, text, de)
+
+    block = f'<{tag} class="a">\n# [[x]] {{{{\n</{tag.lower()} >'
+    assert read(f"{block}\n{entry}\n{block}").links_to("wählen")
+    assert read(f"<{tag} />\n{entry}").links_to("wählen")
+    assert read(f"{entry}\n<{tag}>") == UNKNOWN
+    assert read(f"{entry}\n</{tag}>") == UNKNOWN
+    assert read(f"{entry}\n<{tag} <b>") == UNKNOWN
+    # Removal must not join its surroundings into a definition.
+    assert read(entry.replace("# ", f"<{tag}/># ")) == UNKNOWN
+    assert read(entry.replace("wählen", f"wäh<{tag}>x</{tag}>len")) == UNKNOWN
+
+
+def test_tags_inside_literal_text_are_text_but_end_an_uncertain_reference(languages, entries):
+    entry = entries["wähl"]["content"]
+    literal = "<nowiki><ref><pre></nowiki>\n" + entry
+    assert read_definitions("wähl", 1, literal, languages["de"]).links_to("wählen")
+    for opening in ("<ref><nowiki></ref>", "<ref><ref>", "<nowiki <b></nowiki>"):
+        assert read_definitions("wähl", 1, f"{opening}\n{entry}", languages["de"]) == UNKNOWN
+
+
 async def test_scripts_checked_together_with_only_the_serbian_sense_counted(
     languages, wiki, entries
 ):
@@ -441,7 +702,7 @@ def test_long_head_is_matched_only_once_across_many_definitions(languages, entri
     text = text.replace("# ", "#\n" * 128 + "# ")
     result = read_definitions("Wahl", entry["revision"], text, languages["de"])
     assert result.kind == "headword"
-    assert head.fullmatch.call_count == 1
+    assert head.match.call_count == 1
 
 
 @pytest.mark.parametrize("link", ["Category:German nouns", "File:Wahl.jpg|choice"])
