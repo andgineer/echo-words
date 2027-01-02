@@ -396,12 +396,23 @@ count:
 - A page that only describes an inflected form, such as `occurred`, `liebe` or
   `mali`. A word that is also a form of another still counts: `bitte` and `weiß`
   have meanings of their own.
-- A spelling recorded as an error, even where rare senses share its letters.
-  `grammer` is an error for `grammar` as well as a rare word for a grandmother.
-  A difference in case alone is no such objection, so `sie` counts beside `Sie`.
+- A spelling the page records as an error before giving it any meaning of its
+  own, even where rare senses follow. `grammer` is an error for `grammar` first
+  and a rare word for a grandmother after that. A difference in case alone is no
+  such objection, so `sie` counts beside `Sie`.
 - An obsolete or reformed spelling, and the Swiss `Strasse`, which is an error in
   the German taught elsewhere.
-- A page that only names a person or a place.
+- A page that only names a person or a place, such as `Kafka`. For countries and
+  cities the result depends on how the entry is written: `Deutschland`, `Berlin`
+  and `Srbija` count, while `Wien`, `Nemačka`, `Beograd` and the English `Serbia`
+  do not.
+
+A page whose real meaning comes first counts, whatever errors it records later.
+Wiktionary notes on many everyday words that they are also written by mistake for
+another: `advice` for `advise`, `are` for `our`, `Buchse` for `Buxe`. The order of
+the page separates these from common errors that share their letters with a rare
+word. The cost is that an error counts where the rare word is listed first, as
+with `villian` and `nickle`.
 
 A word defined through another counts where it is a word in its own right: an
 alternative form (`stići`), a feminine (`Ärztin`), a British spelling (`colour`).
@@ -414,8 +425,13 @@ Macedonian definition of the same Cyrillic title provides no such evidence.
 
 On 2 January 2027 the check recognised all 72 everyday words of a registered
 list, 24 for each language across nouns, verbs, adjectives and function words.
-Two further lists, 165 words never used to adjust the reading, were recognised
-in full. The lists hold common words, so they say nothing about rare ones.
+Not every everyday word is recognised. Of 665 further common words, 653 were: 182
+of 186 English, 275 of 280 German and 196 of 199 Serbian. Nine of the other twelve
+are entered only as forms of another word, such as `children` and `besser`.
+`veliki` has no page, and the pages for `family` and `market` have broken markup.
+Of 169 English and German pages that give a spelling both a meaning and a recorded
+error, 153 count. On fifteen of the rest the error comes first. On `scrapping` it
+follows a verb form and precedes the noun.
 Precision was checked on 1,481 pages Wiktionary files as misspellings, inflected
 forms, superseded spellings, or words of Croatian, Macedonian, Bulgarian or
 Russian. Each accepted page carries an entry of its own in the selected

@@ -162,7 +162,8 @@ def _sense(line: str, head: str | None, code: str) -> Evidence:
         return Evidence("form", target=match[1])
     if head == "misspelling" and (match := _ERROR.fullmatch(line)) and match[1] == code:
         return Evidence("misspelling", target=match[2])
-    if head == "misspelling":
+    # The headword line may sit under a heading that is not read, such as Contraction (`gimmie`).
+    if head == "misspelling" or "{{misspelling of|" in line:
         return Evidence("misspelling")
     if head == "headword" and _defines_word(line, code):
         return Evidence("headword")
@@ -245,12 +246,12 @@ def _visible_lines(text: str) -> list[str]:
     return [] if depth else lines
 
 
-def _senses(text: str, language: Language) -> set[Evidence]:
+def _senses(text: str, language: Language) -> list[Evidence]:
     code = "sh" if language.code == "sr" else language.code
     selected = False
     pos = ""
     head = None
-    found = set()
+    found = []
     for line in _visible_lines(text):
         if line.startswith("=="):
             pos = ""
@@ -269,26 +270,27 @@ def _senses(text: str, language: Language) -> set[Evidence]:
             if code == "sh" and _excludes_serbia(_templates(line)[1]):
                 head = ""
         elif selected and _DEFINITION.match(line):
-            found.add(_checked(_sense(line[1:].lstrip(" \t"), head, code), language))
+            found.append(_checked(_sense(line[1:].lstrip(" \t"), head, code), language))
     return found
 
 
 def read_definitions(title: str, revision: int, text: str, language: Language) -> Evidence:
     senses = _senses(text, language)
     if Evidence("headword") in senses:
-        # Many everyday words are also a form of another (`bitte`, `weiß`), but an entry that
-        # records its own spelling as an error is no evidence for it. Case aside: `sie` is a
-        # word although it is also an error for `Sie`.
-        error = any(
-            sense.kind == "misspelling" and sense.target.lower() != title.lower()
+        # Everyday words are often also an error for another word, listed after their own
+        # meanings (`advice`). Case aside: `sie` is a word although also an error for `Sie`.
+        first = next(
+            sense.kind
             for sense in senses
+            if sense.kind == "headword"
+            or (sense.kind == "misspelling" and sense.target.lower() != title.lower())
         )
-        return Evidence("conflict" if error else "headword", title, revision)
+        return Evidence("headword" if first == "headword" else "conflict", title, revision)
     links = {sense for sense in senses if sense.target}
     if len(links) > 1:
         return Evidence("conflict", title, revision)
     # A link must be the only definition.
-    if not links or links != senses:
+    if not links or links != set(senses):
         return UNKNOWN
     return replace(links.pop(), title=title, revision=revision)
 

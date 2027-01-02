@@ -353,15 +353,25 @@ def test_forms_outdated_spellings_names_and_other_varieties_are_not_headwords(
     assert read_definitions(title, entry["revision"], quoted, languages[code]) == UNKNOWN
 
 
-def test_a_word_survives_its_other_readings_unless_its_spelling_is_an_error(languages, entries):
-    de = languages["de"]
-    for title in ("bitte", "sie"):
-        entry = entries[title]
-        evidence = read_definitions(title, entry["revision"], entry["content"], de)
-        assert evidence == Evidence("headword", title, entry["revision"])
+@pytest.mark.parametrize(
+    ("code", "title"),
+    [("de", "bitte"), ("de", "sie"), ("de", "Buchse"), ("en", "advice"), ("en", "are")],
+)
+def test_a_word_survives_its_other_readings(languages, entries, code, title):
+    entry = entries[title]
+    evidence = read_definitions(title, entry["revision"], entry["content"], languages[code])
+    assert evidence == Evidence("headword", title, entry["revision"])
+
+
+@pytest.mark.parametrize("title", ["grammer", "gimmie"])
+def test_a_spelling_first_recorded_as_an_error_is_not_a_headword(languages, entries, title):
+    entry = entries[title]
+    evidence = read_definitions(title, entry["revision"], entry["content"], languages["en"])
+    assert evidence == Evidence("conflict", title, entry["revision"])
+
+
+def test_an_unreadable_correction_is_still_an_error(languages, entries):
     entry = entries["grammer"]
-    evidence = read_definitions("grammer", entry["revision"], entry["content"], languages["en"])
-    assert evidence == Evidence("conflict", "grammer", entry["revision"])
     spaced = entry["content"].replace("|grammar}}.", "|a grammar}}.")
     evidence = read_definitions("grammer", entry["revision"], spaced, languages["en"])
     assert evidence.kind == "conflict"
