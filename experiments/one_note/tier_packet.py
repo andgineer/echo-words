@@ -103,8 +103,11 @@ def review_packet(
             )
         if "dictionary" in shot.metrics:
             categories.add("dictionary")
-            actual["dictionary"] = shot.metrics["dictionary"]
-            actual["rescued"] = shot.metrics["rescued"]
+            actual["dictionary_diagnostic"] = {
+                **shot.metrics["dictionary"],
+                "confirms_refused_form": shot.metrics["dictionary_confirms"],
+                "delivered": False,
+            }
         if shot.shot_id in IMPERATIVE_CASES:
             categories.add("imperative")
             expected["headword"] = IMPERATIVE_CASES[shot.shot_id][1]

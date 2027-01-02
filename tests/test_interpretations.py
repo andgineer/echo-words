@@ -8,13 +8,13 @@ from pathlib import Path
 import pytest
 from fakes import POOL_MISSED, FakeBroker, FakeHandle, lost_the_race
 from one_note.interpretation_cases import reading_shots
+from one_note.reading_inquiry import Inquiry
 from one_note.recordings import read
 from one_note.reports import report
 from one_note.running import COMMANDS
 from one_note.shots import inquiry, prompt_fingerprint, prompt_for
 
 from echo_words.cascade import Cascade
-from echo_words.interpretations import Inquiry
 from echo_words.wording import MAX_CONTEXT_LENGTH
 
 pytestmark = pytest.mark.anyio
@@ -136,7 +136,7 @@ async def test_readings_release_stream_on_cancellation_or_deadline(
         await asyncio.Event().wait()
 
     if not cancel:
-        monkeypatch.setattr("echo_words.interpretations.ANSWER_BUDGET_SECONDS", 0)
+        monkeypatch.setattr("one_note.reading_inquiry.ANSWER_BUDGET_SECONDS", 0)
     handle = FakeHandle(hold=stall)
     cascade = Cascade(FakeBroker(handles=[handle]), settings)
     task = asyncio.create_task(Inquiry(languages["de"], "Gift", "Russian").ask(cascade))

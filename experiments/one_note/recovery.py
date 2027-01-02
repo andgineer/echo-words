@@ -11,13 +11,13 @@ from echo_words.answer_parser import extract_answer, parse_submission_language
 from echo_words.definitions import Evidence
 from echo_words.dictionary import Dictionary
 from echo_words.jobs import Job
-from echo_words.morphology import MorphologyCheck, check_refused_morphology
 from echo_words.scripts import script_route
 
 from one_note.fixtures import attestation_id
 from one_note.languages import LANGUAGES, TARGET_NAME
 from one_note.metrics import judgement_refused
 from one_note.recordings import read
+from one_note.refused_morphology import MorphologyCheck, check_refused_morphology
 from one_note.shots import Shot
 
 
@@ -105,4 +105,5 @@ def replay_recovery(out: Path, rows: dict[str, Shot]) -> None:
             raise SystemExit(f"Dictionary check does not match {shot.shot_id}.")
         check = MorphologyCheck(record["lemma"], Evidence(**record["evidence"]))
         shot.metrics["dictionary"] = record
-        shot.metrics["rescued"] = check.confirmed
+        # Diagnostic only: the app consults no dictionary before refusing.
+        shot.metrics["dictionary_confirms"] = check.confirmed

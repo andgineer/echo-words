@@ -28,10 +28,11 @@ Run:
 
 For morphology recovery, ask the full tier including clicks and correction judgements.
 Then run the dictionary checks on the same canonical answers before reporting. The
-four German forms must yield four notes, including any confirmed after a refusal.
-Keep explicit positive judgements, usable articles and their intersection separate.
-Require the sentence and tap to preserve auswählen and no newly rescued unverified
-invention. Preserve the historical six negatives alongside the usage audit.
+four German forms must yield four notes without the dictionary: the app refuses a form
+whatever the dictionary says, so a confirmation is a diagnostic that reaches no gate and
+no count of notes. Keep explicit positive judgements, usable articles and their
+intersection separate. Require the sentence and tap to preserve auswählen. Preserve the
+historical six negatives alongside the usage audit.
     uv run python experiments/one_note_bench.py run-recovery --tier full --resume \
       --out experiments/.bench-morphology
 

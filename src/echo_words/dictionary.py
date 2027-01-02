@@ -209,15 +209,14 @@ class Dictionary:
         self._texts: OrderedDict[_Key, _Hits] = OrderedDict()
         self._text_searches: dict[_Key, _Pending[_Hits]] = {}
 
-    async def lookup(self, word: str, language: Language, *, correction: str = "") -> Reading:
+    async def lookup(self, word: str, language: Language) -> Reading:
         submitted = UNKNOWN
         try:
             async with asyncio.timeout(self._budget):
                 submitted = await self._one(word, language) or UNKNOWN
-                if not correction and submitted.kind == "misspelling":
-                    correction = submitted.target
-                if correction:
-                    return Reading(submitted, await self._one(correction, language) or UNKNOWN)
+                if submitted.kind == "misspelling" and submitted.target:
+                    correction = await self._one(submitted.target, language) or UNKNOWN
+                    return Reading(submitted, correction)
         except TimeoutError:
             pass
         return Reading(submitted)

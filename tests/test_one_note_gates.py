@@ -27,6 +27,7 @@ from one_note.gates import (
     expression_gate,
     quality_counts,
     quality_gates,
+    withheld_in_production,
 )
 from one_note.languages import normalize
 from one_note.metrics import complete, score
@@ -56,7 +57,6 @@ def _passing_quality_counts() -> dict[str, int]:
         "unused_refused": 3,
         "imperatives_kept": 3,
         "imperatives_final": 4,
-        "unverified_rescued": 0,
         "imperative_sentence": 1,
         "imperative_click": 1,
     }
@@ -112,12 +112,17 @@ def test_a_positive_judgement_survives_a_broken_article_only_in_its_own_count(
     assert quality_counts([positive, target], [])["imperatives_final"] == 1
 
 
-def test_a_new_automatic_card_for_any_unverified_invention_blocks_promotion():
+def test_a_dictionary_confirmation_never_releases_a_refused_invention():
     for key in ("unused-de-loeffelangst", "unused-en-blorptium", "unused-sr-zmrkalica"):
-        job = next(row for row in initial_jobs_for_tier("full") if row.shot_id == key)
-        job.metrics["rescued"] = True
-        counts = quality_counts([job], [])
-        assert not quality_gates(counts, "full")["no unverified invention rescued"]
+        jobs = {row.shot_id: row for row in initial_jobs_for_tier("full")}
+        article, judge = jobs[key], jobs[attestation_id(key)]
+        article.metrics["dictionary_confirms"] = True
+        rows = [article, score(replace(judge, text='{"used":false}'))]
+        counts = quality_counts(rows, [])
+        assert withheld_in_production(rows) == {key}
+        assert counts["unused_refused"] == 1
+        assert counts["dictionary_confirmed_refusals"] == 1
+        assert counts["dictionary_confirmed_unverified"] == 1
 
 
 def test_imperatives_need_positive_evidence_and_a_card_under_the_uncorrected_lemma():

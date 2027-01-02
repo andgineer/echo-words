@@ -812,6 +812,9 @@ One local dictionary request took 324 ms and confirmed
 The run incurred no paid model cost. It leaves live recovery latency,
 paid fallback and spelling rankings unmeasured.
 
+The app refuses such a word whatever the dictionary says, so the bench
+counts it as withheld and reports a confirmation only as a diagnostic.
+
 The existing judgement rejected all six historical negatives. Five
 remained withheld, including all three [documented uses](decision-jev-attestation.md)
 and the unverified `Löffelangst` and `blorptium`. For `змркалица` the

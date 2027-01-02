@@ -5,7 +5,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from echo_words.follow_up import follow_up_material, follow_up_prompt
-from echo_words.interpretations import Inquiry
 from echo_words.prompt import (
     Chip,
     Exchange,
@@ -25,6 +24,7 @@ from one_note.follow_up_cases import (
     sentence_entries,
 )
 from one_note.languages import LANGUAGES, TARGET_NAME
+from one_note.reading_inquiry import Inquiry
 
 _OBSOLETE_PROMPTS = (
     Path(__file__).parent.parent / "prompts" / "one-note-text.txt",

@@ -278,13 +278,8 @@ def read_definitions(title: str, revision: int, text: str, language: Language) -
     senses = _senses(text, language)
     if Evidence("headword") in senses:
         # Everyday words are often also an error for another word, listed after their own
-        # meanings (`advice`). Case aside: `sie` is a word although also an error for `Sie`.
-        first = next(
-            sense.kind
-            for sense in senses
-            if sense.kind == "headword"
-            or (sense.kind == "misspelling" and sense.target.lower() != title.lower())
-        )
+        # meanings (`advice`).
+        first = next(s.kind for s in senses if s.kind in {"headword", "misspelling"})
         return Evidence("headword" if first == "headword" else "conflict", title, revision)
     links = {sense for sense in senses if sense.target}
     if len(links) > 1:

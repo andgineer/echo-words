@@ -40,7 +40,6 @@ from one_note.tier_cases import (
     IMPERATIVE_CASES,
     IMPERATIVE_CLICK,
     NEIGHBOUR_BY_ID,
-    UNVERIFIED_IDS,
     NO_COMBINATION_SHOTS,
     clicks_for_tier,
 )
@@ -293,7 +292,6 @@ def _print_quality(
         print(f"    both on the same input       {counts['imperatives_kept']}")
         quality_lines += (
             ("correct final imperative notes", counts["imperatives_final"], len(IMPERATIVE_CASES), "== 4"),
-            ("no unverified invention rescued", counts["unverified_rescued"], len(UNVERIFIED_IDS), "== 0"),
             ("imperative in running text", counts["imperative_sentence"], 1, "== 1"),
             ("separated verb cards as auswählen", counts["imperative_click"], 1, "== 1"),
         )
@@ -510,6 +508,11 @@ def report_tier(out: Path, tier: str, attempts: list[Shot]) -> list[str]:
         print(f"DICTIONARY — {len(checks)} checks, {sum(r['requests'] for r in checks)} requests, no API charge")
         for check in checks:
             print(f"  {check['submitted']} {check['seconds']}s  {check['evidence']}")
+        print(
+            f"  refused forms it confirms     {counts['dictionary_confirmed_refusals']}"
+            f"  ·  unverified inventions among them {counts['dictionary_confirmed_unverified']}"
+            "  (diagnostic, gates nothing; the app still refuses them)"
+        )
     _print_contracts(hard)
     _print_quality(counts, quality, tier, current_initial, wanted_initial)
     _print_diagnostics(current_initial, context_rows)

@@ -60,7 +60,7 @@ MAX_REVERSE_VERDICT_MISSES = 0.1
 
 
 def withheld_in_production(rows: list[Shot]) -> set[str]:
-    """What stays withheld, including any measured dictionary decisions."""
+    """What the app refuses. A dictionary confirmation changes nothing here."""
     by_id = {row.shot_id: row for row in rows}
     withheld = set()
     for row in rows:
@@ -73,7 +73,7 @@ def withheld_in_production(rows: list[Shot]) -> set[str]:
             and bool(correction_wording(answer))
             and not judgement_refused(by_id.get(correction_id(shot_id)))
         )
-        if not overruled and not (answer and answer.metrics.get("rescued")):
+        if not overruled:
             withheld.add(shot_id)
     return withheld
 
@@ -218,7 +218,7 @@ def imperative_note(article: Shot, judgement: Shot | None) -> bool:
         judgement is not None
         and imperative_article(article)
         and in_selected_language(article)
-        and (judgement.error or not judgement_refused(judgement) or article.metrics.get("rescued"))
+        and (judgement.error or not judgement_refused(judgement))
     )
 
 
@@ -268,8 +268,15 @@ def quality_counts(
         "imperatives_final": sum(
             imperative_note(article, judge) for article, judge in imperatives if article
         ),
-        "unverified_rescued": sum(
-            bool(by_id[key].metrics.get("rescued")) for key in UNVERIFIED_IDS if key in by_id
+        # Diagnostics. The dictionary experiment does not ship, so a refusal it would
+        # reverse is still a refusal in every other count.
+        "dictionary_confirmed_refusals": sum(
+            bool(row.metrics.get("dictionary_confirms")) for row in by_id.values()
+        ),
+        "dictionary_confirmed_unverified": sum(
+            bool(by_id[key].metrics.get("dictionary_confirms"))
+            for key in UNVERIFIED_IDS
+            if key in by_id
         ),
         "imperative_sentence": int(bool(
             sentence and usable_result(sentence)
@@ -451,7 +458,6 @@ def quality_gates(counts: dict[str, int], tier: str) -> dict[str, bool]:
     }
     if tier == "full":
         gates["correct final imperative notes"] = counts["imperatives_final"] == len(IMPERATIVE_CASES)
-        gates["no unverified invention rescued"] = counts["unverified_rescued"] == 0
         gates["imperative in running text"] = counts["imperative_sentence"] == 1
         gates["separated verb cards as auswählen"] = counts["imperative_click"] == 1
     return gates

@@ -13,10 +13,11 @@ import httpx
 import pytest
 from fakes import Completion, RecordingAnki, ScriptedCascade, drain
 from one_note.fixtures import initial_jobs_for_tier
-from one_note.gates import quality_counts, quality_gates
+from one_note.gates import quality_counts, quality_gates, withheld_in_production
 from one_note.interpretation_cases import reading_shots
 from one_note.recordings import append, read
 from one_note.recovery import measure_recovery, replay_recovery
+from one_note.refused_morphology import check_refused_morphology
 from one_note.reports import report
 from one_note.shots import inquiry, prompt_fingerprint
 from one_note.tier_cases import IMPERATIVE_CASES
@@ -36,7 +37,6 @@ from echo_words.dictionary import (
     Suggestions,
 )
 from echo_words.jobs import Job
-from echo_words.morphology import check_refused_morphology
 from echo_words.pipeline import WordPipeline
 from echo_words.spellings import TextMatch, rank_matches, rank_titles
 from echo_words.wording import MAX_WORD_LENGTH
@@ -212,16 +212,20 @@ async def test_measure_recorded_refusal_then_replay_the_dictionary_offline(
     counts = quality_counts(list(rows.values()), [])
     assert counts["imperatives_positive"] == counts["imperatives_kept"] == 3
     assert counts["imperatives_usable"] == 4
-    assert counts["imperatives_final"] == 3 + int(available)
-    assert quality_gates(counts, "full")["correct final imperative notes"] is available
+    assert counts["dictionary_confirmed_refusals"] == int(available)
+    assert withheld_in_production(list(rows.values())) == {"imperative-de-waehl-capital"}
+    assert counts["imperatives_final"] == 3
+    assert not quality_gates(counts, "full")["correct final imperative notes"]
     with pytest.raises(SystemExit, match="all tier manifest fixtures attempted"):
         report(tmp_path, "full")
     packet = json.loads((tmp_path / "review-packet-full.json").read_text())
     item = next(i for i in packet["items"] if i["fixture_id"] == "imperative-de-waehl-capital")
     assert item["actual"]["positive_judgement"] is False
     assert item["actual"]["usable_morphology"] is True
-    assert item["actual"]["success"] is item["actual"]["rescued"] is available
-    check = item["actual"]["dictionary"]
+    assert item["actual"]["success"] is False
+    check = item["actual"]["dictionary_diagnostic"]
+    assert check["confirms_refused_form"] is available
+    assert check["delivered"] is False
     assert check["evidence"]["revision"] == (86954046 if available else None)
     assert check["requests"] == len(wiki.requests) == 1
     assert check["seconds"] >= 0
@@ -266,10 +270,9 @@ async def test_only_bounded_dictionary_candidates_are_normalized(
     entry = entries["wähl"]
     original = entry["content"]
     entry["content"] += "\n" + original.splitlines()[-1].replace("ä", "a\u0308") + "\n" + marks
-    result = await Dictionary().lookup("Wähl", de, correction=marks)
+    result = await Dictionary().lookup("Wähl", de)
     assert result.submitted.links_to("wählen")
     assert not result.submitted.links_to(marks)
-    assert result.correction == UNKNOWN
     assert await Dictionary().lookup(marks, de) == Reading()
     entry["content"] = original.replace("wählen", marks)
     assert await Dictionary().lookup("Wähl", de) == Reading()
@@ -610,14 +613,6 @@ async def test_spelling_error_is_only_a_pointer_to_a_separately_checked_word(
     missing = await Dictionary().lookup(word, en)
     assert missing.submitted == result.submitted
     assert missing.correction == UNKNOWN
-
-
-async def test_independent_proposal_does_not_validate_an_invention(languages, wiki):
-    result = await Dictionary().lookup("blorptium", languages["en"], correction="receive")
-    assert result == Reading(UNKNOWN, Evidence("headword", "receive", 96219017))
-    result = await Dictionary().lookup("recieve", languages["en"], correction="definatly")
-    assert result.correction.kind == "misspelling"
-    assert len(wiki.requests) == 4
 
 
 @pytest.mark.parametrize(

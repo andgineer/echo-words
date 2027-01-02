@@ -398,8 +398,7 @@ count:
   have meanings of their own.
 - A spelling the page records as an error before giving it any meaning of its
   own, even where rare senses follow. `grammer` is an error for `grammar` first
-  and a rare word for a grandmother after that. A difference in case alone is no
-  such objection, so `sie` counts beside `Sie`.
+  and a rare word for a grandmother after that.
 - An obsolete or reformed spelling, and the Swiss `Strasse`, which is an error in
   the German taught elsewhere.
 - A page that only names a person or a place, such as `Kafka`. For countries and
