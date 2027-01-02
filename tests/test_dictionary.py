@@ -40,7 +40,7 @@ from echo_words.jobs import Job
 from echo_words.language_catalog import CATALOG, catalog_language
 from echo_words.languages import Language
 from echo_words.pipeline import WordPipeline
-from echo_words.speller import Guesses
+from echo_words.speller import Guesses, Speller
 from echo_words.spellings import TextMatch, rank_matches, rank_titles
 from echo_words.wording import MAX_WORD_LENGTH
 
@@ -420,6 +420,14 @@ def test_regional_labels_depend_on_the_variety_being_learned(entries, title, var
         if read_definitions(title, 1, text, learned(code)).kind == "headword"
     }
     assert counted == set(varieties.split())
+
+
+async def test_a_cyrillic_page_vouches_for_a_latin_word_in_serbian_alone(wiki, entries):
+    girl = Evidence("headword", "ђевојка", entries["ђевојка"]["revision"])
+    found = {
+        code: await Dictionary().lookup("đevojka", learned(code)) for code in ("sr", "hr", "bs")
+    }
+    assert found == {"sr": Reading(girl), "hr": Reading(), "bs": Reading()}
 
 
 async def test_a_misspelling_leads_to_its_correction_in_an_added_language(wiki):
@@ -907,6 +915,12 @@ async def test_malformed_or_incomplete_results_are_not_cached(languages, wiki, e
     assert (await reader.lookup("Wähl", languages["de"])).submitted.links_to("wählen")
 
 
+async def test_a_response_as_large_as_real_ones_get_is_read(languages, wiki, entries):
+    # The pages asked about for the Serbian `dna` came to 357 KiB.
+    entries["wähl"]["content"] += "\n" + " " * 357 * 1024
+    assert (await Dictionary().lookup("Wähl", languages["de"])).submitted.links_to("wählen")
+
+
 async def test_oversized_result_is_not_evidence(languages, wiki, entries):
     entries["wähl"]["content"] += "\n" + " " * MAX_BYTES
     assert await Dictionary().lookup("Wähl", languages["de"]) == Reading()
@@ -1242,6 +1256,24 @@ async def test_fuzzy_titles_are_checked_without_guesses_and_retried(languages, w
         result = await reader.choices("Strase", languages["de"])
         assert result.titles == ("Straße", "Strafe", "Strand")
     assert len(guess.asked) == 2
+
+
+async def test_a_stuck_hunspell_leaves_time_to_check_the_titles(
+    languages, wiki, monkeypatch, tmp_path
+):
+    async def stuck(word, names):
+        await asyncio.Event().wait()
+
+    async def slow(request):
+        await asyncio.sleep(0.3)
+        return await original(request)
+
+    original, wiki.every = wiki.every, slow
+    speller = Speller(tmp_path)
+    speller._ready.add("de")
+    monkeypatch.setattr(speller, "_ask", stuck)
+    result = await Dictionary(guess=speller.suggest).choices("Strase", languages["de"])
+    assert result.titles == ("Straße", "Strafe", "Strand")
 
 
 async def test_a_short_word_gets_only_checked_guesses(wiki):

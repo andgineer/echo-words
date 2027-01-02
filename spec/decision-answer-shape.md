@@ -424,7 +424,8 @@ definition of a shared Cyrillic title is no evidence for Serbian.
 Serbian, Croatian and Bosnian share one Serbo-Croatian section, so regional
 labels decide which definitions count for the language being learned. One
 labelled only for other countries does not: `srećan` counts for Serbian alone,
-and `đevojka`, labelled for Montenegro, for none of the three. A definition
+and the Latin page of `đevojka`, labelled for Montenegro, gives no evidence for
+any of the three. A definition
 labelled only Ijekavian counts for Croatian and Bosnian, one labelled only
 Ekavian for Serbian. Where Wiktionary gives no label, all three accept the
 word, so Croatian also accepts `uvek`.
@@ -432,7 +433,8 @@ word, so Croatian also accepts `uvek`.
 Serbian is read from the pages in both scripts, and one of them is enough.
 The Latin page limits `tisuća` to Croatia and `kahva` to Bosnia, while the
 Cyrillic page of each has no label. Croatian therefore accepts `tisuća`,
-Bosnian accepts `kahva`, and Serbian accepts both.
+Bosnian accepts `kahva`, and Serbian accepts both. Serbian alone accepts
+`đevojka`, whose Cyrillic page is labelled Serbian and Montenegrin.
 
 Every language in the directory is read by the same rules, under the section
 English Wiktionary gives it. Norwegian covers Bokmål and Nynorsk. A

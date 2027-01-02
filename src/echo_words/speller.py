@@ -21,6 +21,7 @@ SUGGESTION_LIMIT = 10
 SUGGESTION_SECONDS = 1.2
 # A server can run for months, so a failed download cannot wait for its next start.
 RETRY_SECONDS = (60, 600, 3600)
+_ERROR_TAIL = 300
 _WORKER = Path(__file__).with_name("spell_worker.py")
 
 logger = logging.getLogger(__name__)
@@ -80,16 +81,21 @@ class Speller:
             str(_WORKER),
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.PIPE,
         )
+        assert process.stdin and process.stdout and process.stderr
         try:
-            answer, _ = await process.communicate(json.dumps(question).encode())
+            process.stdin.write(json.dumps(question).encode())
+            process.stdin.close()
+            answer, errors = await asyncio.gather(process.stdout.read(), _tail(process.stderr))
+            await process.wait()
         finally:
             if process.returncode is None:
                 process.kill()
-                await process.wait()
+                # wait() alone never returns while a pipe still holds unread output.
+                await process.communicate()
         if process.returncode:
-            raise ValueError(f"exit status {process.returncode}")
+            raise ValueError(" ".join([f"exit status {process.returncode}", *errors.split()]))
         return json.loads(answer)
 
     async def install(
@@ -113,6 +119,13 @@ class Speller:
                 else:
                     self._ready.add(dictionary.name)
         return complete
+
+
+async def _tail(stream: asyncio.StreamReader) -> str:
+    tail = b""
+    while chunk := await stream.read(64 * 1024):
+        tail = (tail + chunk)[-_ERROR_TAIL:]
+    return tail.decode(errors="replace")
 
 
 async def prepare_dictionaries(speller: Speller, languages: Iterable[Language]) -> None:

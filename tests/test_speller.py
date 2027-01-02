@@ -4,12 +4,16 @@ import asyncio
 import logging
 import os
 import re
+import time
 from pathlib import Path
 
+import httpx
 import pytest
 from fakes import DictionarySource
+from fastapi.testclient import TestClient
 
 from echo_words import speller
+from echo_words.api import create_app
 from echo_words.language_catalog import CATALOG, catalog_language
 from echo_words.languages import Language
 from echo_words.speller import Guesses, Speller, prepare_dictionaries
@@ -113,6 +117,64 @@ async def test_a_bad_download_is_never_used_and_is_tried_again(source, reader, m
     assert await reader.suggest("wierd", learned("en")) == Guesses(("weird",))
 
 
+@pytest.mark.parametrize(
+    ("failure", "reason"),
+    [
+        (500, "HTTPStatusError"),
+        (httpx.ConnectError("offline"), "ConnectError"),
+        (None, "PermissionError"),
+    ],
+    ids=["server", "network", "disk"],
+)
+async def test_a_failed_download_leaves_nothing_behind_and_is_tried_again(
+    source, reader, monkeypatch, caplog, failure, reason
+):
+    source.add("en", "en", ["weird"])
+    source.failure = failure
+    reader.directory.mkdir()
+    if not failure:
+        reader.directory.chmod(0o500)
+    waits = []
+
+    async def sleep(seconds, yielding=asyncio.sleep):
+        if not seconds:
+            return await yielding(0)
+        waits.append(seconds)
+        assert not list(reader.directory.iterdir())
+        assert await reader.suggest("wierd", learned("en")) == Guesses(complete=False)
+        if len(waits) == 2:
+            source.failure = None
+            reader.directory.chmod(0o700)
+
+    monkeypatch.setattr(speller.asyncio, "sleep", sleep)
+    await prepare_dictionaries(reader, [learned("en")])
+    assert waits == [60, 600]
+    (report,) = [r.message for r in caplog.records if "spelling dictionary en" in r.message]
+    assert report.startswith(f"could not prepare the spelling dictionary en: {reason}: ")
+    assert await reader.suggest("wierd", learned("en")) == Guesses(("weird",))
+
+
+@pytest.mark.parametrize("failure", [500, httpx.ConnectError("offline"), None])
+def test_the_app_starts_and_stops_while_dictionaries_cannot_be_prepared(
+    source, settings, monkeypatch, caplog, failure
+):
+    source.add("en", "en", ["weird"])
+    source.failure = failure
+    if not failure:
+        settings.data_dir.mkdir()
+        (settings.data_dir / "spelling").write_text("a file where the directory belongs")
+    monkeypatch.setattr("echo_words.api_languages.prepare_dictionaries", prepare_dictionaries)
+    with TestClient(create_app(settings)) as client:
+        deadline = time.monotonic() + 5
+        while "could not prepare the spelling dictionary en" not in caplog.text:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        assert client.get("/api/health").status_code == 200
+        (waiting,) = client.app.state.provision_tasks
+        assert waiting.get_name() == "Dictionary provisioning"
+    assert "failed unexpectedly" not in caplog.text
+
+
 async def test_downloads_stop_after_the_last_retry(source, reader, monkeypatch):
     source.add("en", "en", ["weird"])
     source.files["https://dictionaries.test/en.aff"] = b"wrong"
@@ -174,6 +236,32 @@ async def test_a_slow_dictionary_is_stopped_at_its_limit(
         assert answer == Guesses(complete=False)
         assert not running(int((tmp_path / "pid").read_text()))
     assert len([r for r in caplog.records if "Hunspell could not answer" in r.message]) == 1
+
+
+async def test_why_the_process_failed_is_logged_in_one_short_line(
+    source, reader, monkeypatch, tmp_path, caplog
+):
+    source.add("en", "en", ["weird"])
+    await prepare_dictionaries(reader, [learned("en")])
+    code = "import sys\nsys.stderr.write('noise\\n' * 1_000_000)\nimport no_such_binding\n"
+    worker(monkeypatch, tmp_path, code)
+    assert await reader.suggest("wierd", learned("en")) == Guesses(complete=False)
+    (report,) = [r.message for r in caplog.records if "Hunspell could not answer" in r.message]
+    assert "exit status 1 " in report
+    assert report.endswith("ModuleNotFoundError: No module named 'no_such_binding'")
+    assert len(report.splitlines()) == 1
+    assert len(report) < 400
+
+
+async def test_endless_complaints_are_stopped_at_the_limit(source, reader, monkeypatch, tmp_path):
+    source.add("en", "en", ["weird"])
+    await prepare_dictionaries(reader, [learned("en")])
+    code = SLOW.replace("time.sleep(60)", "import sys\nwhile True: sys.stderr.write('x' * 9999)")
+    worker(monkeypatch, tmp_path, code.format(str(tmp_path / "pid")))
+    reader._limit = 1
+    answer = await asyncio.wait_for(reader.suggest("wierd", learned("en")), 5)
+    assert answer == Guesses(complete=False)
+    assert not running(int((tmp_path / "pid").read_text()))
 
 
 async def test_an_abandoned_lookup_leaves_no_process(source, reader, monkeypatch, tmp_path):

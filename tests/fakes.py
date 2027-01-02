@@ -879,6 +879,7 @@ class DictionarySource:
         self.files = {}
         self.pins = {}
         self.requests = []
+        self.failure = None
         monkeypatch.setattr(speller, "SPELLING_DICTIONARIES", self.pins)
         original = httpx.AsyncClient
         monkeypatch.setattr(
@@ -890,6 +891,10 @@ class DictionarySource:
     async def handle(self, request):
         self.requests.append(str(request.url))
         await asyncio.sleep(0)
+        if isinstance(self.failure, Exception):
+            raise self.failure
+        if self.failure:
+            return httpx.Response(self.failure)
         return httpx.Response(200, content=self.files[str(request.url)])
 
     def add(

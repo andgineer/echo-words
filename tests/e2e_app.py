@@ -13,6 +13,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -23,7 +24,8 @@ from playwright.sync_api import Page
 
 from echo_words.api import create_app
 from echo_words.config import Settings
-from echo_words.dictionary import Recovery
+from echo_words.dictionary import Dictionary, Recovery
+from echo_words.speller import Speller
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BUILT_PWA = REPO_ROOT / "_static"
@@ -62,6 +64,7 @@ def _no_lookups(
     dictionary: object = None,
     choices: object = None,
     usage: object = None,
+    wikimedia: object = None,
 ) -> None:
     """Silence the boundaries an answer touches on its way to the page. All reach the
     network, and none is what most of these tests are about — a test that is about a
@@ -74,7 +77,17 @@ def _no_lookups(
         result = await choices(word, language) if choices else []
         return result if isinstance(result, Recovery) else Recovery(result)
 
-    monkeypatch.setattr("echo_words.api.Dictionary", lambda **_: SimpleNamespace(recover=recover))
+    class WikimediaFake(Dictionary):
+        async def _get(self, wiki, params):
+            return await wikimedia(wiki, params)
+
+    if wikimedia:
+        # The app's own lookup and speller, with limits a loaded machine cannot miss.
+        monkeypatch.setattr("echo_words.api.Dictionary", partial(WikimediaFake, budget=10))
+        monkeypatch.setattr("echo_words.api.Speller", partial(Speller, limit=10))
+    else:
+        fake = SimpleNamespace(recover=recover)
+        monkeypatch.setattr("echo_words.api.Dictionary", lambda **_: fake)
     monkeypatch.setattr("echo_words.api.fetch_pronunciation", audio or nothing)
     monkeypatch.setattr(
         "echo_words.api.Wiktionary",
@@ -105,6 +118,7 @@ def live_app(
     dictionary: object = None,
     choices: object = None,
     usage: object = None,
+    wikimedia: object = None,
     port: int = 0,
     **script: object,
 ) -> Iterator[LiveApp]:
@@ -114,7 +128,7 @@ def live_app(
         pytest.fail(f"{BUILT_PWA}/index.html is missing — run `uv run inv build-static`")
     box: list[FakeBroker] = []
     monkeypatch.setattr("llmbroker.AsyncBroker", _wired_broker(script, box))
-    _no_lookups(monkeypatch, audio, dictionary, choices, usage)
+    _no_lookups(monkeypatch, audio, dictionary, choices, usage, wikimedia)
     served = Settings(**{**settings.model_dump(), "static_dir": static_build})
     server = uvicorn.Server(
         uvicorn.Config(

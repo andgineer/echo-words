@@ -56,26 +56,26 @@ prompt_hints   = "for nouns give gender and plural, for verbs give aspect"
 
 | Словарь | Лицензия |
 |---|---|
-| `de` | GPL-2.0 or GPL-3.0 |
+| `de` | GPL-2.0 или GPL-3.0 |
 | `cs`, `eo`, `ga`, `la`, `nb`, `nn`, `vi` | GPL-2.0 |
-| `sq` | GPL-2.0 or later |
+| `sq` | GPL-2.0 или новее |
 | `gl`, `it`, `mk`, `uk` | GPL-3.0 |
-| `bg`, `bs`, `da`, `hu`, `ro`, `sk` | GPL-2.0, LGPL-2.1 or MPL-1.1 |
-| `sr`, `sr-Latn` | GPL-2.0, LGPL-2.1, MPL-1.1 or CC BY-SA 3.0 |
-| `ca` | GPL-2.0 or LGPL-2.1 |
-| `sl` | GPL-3.0 or LGPL-2.1 |
-| `es` | GPL-3.0, LGPL-3.0 or MPL-1.1 |
-| `pl` | GPL-3.0, LGPL-3.0 or MPL-2.0 |
+| `bg`, `bs`, `da`, `hu`, `ro`, `sk` | GPL-2.0, LGPL-2.1 или MPL-1.1 |
+| `sr`, `sr-Latn` | GPL-2.0, LGPL-2.1, MPL-1.1 или CC BY-SA 3.0 |
+| `ca` | GPL-2.0 или LGPL-2.1 |
+| `sl` | GPL-3.0 или LGPL-2.1 |
+| `es` | GPL-3.0, LGPL-3.0 или MPL-1.1 |
+| `pl` | GPL-3.0, LGPL-3.0 или MPL-2.0 |
 | `af`, `et`, `lv`, `sw` | LGPL-2.1 |
 | `cy`, `id`, `sv` | LGPL-3.0 |
-| `pt` | LGPL-3.0 or MPL-2.0 |
-| `hr` | LGPL-2.1 or SISSL |
-| `be` | LGPL-3.0 or CC BY-SA 4.0 |
+| `pt` | LGPL-3.0 или MPL-2.0 |
+| `hr` | LGPL-2.1 или SISSL |
+| `be` | LGPL-3.0 или CC BY-SA 4.0 |
 | `fr` | MPL-2.0 |
-| `en` | MIT and BSD |
+| `en` | MIT и BSD |
 | `tr` | MIT |
 | `lt`, `ru` | BSD-3-Clause |
-| `nl` | BSD-3-Clause or CC BY 3.0 |
+| `nl` | BSD-3-Clause или CC BY 3.0 |
 | `is` | CC BY-SA 3.0 |
 | `mn` | LPPL-1.3c |
 

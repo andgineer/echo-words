@@ -6,10 +6,9 @@ no model answers — each held at a gate, so the provisional state is asserted a
 raced.
 """
 
-import asyncio
 import json
 import re
-from concurrent.futures import ThreadPoolExecutor
+import threading
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -23,8 +22,7 @@ from echo_words.anki_store import AnkiStore
 from echo_words.config import Settings
 from echo_words.dictionary import Dictionary
 from echo_words.language_catalog import BY_CODE
-from echo_words.languages import load_languages
-from echo_words.speller import Speller, prepare_dictionaries
+from echo_words.speller import prepare_dictionaries
 
 pytestmark = pytest.mark.e2e
 
@@ -775,14 +773,14 @@ def test_refusal_keeps_text_sources_and_only_allows_lookups(
 def test_a_word_only_hunspell_finds_is_offered_and_opens(page, settings, monkeypatch):
     source = DictionarySource(monkeypatch)
     source.add("de", "de", ["Straße", "Strabe"], aff="SET UTF-8\nTRY bß\n")
-    speller = Speller(settings.data_dir / "spelling", limit=10)
-    german = load_languages(settings.languages_config)["de"]
-    with ThreadPoolExecutor() as pool:
-        pool.submit(asyncio.run, prepare_dictionaries(speller, [german])).result()
-    reader = Dictionary(budget=10, guess=speller.suggest)
+    prepared = threading.Event()
     data = Path(__file__).parent / "data" / "wiktionary.json"
     entry = json.loads(data.read_text())["articles"]["Straße"]
     checked = []
+
+    async def prepare(speller, languages):
+        await prepare_dictionaries(speller, languages)
+        prepared.set()
 
     async def get(wiki, params):
         if "titles" not in params:
@@ -797,17 +795,18 @@ def test_a_word_only_hunspell_finds_is_offered_and_opens(page, settings, monkeyp
                 record["revisions"] = [{"revid": entry["revision"], "slots": {"main": main}}]
         return {"batchcomplete": True, "query": {"pages": pages}}
 
-    monkeypatch.setattr(reader, "_get", get)
+    monkeypatch.setattr("echo_words.api_languages.prepare_dictionaries", prepare)
     with live_app(
         settings,
         monkeypatch,
-        choices=reader.recover,
+        wikimedia=get,
         handles=[
             FakeHandle([answer("withheld", "Strase")]),
             FakeHandle([answer("selected", "Straße")]),
         ],
         attestations=[REFUSED, VOUCHED],
     ) as app:
+        assert prepared.wait(10)
         page.goto(app.url)
         page.get_by_test_id("lang-de").click()
         page.locator("#word").fill("Strase")
