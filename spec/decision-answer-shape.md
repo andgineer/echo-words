@@ -424,10 +424,15 @@ definition of a shared Cyrillic title is no evidence for Serbian.
 Serbian, Croatian and Bosnian share one Serbo-Croatian section, so regional
 labels decide which definitions count for the language being learned. One
 labelled only for other countries does not: `srećan` counts for Serbian alone,
-`tisuća` for Croatian alone and `kahva` for Bosnian alone. A definition
+and `đevojka`, labelled for Montenegro, for none of the three. A definition
 labelled only Ijekavian counts for Croatian and Bosnian, one labelled only
 Ekavian for Serbian. Where Wiktionary gives no label, all three accept the
 word, so Croatian also accepts `uvek`.
+
+Serbian is read from the pages in both scripts, and one of them is enough.
+The Latin page limits `tisuća` to Croatia and `kahva` to Bosnia, while the
+Cyrillic page of each has no label. Croatian therefore accepts `tisuća`,
+Bosnian accepts `kahva`, and Serbian accepts both.
 
 Every language in the directory is read by the same rules, under the section
 English Wiktionary gives it. Norwegian covers Bokmål and Nynorsk. A
@@ -448,9 +453,7 @@ Precision was checked on 1,481 pages Wiktionary files as misspellings, inflected
 forms, superseded spellings, or words of Croatian, Macedonian, Bulgarian or
 Russian. Each accepted page carries an entry of its own in the selected
 language, though sometimes an obscure one: `went` counts for an obsolete noun
-meaning a path. An offer can therefore include an everyday inflected form. Where
-the two Serbian script pages disagree about a regional label, the page without
-the label decides, so `tisuća` counts.
+meaning a path. An offer can therefore include an everyday inflected form.
 
 **Every directory language, 2 January 2027.** Nine everyday nouns, verbs,
 adjectives and function words were checked for each of the 50 languages. 431 of

@@ -345,6 +345,7 @@ def learned(code):
         ("bg", "щастлив"),
         ("bg", "щастие"),
         ("eo", "domo"),
+        ("eo", "kafeino"),
         ("fr", "écrire"),
         ("mk", "ќерка"),
         ("nl", "gelukkig"),
@@ -355,6 +356,7 @@ def learned(code):
         ("tt", "язу"),
         ("uk", "здоров'я"),
         ("uk", "кавунець"),
+        ("uk", "кавунище"),
     ],
 )
 def test_headwords_are_read_in_every_directory_language(entries, code, title):
@@ -402,6 +404,7 @@ def test_an_inflected_headword_line_is_not_a_headword(entries, name):
         ("kahva", "bs"),
         ("hljeb", "hr bs"),
         ("iako", "sr hr bs"),
+        ("đevojka", ""),
     ],
 )
 def test_regional_labels_depend_on_the_variety_being_learned(entries, title, varieties):

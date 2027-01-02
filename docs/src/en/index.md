@@ -106,10 +106,11 @@ It keeps **no database**: your Anki collection is the only thing it stores.
 ## When the model cannot confirm a word
 
 echo-words checks Wiktionary for words you can try, in any language you
-study. Smaller languages have fewer entries there, so they get fewer words. For example, `Strase` can lead to `Straße` (street)
-or `Strafe` (punishment). Select a word to open a new entry. If you started
-with `?`, the new entry stays lookup-only. You can return to the original
-word to try another choice.
+study. For example, `Strase` can lead to `Straße` (street) or `Strafe`
+(punishment). Smaller languages have fewer entries there, so they get fewer
+words. Select a word to open a new entry. If you started with `?`, the new
+entry stays lookup-only. You can return to the original word to try another
+choice.
 
 <img src="images/screenshots/word-choices.png" width="320" alt="The refused word Strase with choices Straße and Strafe"/>
 
